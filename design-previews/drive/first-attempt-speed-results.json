@@ -1,0 +1,56 @@
+[
+  {
+    "case": "waiting-before-start",
+    "passed": true,
+    "state": {
+      "playing": "false",
+      "speedMode": "false",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "start-button-zero-speed-stays-stopped",
+    "passed": true,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-20-moves-proportionally",
+    "passed": true,
+    "elapsed_seconds": 10.875,
+    "moved_m": 61.87778072833948,
+    "expected_m": 60.416666666666664,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 20.0,
+      "distanceM": 100.55000479459704,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-60-moves-proportionally",
+    "passed": false,
+    "elapsed_seconds": 13.26600000000326,
+    "moved_m": 108.3166749305725,
+    "expected_m": 221.10000000005434,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "false",
+      "speedKph": null,
+      "distanceM": 276.08335126876733,
+      "lengthM": "1599.261"
+    }
+  }
+]

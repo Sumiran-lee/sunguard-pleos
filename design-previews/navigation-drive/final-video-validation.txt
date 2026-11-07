@@ -1,0 +1,26 @@
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'design-previews\navigation-drive\navigation-driving-final.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Duration: 00:00:28.79, start: 0.000000, bitrate: 319 kb/s
+  Stream #0:0[0x1](eng): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1440x900, 316 kb/s, 24 fps, 24 tbr, 12288 tbn (default)
+    Metadata:
+      handler_name    : VideoHandle
+      encoder         : Lavc63.1.102 libx264
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> wrapped_avframe (native))
+Press [q] to stop, [?] for help
+Output #0, null, to 'pipe:':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Stream #0:0(eng): Video: wrapped_avframe, yuv420p(tv, bt709, progressive), 1440x900, q=2-31, 200 kb/s, 24 fps, 24 tbn (default)
+    Metadata:
+      encoder         : Lavc63.1.102 wrapped_avframe
+      handler_name    : VideoHandle
+frame=   20 fps=0.0 q=-0.0 size=N/A time=00:00:01.16 bitrate=N/A speed=2.16x elapsed=0:00:00.53    frame=  173 fps=164 q=-0.0 size=N/A time=00:00:07.20 bitrate=N/A speed=6.81x elapsed=0:00:01.05    frame=  297 fps=172 q=-0.0 size=N/A time=00:00:12.41 bitrate=N/A speed=7.21x elapsed=0:00:01.72    frame=  486 fps=216 q=-0.0 size=N/A time=00:00:20.25 bitrate=N/A speed=8.99x elapsed=0:00:02.25    [out#0/null @ 0000023f2b122840] video:286KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame=  691 fps=267 q=-0.0 Lsize=N/A time=00:00:28.79 bitrate=N/A speed=11.1x elapsed=0:00:02.58    

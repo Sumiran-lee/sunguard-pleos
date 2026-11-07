@@ -1,0 +1,26 @@
+[
+  {
+    "case": "waiting-before-start",
+    "passed": true,
+    "state": {
+      "playing": "false",
+      "speedMode": "false",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "start-button-zero-speed-stays-stopped",
+    "passed": true,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "false",
+      "speedKph": null,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  }
+]

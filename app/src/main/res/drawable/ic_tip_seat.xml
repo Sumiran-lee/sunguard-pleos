@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 출발 전 할 일: 뒷좌석 자리 추천 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M8,3.5a2,2 0 1 1 0,4a2,2 0 0 1 0,-4zM6,9.5v6a3,3 0 0 0 3,3h6M9,9.5l1.5,5h5l3.5,5"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

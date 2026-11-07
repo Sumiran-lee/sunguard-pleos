@@ -1,0 +1,23 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# 데이터 캐시 (수백 MB, 스크립트로 다시 만들 수 있음)
+tools/.bldg-cache/
+tools/.dem-cache/
+tools/.overpass-cache/
+__pycache__/
+# 녹화 원본 영상
+design-previews/**/*.mp4

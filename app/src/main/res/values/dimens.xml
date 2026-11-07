@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 왼쪽 경로 패널 크기: 기본(스마트폰 가로 화면)은 작게. 태블릿·차량은 values-sw600dp -->
+<resources>
+    <dimen name="left_panel_width">196dp</dimen>
+    <dimen name="left_panel_padding">6dp</dimen>
+    <dimen name="left_gap">4dp</dimen>
+    <dimen name="search_height">32dp</dimen>
+    <dimen name="start_button_height">34dp</dimen>
+    <dimen name="start_button_text">13sp</dimen>
+    <dimen name="card_padding_h">8dp</dimen>
+    <dimen name="card_padding_v">6dp</dimen>
+    <dimen name="card_gap">4dp</dimen>
+    <dimen name="card_name_text">10sp</dimen>
+    <dimen name="card_duration_text">15sp</dimen>
+    <dimen name="card_glare_text">13sp</dimen>
+    <dimen name="card_bar_gap">4dp</dimen>
+    <dimen name="tabs_height">28dp</dimen>
+    <dimen name="tabs_text">11sp</dimen>
+    <dimen name="small_text">10sp</dimen>
+    <dimen name="body_text">12sp</dimen>
+    <dimen name="sheet_header_height">44dp</dimen>
+    <dimen name="departure_text">15sp</dimen>
+    <dimen name="date_text">11sp</dimen>
+    <dimen name="tip_block_gap">8dp</dimen>
+    <dimen name="tip_text">12sp</dimen>
+    <dimen name="tip_text_max">210dp</dimen>
+    <dimen name="summary_margin">8dp</dimen>
+    <dimen name="summary_padding_h">10dp</dimen>
+    <dimen name="summary_padding_v">6dp</dimen>
+    <dimen name="summary_icon">24dp</dimen>
+    <dimen name="summary_title_text">12sp</dimen>
+    <dimen name="summary_action_text">11sp</dimen>
+    <dimen name="cabin_info_width">240dp</dimen>
+    <dimen name="cabin_info_margin_start">8dp</dimen>
+    <dimen name="cabin_info_margin_top">8dp</dimen>
+    <dimen name="cabin_info_padding_h">10dp</dimen>
+    <dimen name="cabin_info_padding_v">8dp</dimen>
+    <dimen name="clock_text">18sp</dimen>
+
+    <!-- 주행 화면 -->
+    <dimen name="drive_pad">8dp</dimen>
+    <dimen name="drive_gap">8dp</dimen>
+    <dimen name="drive_col_width">270dp</dimen>
+    <dimen name="drive_card_pad">12dp</dimen>
+    <dimen name="drive_title">16sp</dimen>
+    <dimen name="drive_body">12sp</dimen>
+    <dimen name="drive_small">10sp</dimen>
+    <dimen name="drive_label">11sp</dimen>
+    <dimen name="drive_nav_dist">19sp</dimen>
+    <dimen name="drive_speed">22sp</dimen>
+    <dimen name="drive_icon_box">34dp</dimen>
+    <dimen name="drive_turn_icon">26dp</dimen>
+    <dimen name="drive_map_w">150dp</dimen>
+    <dimen name="drive_map_h">100dp</dimen>
+    <dimen name="drive_chip_margin">10dp</dimen>
+    <dimen name="drive_bar_h">10dp</dimen>
+    <dimen name="drive_eta">15sp</dimen>
+</resources>

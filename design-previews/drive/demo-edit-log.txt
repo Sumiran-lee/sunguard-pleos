@@ -1,0 +1,47 @@
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'design-previews\drive\yeouido-speed-drive.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Duration: 00:02:04.29, start: 0.000000, bitrate: 96 kb/s
+  Stream #0:0[0x1](eng): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1440x900, 93 kb/s, 24 fps, 24 tbr, 12288 tbn (default)
+    Metadata:
+      handler_name    : VideoHandle
+      encoder         : Lavc63.1.102 libx264
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+Press [q] to stop, [?] for help
+[libx264 @ 0000027d387900c0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2
+[libx264 @ 0000027d387900c0] profile High, level 4.0, 4:2:0, 8-bit
+[libx264 @ 0000027d387900c0] 264 - core 165 r3223 0480cb0 - H.264/MPEG-4 AVC codec - Copyleft 2003-2025 - http://www.videolan.org/x264.html - options: cabac=1 ref=1 deblock=1:0:0 analyse=0x3:0x113 me=hex subme=2 psy=1 psy_rd=1.00:0.00 mixed_ref=0 me_range=16 chroma_me=1 trellis=0 8x8dct=1 cqm=0 deadzone=21,11 fast_pskip=1 chroma_qp_offset=0 threads=2 lookahead_threads=1 sliced_threads=0 nr=0 decimate=1 interlaced=0 bluray_compat=0 constrained_intra=0 bframes=3 b_pyramid=2 b_adapt=1 b_bias=0 direct=1 weightb=1 open_gop=0 weightp=1 keyint=250 keyint_min=24 scenecut=40 intra_refresh=0 rc_lookahead=10 rc=crf mbtree=1 crf=21.0 qcomp=0.60 qpmin=0 qpmax=69 qpstep=4 ip_ratio=1.40 aq=1:1.00
+Output #0, mp4, to 'design-previews\drive\yeouido-driving-demo.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Stream #0:0(eng): Video: h264 (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1440x900, q=2-31, 24 fps, 12288 tbn (default)
+    Metadata:
+      encoder         : Lavc63.1.102 libx264
+      handler_name    : VideoHandle
+    Side data:
+      CPB properties: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A
+frame=    9 fps=0.0 q=26.0 size=       0KiB time=00:00:00.29 bitrate=   1.3kbits/s speed=0.559x elapsed=0:00:00.52    frame=   76 fps= 73 q=26.0 size=       0KiB time=00:00:03.08 bitrate=   0.1kbits/s speed=2.97x elapsed=0:00:01.03    frame=  150 fps= 97 q=26.0 size=       0KiB time=00:00:06.16 bitrate=   0.1kbits/s speed=3.97x elapsed=0:00:01.55    frame=  216 fps=105 q=26.0 size=       0KiB time=00:00:08.91 bitrate=   0.0kbits/s speed=4.32x elapsed=0:00:02.06    frame=  290 fps=113 q=26.0 size=     256KiB time=00:00:12.00 bitrate= 174.8kbits/s speed=4.66x elapsed=0:00:02.57    frame=  345 fps=111 q=26.0 size=     256KiB time=00:00:14.29 bitrate= 146.8kbits/s speed= 4.6x elapsed=0:00:03.10    frame=  353 fps= 97 q=26.0 size=     256KiB time=00:00:14.62 bitrate= 143.4kbits/s speed=4.04x elapsed=0:00:03.62    frame=  399 fps= 96 q=26.0 size=     256KiB time=00:00:16.54 bitrate= 126.8kbits/s speed=3.99x elapsed=0:00:04.14    frame=  438 fps= 94 q=26.0 size=     256KiB time=00:00:18.16 bitrate= 115.5kbits/s speed= 3.9x elapsed=0:00:04.66    frame=  477 fps= 92 q=26.0 size=     256KiB time=00:00:19.79 bitrate= 106.0kbits/s speed=3.83x elapsed=0:00:05.17    frame=  516 fps= 91 q=26.0 size=     256KiB time=00:00:21.41 bitrate=  97.9kbits/s speed=3.77x elapsed=0:00:05.68    frame=  554 fps= 89 q=26.0 size=     256KiB time=00:00:23.00 bitrate=  91.2kbits/s speed= 3.7x elapsed=0:00:06.21    frame=  576 fps= 86 q=26.0 size=     256KiB time=00:00:23.91 bitrate=  87.7kbits/s speed=3.55x elapsed=0:00:06.73    frame=  586 fps= 81 q=26.0 size=     256KiB time=00:00:24.33 bitrate=  86.2kbits/s speed=3.36x elapsed=0:00:07.24    frame=  596 fps= 77 q=26.0 size=     256KiB time=00:00:24.75 bitrate=  84.7kbits/s speed=3.19x elapsed=0:00:07.76    frame=  639 fps= 77 q=26.0 size=     256KiB time=00:00:26.54 bitrate=  79.0kbits/s speed= 3.2x elapsed=0:00:08.28    frame=  676 fps= 77 q=26.0 size=     256KiB time=00:00:28.08 bitrate=  74.7kbits/s speed=3.19x elapsed=0:00:08.79    frame=  711 fps= 76 q=26.0 size=     256KiB time=00:00:29.54 bitrate=  71.0kbits/s speed=3.17x elapsed=0:00:09.31    frame=  748 fps= 76 q=26.0 size=     256KiB time=00:00:31.08 bitrate=  67.5kbits/s speed=3.16x elapsed=0:00:09.82    frame=  787 fps= 76 q=26.0 size=     512KiB time=00:00:32.70 bitrate= 128.2kbits/s speed=3.16x elapsed=0:00:10.35    frame=  827 fps= 76 q=26.0 size=     512KiB time=00:00:34.37 bitrate= 122.0kbits/s speed=3.16x elapsed=0:00:10.87    frame=  827 fps= 73 q=26.0 size=     512KiB time=00:00:34.37 bitrate= 122.0kbits/s speed=3.02x elapsed=0:00:11.38    frame=  838 fps= 70 q=26.0 size=     512KiB time=00:00:34.83 bitrate= 120.4kbits/s speed=2.92x elapsed=0:00:11.91    frame=  876 fps= 70 q=26.0 size=     512KiB time=00:00:36.41 bitrate= 115.2kbits/s speed=2.93x elapsed=0:00:12.42    frame=  915 fps= 71 q=26.0 size=     512KiB time=00:00:38.04 bitrate= 110.3kbits/s speed=2.94x elapsed=0:00:12.93    frame=  953 fps= 71 q=26.0 size=     512KiB time=00:00:39.62 bitrate= 105.9kbits/s speed=2.94x elapsed=0:00:13.45    frame=  972 fps= 70 q=26.0 size=     512KiB time=00:00:40.41 bitrate= 103.8kbits/s speed=2.89x elapsed=0:00:13.97    frame=  973 fps= 67 q=26.0 size=     512KiB time=00:00:40.45 bitrate= 103.7kbits/s speed=2.79x elapsed=0:00:14.50    frame= 1000 fps= 67 q=23.0 size=     512KiB time=00:00:41.58 bitrate= 100.9kbits/s speed=2.77x elapsed=0:00:15.01    frame= 1036 fps= 67 q=26.0 size=     512KiB time=00:00:43.08 bitrate=  97.4kbits/s speed=2.77x elapsed=0:00:15.52    frame= 1066 fps= 66 q=26.0 size=     512KiB time=00:00:44.33 bitrate=  94.6kbits/s speed=2.76x elapsed=0:00:16.06    frame= 1076 fps= 65 q=26.0 size=     512KiB time=00:00:44.75 bitrate=  93.7kbits/s speed= 2.7x elapsed=0:00:16.58    frame= 1092 fps= 64 q=26.0 size=     512KiB time=00:00:45.41 bitrate=  92.4kbits/s speed=2.65x elapsed=0:00:17.11    frame= 1092 fps= 62 q=26.0 size=     512KiB time=00:00:45.41 bitrate=  92.4kbits/s speed=2.58x elapsed=0:00:17.63    frame= 1094 fps= 60 q=26.0 size=     512KiB time=00:00:45.50 bitrate=  92.2kbits/s speed=2.51x elapsed=0:00:18.14    frame= 1098 fps= 59 q=26.0 size=     512KiB time=00:00:45.66 bitrate=  91.9kbits/s speed=2.45x elapsed=0:00:18.66    frame= 1125 fps= 59 q=26.0 size=     512KiB time=00:00:46.79 bitrate=  89.6kbits/s speed=2.44x elapsed=0:00:19.19    frame= 1130 fps= 57 q=26.0 size=     512KiB time=00:00:47.00 bitrate=  89.2kbits/s speed=2.37x elapsed=0:00:19.83    frame= 1140 fps= 56 q=26.0 size=     512KiB time=00:00:47.41 bitrate=  88.5kbits/s speed=2.33x elapsed=0:00:20.36    frame= 1198 fps= 57 q=26.0 size=     512KiB time=00:00:49.83 bitrate=  84.2kbits/s speed=2.39x elapsed=0:00:20.87    frame= 1214 fps= 57 q=26.0 size=     512KiB time=00:00:50.50 bitrate=  83.1kbits/s speed=2.36x elapsed=0:00:21.38    [mp4 @ 0000027d36b19bc0] Starting second pass: moving the moov atom to the beginning of the file
+[out#0/mp4 @ 0000027d36a91b80] video:731KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 2.075398%
+frame= 1229 fps= 57 q=-1.0 Lsize=     746KiB time=00:00:51.12 bitrate= 119.6kbits/s speed=2.37x elapsed=0:00:21.58    
+[libx264 @ 0000027d387900c0] frame I:5     Avg QP:12.60  size: 75754
+[libx264 @ 0000027d387900c0] frame P:318   Avg QP:14.84  size:   903
+[libx264 @ 0000027d387900c0] frame B:906   Avg QP:15.13  size:    91
+[libx264 @ 0000027d387900c0] consecutive B-frames:  1.3%  1.0%  0.7% 97.0%
+[libx264 @ 0000027d387900c0] mb I  I16..4: 52.5%  6.1% 41.4%
+[libx264 @ 0000027d387900c0] mb P  I16..4:  0.5%  0.2%  0.1%  P16..4:  1.5%  0.3%  0.2%  0.0%  0.0%    skip:97.3%
+[libx264 @ 0000027d387900c0] mb B  I16..4:  0.0%  0.0%  0.0%  B16..8:  0.1%  0.0%  0.0%  direct: 0.1%  skip:99.8%  L0:35.7% L1:52.4% BI:11.9%
+[libx264 @ 0000027d387900c0] 8x8 transform intra:13.5% inter:12.8%
+[libx264 @ 0000027d387900c0] coded y,uvDC,uvAC intra: 33.4% 14.7% 7.9% inter: 0.2% 0.2% 0.0%
+[libx264 @ 0000027d387900c0] i16 v,h,dc,p: 66% 29%  5%  1%
+[libx264 @ 0000027d387900c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 18% 25% 21%  7% 11%  6%  5%  2%  5%
+[libx264 @ 0000027d387900c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 22% 19% 13% 11% 15%  7%  4%  3%  5%
+[libx264 @ 0000027d387900c0] i8c dc,h,v,p: 77% 15%  7%  1%
+[libx264 @ 0000027d387900c0] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 0000027d387900c0] kb/s:116.86

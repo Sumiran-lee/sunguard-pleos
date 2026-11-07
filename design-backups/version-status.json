@@ -1,0 +1,13 @@
+{
+  "main": "C:\\Users\\user\\AndroidStudioProjects\\Hyundai_Sun",
+  "restored_from": "Hyundai_Sun-original-white-20261031.zip",
+  "modified_backup": "Hyundai_Sun-modified-design-20261031-124230.zip",
+  "backup_files_verified": 177,
+  "restored_files_verified": 172,
+  "removed_added_files": [
+    "tools/.overpass-cache/1de768bf81145755451998b8325727d12e2118c2.json",
+    "tools/.overpass-cache/4128c90a4e3c7d7cd5a291c3a32da5f46f21176a.json",
+    "tools/__pycache__/build_route.cpython-312.pyc",
+    "tools/refresh_lighting.py"
+  ]
+}

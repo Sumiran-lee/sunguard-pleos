@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 디자인 토큰. Pleos 디자인 가이드 규칙: 접두어 ivi, snake case, 축약 없이 전체 단어. -->
+<resources>
+    <color name="ivi_background">#FFFFFF</color>
+    <color name="ivi_surface">#F5F6F8</color>
+    <color name="ivi_surface_pressed">#E9EBEF</color>
+    <color name="ivi_divider">#ECEEF1</color>
+
+    <color name="ivi_text_primary">#15181D</color>
+    <color name="ivi_text_secondary">#6B7079</color>
+    <color name="ivi_text_tertiary">#9DA2AA</color>
+
+    <color name="ivi_accent">#3E6AE1</color>
+    <color name="ivi_accent_track">#DCE3F7</color>
+
+    <!-- 차량 그림 -->
+    <color name="ivi_vehicle_body">#FFFFFF</color>
+    <color name="ivi_vehicle_outline">#D5D9DF</color>
+    <color name="ivi_vehicle_side">#E7EAEE</color>
+    <color name="ivi_vehicle_glass">#E8ECF1</color>
+    <color name="ivi_vehicle_seat_empty">#F1F2F4</color>
+    <color name="ivi_vehicle_occupant">#3A3F47</color>
+    <!-- 터널 안: 차를 어둡게 -->
+    <color name="ivi_tunnel">#2C3036</color>
+    <color name="ivi_tunnel_side">#1C1F23</color>
+    <color name="ivi_tunnel_glass">#454A52</color>
+    <color name="ivi_tunnel_seat">#3A3F47</color>
+    <color name="ivi_tunnel_occupant">#C9CDD3</color>
+
+    <!-- 햇빛 상태 -->
+    <color name="ivi_sun">#F5A524</color>
+    <color name="ivi_sun_glare">#E5484D</color>
+    <color name="ivi_sun_glare_fill">#FDECEC</color>
+    <color name="ivi_sun_direct">#D97A00</color>
+    <color name="ivi_sun_direct_fill">#FFF3DF</color>
+    <color name="ivi_sun_shade">#1E9E5A</color>
+    <color name="ivi_sun_shade_fill">#E6F5EC</color>
+    <color name="ivi_sun_none">#9DA2AA</color>
+
+    <!-- 교통 (내비 앱 관례) -->
+    <color name="ivi_traffic_unknown">#B8C4D6</color>
+    <color name="ivi_traffic_free">#22B573</color>
+    <color name="ivi_traffic_slow">#F2C230</color>
+    <color name="ivi_traffic_delay">#F2872F</color>
+    <color name="ivi_traffic_jam">#E5484D</color>
+    <!-- 지도 -->
+    <color name="ivi_route_casing">#FFFFFF</color>
+    <color name="ivi_route_alternative">#C3C9D2</color>
+    <!-- 시뮬레이션 배경: 차 좌우로 지나가는 산·건물·터널 -->
+    <color name="ivi_road">#EEF0F3</color>
+    <color name="ivi_lane">#D2D7DE</color>
+    <color name="ivi_building">#C7CED7</color>
+    <color name="ivi_building_top">#F1F3F6</color>
+    <color name="ivi_building_edge">#A3ADBA</color>
+    <color name="ivi_tunnel_floor">#2A2E34</color>
+    <color name="ivi_tunnel_road">#33373E</color>
+    <color name="ivi_tunnel_lane">#5A6069</color>
+    <color name="ivi_tunnel_arch">#96A0AC</color>
+    <color name="ivi_tunnel_light">#FFE2AA</color>
+    <color name="ivi_tunnel_light_core">#FFF0D2</color>
+    <color name="ivi_cast_shadow">#4F6987</color>
+    <color name="ivi_skyline_mountain">#B9C7B9</color>
+    <color name="ivi_skyline_ridge">#EEF2EC</color>
+    <color name="ivi_skyline_edge">#93A596</color>
+    <color name="ivi_glass">#C9D3E3</color>
+    <color name="ivi_map3d_sky">#F4F7FB</color>
+    <color name="ivi_map3d_sky_night">#DDE2EA</color>
+    <color name="ivi_map3d_ground">#F3F4F1</color>
+    <color name="ivi_tunnel_casing">#8C929B</color>
+    <color name="ivi_unlit">#7D8590</color>
+    <color name="ivi_night_band">#EEF0F3</color>
+    <color name="ivi_summary_fill">#FFF8EC</color>
+    <color name="ivi_summary_stroke">#FCE3B6</color>
+    <color name="ivi_summary_text">#6B5A3A</color>
+    <color name="ivi_scrim">#33000000</color>
+</resources>

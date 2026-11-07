@@ -1,0 +1,54 @@
+[
+  {
+    "case": "existing-button-opens-separate-navigation-screen",
+    "passed": true,
+    "state": {
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "running": "true",
+      "scene": "3D",
+      "map": "2D"
+    }
+  },
+  {
+    "case": "real-speed-moves-2d-map-and-3d-terrain",
+    "passed": true,
+    "before": {
+      "fresh": "true",
+      "speedKph": 60.000004,
+      "distanceM": 4.2666669921875,
+      "running": "true",
+      "scene": "3D",
+      "map": "2D"
+    },
+    "after": {
+      "fresh": "true",
+      "speedKph": 60.000004,
+      "distanceM": 157.7000120315553,
+      "running": "true",
+      "scene": "3D",
+      "map": "2D"
+    }
+  },
+  {
+    "case": "zero-speed-stops-both-views",
+    "passed": true,
+    "before": {
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 266.9833537025455,
+      "running": "true",
+      "scene": "3D",
+      "map": "2D"
+    },
+    "after": {
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 266.9833537025455,
+      "running": "true",
+      "scene": "3D",
+      "map": "2D"
+    }
+  }
+]

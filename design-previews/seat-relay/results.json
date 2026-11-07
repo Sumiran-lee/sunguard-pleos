@@ -1,0 +1,38 @@
+[
+  {
+    "case": "waiting",
+    "passed": true,
+    "status": "탑승 정보 연결 대기",
+    "seat_description": "운전자 빈 좌석, 동승자 빈 좌석, 2열 좌 빈 좌석, 2열 중앙 빈 좌석, 2열 우 빈 좌석"
+  },
+  {
+    "case": "connected",
+    "passed": true,
+    "status": "탑승 정보 실시간 연결",
+    "seat_description": "운전자 빈 좌석, 동승자 빈 좌석, 2열 좌 빈 좌석, 2열 중앙 빈 좌석, 2열 우 빈 좌석"
+  },
+  {
+    "case": "driver-rear-right",
+    "passed": true,
+    "status": "탑승 정보 실시간 연결",
+    "seat_description": "운전자 그늘, 동승자 빈 좌석, 2열 좌 빈 좌석, 2열 중앙 빈 좌석, 2열 우 그늘"
+  },
+  {
+    "case": "passenger-rear-left",
+    "passed": true,
+    "status": "탑승 정보 실시간 연결",
+    "seat_description": "운전자 빈 좌석, 동승자 그늘, 2열 좌 그늘, 2열 중앙 빈 좌석, 2열 우 빈 좌석"
+  },
+  {
+    "case": "disconnected",
+    "passed": true,
+    "status": "연결 끊김 · 마지막 탑승 정보",
+    "seat_description": "운전자 빈 좌석, 동승자 그늘, 2열 좌 그늘, 2열 중앙 빈 좌석, 2열 우 빈 좌석"
+  },
+  {
+    "case": "reconnected",
+    "passed": true,
+    "status": "탑승 정보 실시간 연결",
+    "seat_description": "운전자 그늘, 동승자 빈 좌석, 2열 좌 빈 좌석, 2열 중앙 빈 좌석, 2열 우 그늘"
+  }
+]

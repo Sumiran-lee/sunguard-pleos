@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 출발 전 할 일: 선바이저 (위 고정대 + 내린 가리개 + 햇빛) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4,4h16M7,4v2.5M17,4v2.5M4.5,6.5h15a1,1 0 0 1 1,1V12a3,3 0 0 1 -3,3h-11a3,3 0 0 1 -3,-3V7.5a1,1 0 0 1 1,-1zM8.5,18.5l-1,1.5M12,18.5v2M15.5,18.5l1,1.5"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <application>
+        <activity android:name=".VehicleBridgeActivity" android:exported="true" />
+        <service android:name=".VehicleBridgeService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <activity android:name=".ShadeAuditActivity" android:exported="true" />
+        <activity android:name=".BlindProbeActivity" android:exported="true" />
+        <activity android:name=".VehicleProbeActivity" android:exported="true" />
+    </application>
+</manifest>

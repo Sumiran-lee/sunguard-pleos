@@ -1,0 +1,283 @@
+package com.example.hyundai_sun.route
+
+import com.example.hyundai_sun.cabin.SunExposure
+import com.example.hyundai_sun.cabin.VehicleGeometry
+import com.example.hyundai_sun.vehicle.Seat
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+/** 주행 중 한 지점의 햇빛 상황. 주행 화면의 색과 안내가 모두 이것으로 정해진다. */
+enum class DriveKind { FRONT, AHEAD, LEFT, RIGHT, SHADE, TUNNEL, CLEAR, NIGHT, ARRIVED }
+
+/** 지금부터 startS~endS초 동안의 상황. */
+data class DriveSpan(val startS: Double, val endS: Double, val kind: DriveKind, val shade: Route.Shade? = null) {
+    val lengthS get() = endS - startS
+}
+
+/** 오른쪽 맨 위 "지금" 카드. highlight는 title 안에서 강조할 부분. */
+data class DriveAdvice(val title: String, val highlight: String?, val detail: String, val icon: Icon) {
+    enum class Icon { VISOR, SIDE, SHADE, NONE }
+}
+
+data class DriveEvent(val time: String, val kind: DriveKind, val text: String)
+
+data class DriveSnapshot(
+    val moment: RouteMoment,
+    val kind: DriveKind,
+    val shade: Route.Shade?,
+    /** 지금부터 WINDOW_S초까지. */
+    val spans: List<DriveSpan>,
+    /** 도로 색칠용: 현재 위치 주변 거리(m)별 상황. 거리 오름차순. */
+    val road: List<Pair<Double, DriveKind>>,
+    val advice: DriveAdvice,
+    val events: List<DriveEvent>,
+    /** 앞에서 정면 눈부심이 시작되는 거리(m). 지금이 이미 눈부심이면 null. */
+    val glareStartM: Double?,
+    /** 터널 안이면 출구 거리(m)와 출구 밖이 정면 눈부심인지. */
+    val tunnelExitM: Double?,
+    val exitGlare: Boolean,
+    /** 뒷좌석 탑승 시 앞으로 20분 동안 2열 왼쪽/오른쪽이 받는 햇빛 비율(%). */
+    val rearPercent: Pair<Int, Int>?,
+)
+
+/**
+ * 주행 화면 계산. 시뮬레이션과 같은 RouteSunProfile 계산을 쓰되, 시각은 "지금 이 지점의 시각"에서
+ * 경로 계획 소요시간만큼 앞으로 간다고 본다.
+ */
+class DriveForecast(
+    private val route: Route,
+    private val geometry: VehicleGeometry,
+    occupied: Set<Seat>,
+) {
+    private val occupied = occupied + Seat.DRIVER
+
+    fun at(distanceM: Double, clock: ZonedDateTime): DriveSnapshot {
+        val here = route.positionAtDistance(distanceM)
+        val departure = clock.minusNanos((here.elapsedS * 1e9).roundToLong())
+        val now = moment(departure, here.distanceM)
+        val (kind, shade) = classify(now)
+
+        // 앞으로 20분: STEP_S마다 표본
+        val samples = ArrayList<Triple<Double, DriveKind, Route.Shade?>>()
+        var rearLeft = 0
+        var rearRight = 0
+        var t = 0.0
+        while (t <= WINDOW_S) {
+            val elapsed = here.elapsedS + t
+            if (elapsed > route.durationS) {
+                samples += Triple(t, DriveKind.ARRIVED, null)
+            } else {
+                val m = if (t == 0.0) now else moment(departure, distanceAtElapsed(elapsed))
+                val (k, s) = if (t == 0.0) kind to shade else classify(m)
+                samples += Triple(t, k, s)
+                if (m.cabin.seats[Seat.REAR_LEFT]?.exposure.isSunny()) rearLeft++
+                if (m.cabin.seats[Seat.REAR_RIGHT]?.exposure.isSunny()) rearRight++
+            }
+            t += STEP_S
+        }
+        val spans = merge(samples)
+
+        val road = ArrayList<Pair<Double, DriveKind>>()
+        var d = (distanceM - ROAD_BEHIND_M).coerceAtLeast(0.0)
+        val roadEnd = (distanceM + ROAD_AHEAD_M).coerceAtMost(route.lengthM)
+        while (d <= roadEnd) {
+            road += d to classify(moment(departure, d)).first
+            d += ROAD_STEP_M
+        }
+        val glareStart = if (kind == DriveKind.FRONT) null
+            else road.firstOrNull { it.first > distanceM && it.second == DriveKind.FRONT }?.first
+
+        val tunnel = route.tunnels.firstOrNull { here.inTunnel && distanceM in it }
+        val exitGlare = tunnel != null && spans.getOrNull(1)?.kind == DriveKind.FRONT
+        val rearSeated = occupied.any { it == Seat.REAR_LEFT || it == Seat.REAR_CENTER || it == Seat.REAR_RIGHT }
+        // 차이가 뚜렷할 때만 (햇빛 3분 이상, 비율 차 20%p 이상)
+        val rear = if (rearSeated && (rearLeft + rearRight) * STEP_S >= 180 &&
+            abs(rearLeft - rearRight) * 100 >= 20 * (rearLeft + rearRight)) {
+            val l = (100.0 * rearLeft / (rearLeft + rearRight)).roundToInt()
+            l to 100 - l
+        } else null
+
+        return DriveSnapshot(
+            moment = now, kind = kind, shade = shade, spans = spans, road = road,
+            advice = advise(spans, clock),
+            events = events(spans, clock),
+            glareStartM = glareStart,
+            tunnelExitM = tunnel?.endInclusive,
+            exitGlare = exitGlare,
+            rearPercent = rear,
+        )
+    }
+
+    private fun moment(departure: ZonedDateTime, distanceM: Double) =
+        RouteSunProfile.momentAt(route, geometry, departure, distanceM / route.lengthM, occupied)
+
+    private fun classify(m: RouteMoment): Pair<DriveKind, Route.Shade?> {
+        val p = m.position
+        if (p.inTunnel) return DriveKind.TUNNEL to null
+        if (!m.sun.isUp) return DriveKind.NIGHT to null
+        route.shadeAt(p.distanceM, m.sun)?.let { return DriveKind.SHADE to it }
+        val driver = m.cabin.seats[Seat.DRIVER]?.exposure
+        if (driver == SunExposure.GLARE) return DriveKind.FRONT to null
+        // 햇빛 받는 자리의 창으로 방향을 정한다 (운전석 → 동승석 → 뒷좌석 순)
+        val window = Seat.entries.filter { it in occupied && m.cabin.seats[it]?.exposure.isSunny() }
+            .firstNotNullOfOrNull { m.cabin.seats[it]?.window } ?: return DriveKind.CLEAR to null
+        return when {
+            window.isRightSide -> DriveKind.RIGHT
+            window.isLeftSide -> DriveKind.LEFT
+            window == com.example.hyundai_sun.cabin.Window.WINDSHIELD -> DriveKind.AHEAD
+            else -> DriveKind.CLEAR
+        } to null
+    }
+
+    /** 같은 상황끼리 잇고, 표본 하나짜리 짧은 흔들림은 앞 구간에 붙인다 (터널은 짧아도 남긴다). */
+    private fun merge(samples: List<Triple<Double, DriveKind, Route.Shade?>>): List<DriveSpan> {
+        val spans = mutableListOf<DriveSpan>()
+        samples.forEachIndexed { i, (t, k, s) ->
+            val start = if (i == 0) 0.0 else t - STEP_S / 2
+            val end = if (i == samples.lastIndex) WINDOW_S else t + STEP_S / 2
+            val last = spans.lastOrNull()
+            if (last != null && last.kind == k) spans[spans.lastIndex] = last.copy(endS = end)
+            else spans += DriveSpan(start, end, k, s)
+        }
+        // 잠깐 끼어든 짧은 구간(MIN_SPAN_S 미만)은 앞 구간에 흡수 (지금 구간과 터널은 유지)
+        var i = 1
+        while (i < spans.size - 1) {
+            val s = spans[i]
+            // 정면 눈부심은 짧아도 알릴 가치가 있어 한 표본짜리만 흡수
+            val limit = if (s.kind == DriveKind.FRONT) STEP_S + 0.1 else MIN_SPAN_S
+            if (s.lengthS < limit && s.kind != DriveKind.TUNNEL && s.kind != DriveKind.ARRIVED) {
+                val prev = spans[i - 1]
+                spans[i - 1] = prev.copy(endS = s.endS)
+                spans.removeAt(i)
+                if (i < spans.size && spans[i].kind == spans[i - 1].kind) {
+                    spans[i - 1] = spans[i - 1].copy(endS = spans[i].endS)
+                    spans.removeAt(i)
+                }
+            } else i++
+        }
+        return spans
+    }
+
+    private fun advise(all: List<DriveSpan>, clock: ZonedDateTime): DriveAdvice {
+        // 지금 상황이 몇 초 안에 바뀌면 다음 상황으로 안내한다 (터널·눈부심은 그대로)
+        val spans = if (all.size > 1 && all[0].lengthS < SKIP_S && all[0].kind != DriveKind.TUNNEL && all[0].kind != DriveKind.FRONT) all.drop(1) else all
+        val cur = spans.first()
+        val next = spans.getOrNull(1)
+        val passengerEmpty = Seat.PASSENGER !in occupied
+        if (cur.kind == DriveKind.ARRIVED) return DriveAdvice("목적지에 도착했어요", null, "", DriveAdvice.Icon.NONE)
+        if (cur.kind == DriveKind.TUNNEL) {
+            val exit = "출구까지 ${duration(cur.endS)}"
+            return when (next?.kind) {
+                DriveKind.FRONT -> DriveAdvice("터널 나가면 바로 정면 눈부심", "바로 정면 눈부심", "$exit · 지금 선바이저를 내려 두세요", DriveAdvice.Icon.VISOR)
+                DriveKind.LEFT -> DriveAdvice("터널 나가면 왼쪽 창 햇빛", "왼쪽 창 햇빛", exit, DriveAdvice.Icon.SIDE)
+                DriveKind.RIGHT -> DriveAdvice("터널 나가면 오른쪽 창 햇빛", "오른쪽 창 햇빛", exit, DriveAdvice.Icon.SIDE)
+                else -> DriveAdvice("터널 안", null, exit, DriveAdvice.Icon.NONE)
+            }
+        }
+        if (cur.kind != DriveKind.FRONT && next?.kind == DriveKind.FRONT && next.startS <= SOON_S) {
+            val inS = duration(next.startS)
+            return DriveAdvice("$inS 뒤 정면 눈부심", "$inS 뒤", "운전석 선바이저를 내려 두세요 · ${duration(next.lengthS)} 동안", DriveAdvice.Icon.VISOR)
+        }
+        return when (cur.kind) {
+            DriveKind.FRONT -> DriveAdvice("정면 눈부심 · ${duration(cur.endS)} 더", "정면 눈부심", "운전석 선바이저를 내려 두세요", DriveAdvice.Icon.VISOR)
+            DriveKind.RIGHT -> DriveAdvice("오른쪽 창으로 햇빛 ${duration(cur.endS)}", duration(cur.endS),
+                if (passengerEmpty) "동승석이 비어 있어요. 동승석 선바이저를 오른쪽 창으로 펴 두세요" else "동승석 선바이저를 옆 창으로 펴 주세요",
+                DriveAdvice.Icon.SIDE)
+            DriveKind.AHEAD -> DriveAdvice("앞유리로 햇빛 ${duration(cur.endS)}", duration(cur.endS),
+                "정면 시야 밖이라 눈부심은 아니에요", DriveAdvice.Icon.NONE)
+            DriveKind.LEFT -> DriveAdvice("왼쪽 창으로 햇빛 ${duration(cur.endS)}", duration(cur.endS),
+                "운전석 선바이저를 왼쪽 창으로 돌려 두세요", DriveAdvice.Icon.SIDE)
+            DriveKind.SHADE -> {
+                val what = if (cur.shade == Route.Shade.BUILDING) "건물 그늘" else "산 그늘"
+                DriveAdvice(if (cur.endS >= WINDOW_S) what else "${duration(cur.endS)} 동안 $what", null,
+                    nextSun(spans, clock) ?: "앞으로 20분 햇빛 없음", DriveAdvice.Icon.SHADE)
+            }
+            DriveKind.CLEAR -> DriveAdvice("차 안으로 드는 햇빛 없음", null, nextSun(spans, clock) ?: "앞으로 20분 햇빛 없음", DriveAdvice.Icon.NONE)
+            DriveKind.NIGHT -> DriveAdvice("해 진 뒤", null, "", DriveAdvice.Icon.NONE)
+            else -> DriveAdvice("", null, "", DriveAdvice.Icon.NONE)
+        }
+    }
+
+    private fun nextSun(spans: List<DriveSpan>, clock: ZonedDateTime): String? =
+        spans.drop(1).firstOrNull { it.kind.isSunny() }?.let { "${time(clock, it.startS)}부터 ${name(it.kind)}" }
+
+    private fun events(spans: List<DriveSpan>, clock: ZonedDateTime): List<DriveEvent> {
+        val list = mutableListOf<DriveEvent>()
+        for (i in 1 until spans.size) {
+            val s = spans[i]
+            val afterTunnel = spans[i - 1].kind == DriveKind.TUNNEL
+            val text = when (s.kind) {
+                DriveKind.FRONT -> if (afterTunnel) "터널 나가면 정면 눈부심" else "정면 햇빛 ${duration(s.lengthS)}"
+                DriveKind.LEFT, DriveKind.RIGHT, DriveKind.AHEAD -> "${name(s.kind)} ${duration(s.lengthS)}"
+                DriveKind.SHADE -> if (s.endS >= WINDOW_S) (if (s.shade == Route.Shade.BUILDING) "건물 그늘" else "산 그늘")
+                    else "${if (s.shade == Route.Shade.BUILDING) "건물" else "산"} 그늘 ${duration(s.lengthS)}"
+                DriveKind.NIGHT -> "해 짐"
+                DriveKind.ARRIVED -> "도착"
+                else -> null
+            } ?: continue
+            list += DriveEvent(time(clock, s.startS), s.kind, text)
+            if (list.size == 2) break
+        }
+        return list
+    }
+
+    /** 계획 소요시간 기준으로 elapsedS에 도착하는 거리. */
+    private fun distanceAtElapsed(elapsedS: Double): Double {
+        val nodes = route.nodes
+        var lo = 0
+        var hi = nodes.lastIndex
+        if (elapsedS <= nodes[0].elapsedS) return 0.0
+        if (elapsedS >= nodes[hi].elapsedS) return route.lengthM
+        while (hi - lo > 1) {
+            val mid = (lo + hi) / 2
+            if (nodes[mid].elapsedS <= elapsedS) lo = mid else hi = mid
+        }
+        val a = nodes[lo]
+        val b = nodes[hi]
+        val span = b.elapsedS - a.elapsedS
+        val f = if (span <= 0) 0.0 else (elapsedS - a.elapsedS) / span
+        return a.distanceM + (b.distanceM - a.distanceM) * f
+    }
+
+    companion object {
+        const val WINDOW_S = 20 * 60.0
+        const val STEP_S = 10.0
+        /** 이보다 짧게 끼어든 상황은 띠와 안내에서 앞 구간에 붙인다. */
+        const val MIN_SPAN_S = 45.0
+        /** 지금 상황이 이보다 짧게 남으면 다음 상황을 안내한다. */
+        const val SKIP_S = 30.0
+        /** 이 안에 정면 눈부심이 오면 미리 알린다. */
+        const val SOON_S = 90.0
+        const val ROAD_BEHIND_M = 40.0
+        const val ROAD_AHEAD_M = 1500.0
+        const val ROAD_STEP_M = 25.0
+        private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+        fun DriveKind.isSunny() = this == DriveKind.FRONT || this == DriveKind.AHEAD || this == DriveKind.LEFT || this == DriveKind.RIGHT
+        private fun SunExposure?.isSunny() = this == SunExposure.GLARE || this == SunExposure.DIRECT
+
+        fun name(kind: DriveKind) = when (kind) {
+            DriveKind.FRONT -> "정면 햇빛"
+            DriveKind.AHEAD -> "앞유리 햇빛"
+            DriveKind.LEFT -> "왼쪽 창 햇빛"
+            DriveKind.RIGHT -> "오른쪽 창 햇빛"
+            DriveKind.SHADE -> "그늘"
+            DriveKind.TUNNEL -> "터널"
+            DriveKind.CLEAR -> "햇빛 없음"
+            DriveKind.NIGHT -> "해 진 뒤"
+            DriveKind.ARRIVED -> "도착"
+        }
+
+        fun time(clock: ZonedDateTime, afterS: Double): String = clock.plusSeconds(afterS.roundToLong()).format(TIME)
+
+        /** 60초 미만은 초(10초 단위), 그 이상은 분(올림). */
+        fun duration(seconds: Double): String = when {
+            seconds < 60 -> "${(ceil(seconds / 10).toInt() * 10).coerceAtLeast(10)}초"
+            else -> "${ceil(seconds / 60 - 0.05).toInt()}분"
+        }
+    }
+}

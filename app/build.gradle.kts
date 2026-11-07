@@ -1,0 +1,67 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+// 지도 타일 주소(API 키 포함)는 깃에 올라가지 않는 local.properties에 둔다.
+// 예) mapTileUrl=https://api.maptiler.com/maps/dataviz-light/256/{z}/{x}/{y}.png?key=발급받은키
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+android {
+    namespace = "com.example.hyundai_sun"
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
+
+    defaultConfig {
+        applicationId = "com.example.hyundai_sun"
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "MAP_TILE_URL", "\"${localProperties.getProperty("mapTileUrl", "")}\"")
+        // 나중에 출발할 때의 예상 교통 (SK open API · TMAP 타임머신 자동차 길 안내)
+        buildConfigField("String", "TMAP_APP_KEY", "\"${localProperties.getProperty("tmapAppKey", "")}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+    // AAOS 공개 차량 속도 API. 일반 태블릿에도 설치할 수 있게 optional로 선언한다.
+    useLibrary("android.car", false)
+
+    buildTypes {
+        release {
+            optimization {
+                enable = false
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.activity.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.material)
+    testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303") // 단위 테스트에서 경로 JSON 파싱 (안드로이드 org.json은 JVM 테스트에서 동작 안 함)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    implementation("ai.pleos.playground:Vehicle:2.3.2")
+    implementation("ai.pleos.playground:TextToSpeech:3.3.1")
+    implementation("ai.pleos.playground:NaviHelper:3.0.5")
+    implementation("org.osmdroid:osmdroid-android:6.1.20") // 지도 표시 (타일 주소는 local.properties의 mapTileUrl)
+}

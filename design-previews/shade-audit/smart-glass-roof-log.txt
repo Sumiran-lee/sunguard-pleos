@@ -1,0 +1,18 @@
+--------- beginning of main
+11-02 15:44:18.732 25206 25239 I ShadeAudit: 스마트 글라스 전원 지원: FAILED ERROR_NOT_SUPPORTED_PROPERTY
+11-02 15:44:18.737 25206 25239 I ShadeAudit: 스마트 글라스 농도 지원: FAILED ERROR_NOT_SUPPORTED_PROPERTY
+11-02 15:44:18.770 25206 25239 I ShadeAudit: 스마트 글라스 구역 지원: FAILED ERROR_NOT_SUPPORTED_PROPERTY
+11-02 15:44:19.004 25206 25239 I ShadeAudit: 스마트 글라스 전원 읽기: FAILED java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x21200534
+11-02 15:44:19.015 25206 25239 I ShadeAudit: 스마트 글라스 ON: FAILED java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x21200534
+11-02 15:44:19.675 25206 25245 I ShadeAudit: ROOF_TOP_1 글라스 구성: FAILED java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x23411009
+11-02 15:44:20.115 25206 25239 I ShadeAudit: 스마트 글라스 OFF: FAILED java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x21200534
+11-02 15:44:20.417 25206 25239 I ShadeAudit: ROOF_TOP_1 차양막 위치: FAILED java.lang.IllegalArgumentException: area ID: 0x10000 not supported for property ID: 0x23400533
+11-02 15:44:20.682 25206 25239 I ShadeAudit: ROOF_TOP_1 차양막 BACKWARD: FAILED java.lang.IllegalArgumentException: area ID: 0x10000 not supported for property ID: 0x23400532
+11-02 15:44:20.710 25206 25371 I ShadeAudit: ROOF_TOP_1 차양막 FORWARD: FAILED java.lang.IllegalArgumentException: area ID: 0x10000 not supported for property ID: 0x23400532
+11-02 15:44:20.831 25206 25375 I ShadeAudit: ROOF_TOP_1 차양막 STOP: FAILED java.lang.IllegalArgumentException: area ID: 0x10000 not supported for property ID: 0x23400532
+11-02 15:44:20.834 25206 25375 I ShadeAudit: ROOF_TOP_2 글라스 구성: FAILED java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x23411009
+11-02 15:44:20.964 25206 25375 I ShadeAudit: ROOF_TOP_2 차양막 위치: FAILED java.lang.IllegalArgumentException: area ID: 0x20000 not supported for property ID: 0x23400533
+11-02 15:44:21.027 25206 25375 I ShadeAudit: ROOF_TOP_2 차양막 FORWARD: FAILED java.lang.IllegalArgumentException: area ID: 0x20000 not supported for property ID: 0x23400532
+11-02 15:44:21.098 25206 25375 I ShadeAudit: ROOF_TOP_2 차양막 BACKWARD: FAILED java.lang.IllegalArgumentException: area ID: 0x20000 not supported for property ID: 0x23400532
+11-02 15:44:21.109 25206 25375 I ShadeAudit: ROOF_TOP_2 차양막 STOP: FAILED java.lang.IllegalArgumentException: area ID: 0x20000 not supported for property ID: 0x23400532
+11-02 15:44:31.424 25206 25206 I ShadeAudit: 검증 호출 완료 · 성공 응답과 실제 위치 변화는 별도 판정

@@ -1,0 +1,22 @@
+[
+  {
+    "video_second": 26.55,
+    "input_kph": 20
+  },
+  {
+    "video_second": 54.78,
+    "input_kph": 60
+  },
+  {
+    "video_second": 80.84,
+    "input_kph": 0
+  },
+  {
+    "video_second": 98.16,
+    "input_kph": 40
+  },
+  {
+    "video_second": 276.61,
+    "input_kph": 0
+  }
+]

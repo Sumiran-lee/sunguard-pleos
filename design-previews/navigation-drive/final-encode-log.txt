@@ -1,0 +1,60 @@
+[in#0 @ 0000023604253340] All samples in data stream index:id [1:2] have zero duration, stream set to be discarded by default. Override using AVStream->discard or -discard for ffmpeg command.
+[in#0 @ 0000023604253340] All samples in data stream index:id [2:3] have zero duration, stream set to be discarded by default. Override using AVStream->discard or -discard for ffmpeg command.
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'design-previews\navigation-drive\navigation-terrain-original.mp4':
+  Metadata:
+    major_brand     : mp42
+    minor_version   : 0
+    compatible_brands: isommp42
+    creation_time   : 2026-11-03T06:28:42.000000Z
+    com.android.version: 16
+  Duration: 00:00:26.02, start: 0.000000, bitrate: 3333 kb/s
+  Stream #0:0[0x1](eng): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1200, 3327 kb/s, 22.86 fps, 90k tbr, 90k tbn (default)
+    Metadata:
+      creation_time   : 2026-11-03T06:28:42.000000Z
+      handler_name    : VideoHandle
+  Stream #0:1[0x2](eng): Data: none (mett / 0x7474656D) (default)
+    Metadata:
+      creation_time   : 2026-11-03T06:28:42.000000Z
+      handler_name    : MetadHandle
+  Stream #0:2[0x3](eng): Data: none (mett / 0x7474656D) (default)
+    Metadata:
+      creation_time   : 2026-11-03T06:28:42.000000Z
+      handler_name    : MetadHandle
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> h264 (libx264))
+Press [q] to stop, [?] for help
+[libx264 @ 000002360425e840] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2
+[libx264 @ 000002360425e840] profile High, level 4.0, 4:2:0, 8-bit
+[libx264 @ 000002360425e840] 264 - core 165 r3223 0480cb0 - H.264/MPEG-4 AVC codec - Copyleft 2003-2025 - http://www.videolan.org/x264.html - options: cabac=1 ref=1 deblock=1:0:0 analyse=0x3:0x113 me=hex subme=2 psy=1 psy_rd=1.00:0.00 mixed_ref=0 me_range=16 chroma_me=1 trellis=0 8x8dct=1 cqm=0 deadzone=21,11 fast_pskip=1 chroma_qp_offset=0 threads=2 lookahead_threads=1 sliced_threads=0 nr=0 decimate=1 interlaced=0 bluray_compat=0 constrained_intra=0 bframes=3 b_pyramid=2 b_adapt=1 b_bias=0 direct=1 weightb=1 open_gop=0 weightp=1 keyint=250 keyint_min=24 scenecut=40 intra_refresh=0 rc_lookahead=10 rc=crf mbtree=1 crf=22.0 qcomp=0.60 qpmin=0 qpmax=69 qpstep=4 ip_ratio=1.40 aq=1:1.00
+Output #0, mp4, to 'design-previews\navigation-drive\navigation-terrain-demo.mp4':
+  Metadata:
+    major_brand     : mp42
+    minor_version   : 0
+    compatible_brands: isommp42
+    com.android.version: 16
+    encoder         : Lavf63.1.102
+  Stream #0:0(eng): Video: h264 (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1440x900, q=2-31, 24 fps, 12288 tbn (default)
+    Metadata:
+      encoder         : Lavc63.1.102 libx264
+      creation_time   : 2026-11-03T06:28:42.000000Z
+      handler_name    : VideoHandle
+    Side data:
+      CPB properties: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A
+frame=   15 fps=0.0 q=27.0 size=       0KiB time=00:00:00.54 bitrate=   0.7kbits/s speed=1.06x elapsed=0:00:00.50    frame=   34 fps= 33 q=27.0 size=       0KiB time=00:00:01.33 bitrate=   0.3kbits/s speed= 1.3x elapsed=0:00:01.02    frame=   78 fps= 51 q=27.0 size=     256KiB time=00:00:03.16 bitrate= 662.4kbits/s speed=2.05x elapsed=0:00:01.54    frame=  122 fps= 59 q=27.0 size=     256KiB time=00:00:05.00 bitrate= 419.5kbits/s speed=2.43x elapsed=0:00:02.05    frame=  163 fps= 64 q=27.0 size=     256KiB time=00:00:06.70 bitrate= 312.7kbits/s speed=2.61x elapsed=0:00:02.56    frame=  197 fps= 64 q=27.0 size=     256KiB time=00:00:08.12 bitrate= 258.2kbits/s speed=2.63x elapsed=0:00:03.09    frame=  223 fps= 62 q=27.0 size=     256KiB time=00:00:09.20 bitrate= 227.8kbits/s speed=2.55x elapsed=0:00:03.60    frame=  248 fps= 60 q=27.0 size=     512KiB time=00:00:10.25 bitrate= 409.2kbits/s speed=2.49x elapsed=0:00:04.12    frame=  270 fps= 58 q=27.0 size=     512KiB time=00:00:11.16 bitrate= 375.6kbits/s speed=2.41x elapsed=0:00:04.63    frame=  294 fps= 57 q=27.0 size=     512KiB time=00:00:12.16 bitrate= 344.8kbits/s speed=2.36x elapsed=0:00:05.14    frame=  318 fps= 56 q=27.0 size=     512KiB time=00:00:13.16 bitrate= 318.6kbits/s speed=2.32x elapsed=0:00:05.66    frame=  345 fps= 56 q=27.0 size=     512KiB time=00:00:14.29 bitrate= 293.5kbits/s speed=2.31x elapsed=0:00:06.18    frame=  376 fps= 56 q=27.0 size=     512KiB time=00:00:15.58 bitrate= 269.2kbits/s speed=2.32x elapsed=0:00:06.70    frame=  405 fps= 56 q=27.0 size=     512KiB time=00:00:16.79 bitrate= 249.8kbits/s speed=2.33x elapsed=0:00:07.22    frame=  432 fps= 56 q=27.0 size=     768KiB time=00:00:17.91 bitrate= 351.2kbits/s speed=2.32x elapsed=0:00:07.72    frame=  468 fps= 57 q=27.0 size=     768KiB time=00:00:19.41 bitrate= 324.0kbits/s speed=2.35x elapsed=0:00:08.24    frame=  502 fps= 57 q=27.0 size=     768KiB time=00:00:20.83 bitrate= 302.0kbits/s speed=2.38x elapsed=0:00:08.75    frame=  549 fps= 59 q=27.0 size=     768KiB time=00:00:22.79 bitrate= 276.1kbits/s speed=2.46x elapsed=0:00:09.27    frame=  592 fps= 60 q=27.0 size=     768KiB time=00:00:24.58 bitrate= 255.9kbits/s speed=2.51x elapsed=0:00:09.79    [mp4 @ 00000236064d20c0] Starting second pass: moving the moov atom to the beginning of the file
+[out#0/mp4 @ 0000023604252f40] video:885KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 0.912077%
+frame=  625 fps= 62 q=-1.0 Lsize=     893KiB time=00:00:25.95 bitrate= 281.9kbits/s speed=2.55x elapsed=0:00:10.16    
+[libx264 @ 000002360425e840] frame I:3     Avg QP:12.88  size: 55143
+[libx264 @ 000002360425e840] frame P:170   Avg QP:16.70  size:  2868
+[libx264 @ 000002360425e840] frame B:452   Avg QP:18.31  size:   559
+[libx264 @ 000002360425e840] consecutive B-frames:  2.2%  2.9%  3.4% 91.5%
+[libx264 @ 000002360425e840] mb I  I16..4: 68.0%  4.5% 27.5%
+[libx264 @ 000002360425e840] mb P  I16..4:  7.7%  0.7%  0.3%  P16..4:  4.3%  1.3%  0.6%  0.0%  0.0%    skip:85.2%
+[libx264 @ 000002360425e840] mb B  I16..4:  0.8%  0.0%  0.0%  B16..8:  3.1%  0.7%  0.0%  direct: 0.5%  skip:94.9%  L0:43.0% L1:51.7% BI: 5.3%
+[libx264 @ 000002360425e840] 8x8 transform intra:6.8% inter:13.1%
+[libx264 @ 000002360425e840] coded y,uvDC,uvAC intra: 11.2% 14.2% 7.2% inter: 0.4% 0.8% 0.1%
+[libx264 @ 000002360425e840] i16 v,h,dc,p: 53% 46%  2%  0%
+[libx264 @ 000002360425e840] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 19% 41% 22%  3%  5%  4%  2%  1%  2%
+[libx264 @ 000002360425e840] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 27% 21% 20%  7%  9%  6%  3%  3%  5%
+[libx264 @ 000002360425e840] i8c dc,h,v,p: 67% 22% 10%  1%
+[libx264 @ 000002360425e840] Weighted P-Frames: Y:0.0% UV:0.0%
+[libx264 @ 000002360425e840] kb/s:278.23

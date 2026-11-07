@@ -1,0 +1,86 @@
+<resources>
+    <!-- 테슬라 실내 UI처럼 밝은 테마 하나만 쓴다. -->
+    <style name="Base.Theme.Hyundai_Sun" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/ivi_accent</item>
+        <item name="colorOnPrimary">@color/ivi_background</item>
+        <item name="android:colorBackground">@color/ivi_background</item>
+        <item name="android:windowBackground">@color/ivi_background</item>
+        <item name="android:textColorPrimary">@color/ivi_text_primary</item>
+        <item name="android:textColorSecondary">@color/ivi_text_secondary</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <style name="Theme.Hyundai_Sun" parent="Base.Theme.Hyundai_Sun" />
+
+    <!-- 글자 크기는 가이드 최소 12sp 이상. -->
+    <style name="Text" />
+
+    <style name="Text.Display">
+        <item name="android:textSize">56sp</item>
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:textColor">@color/ivi_text_primary</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="Text.Value">
+        <item name="android:textSize">26sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/ivi_text_primary</item>
+    </style>
+
+    <style name="Text.Body">
+        <item name="android:textSize">@dimen/body_text</item>
+        <item name="android:textColor">@color/ivi_text_primary</item>
+    </style>
+
+    <style name="Text.Caption">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ivi_text_secondary</item>
+    </style>
+
+    <style name="Text.Small">
+        <item name="android:textSize">@dimen/small_text</item>
+        <item name="android:textColor">@color/ivi_text_secondary</item>
+    </style>
+
+    <!-- 카드 위에 떠 있는 작은 이름표 -->
+    <style name="Chip">
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:paddingTop">5dp</item>
+        <item name="android:paddingBottom">5dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/ivi_text_primary</item>
+        <item name="android:elevation">2dp</item>
+    </style>
+
+    <style name="Badge">
+        <item name="android:paddingStart">9dp</item>
+        <item name="android:paddingEnd">9dp</item>
+        <item name="android:paddingTop">3dp</item>
+        <item name="android:paddingBottom">3dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="TextButton">
+        <item name="android:background">@drawable/bg_text_button</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/ivi_accent</item>
+    </style>
+
+    <style name="Text.Section">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/ivi_text_secondary</item>
+        <item name="android:layout_marginTop">28dp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+    </style>
+</resources>

@@ -1,0 +1,578 @@
+INFO         | Android emulator version 37.1.11.0 (build_id 15917651) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath C:\Users\user\AppData\Local\Android\Sdk\system-images\android-34\pleos_car_emulator\x86_64\
+INFO         | Increasing RAM size to 4096MB
+INFO         | IPv4 server found: 168.126.63.1
+INFO         | Ignore IPv6 address: 8054:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 8054:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 8054:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 805a:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 805a:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 805a:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 1068:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 1068:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 1068:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 286e:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 286e:af2e:302:0:8054:af2e:302:0
+INFO         | Ignore IPv6 address: 286e:af2e:302:0:8054:af2e:302:0
+INFO         | Guest GLES Driver: Auto (ext controls)
+INFO         | emuglConfig_init: vulkan_mode_selected:host gles_mode_selected:host
+INFO         | emuglConfig_get_vulkan_hardware_gpu_support_info: Found physical GPU 'Intel(R) UHD Graphics', type: VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU, apiVersion: 1.2.162, driverVersion: 0.402.1076
+
+INFO         | Checking system compatibility:
+INFO         |   Checking: hasCompatibleHypervisor
+INFO         |      Ok: Hypervisor compatibility to run avd: `Pleos_Connect_v2.1.0` are met
+INFO         |   Checking: hasSufficientSystem
+INFO         |      Ok: System requirements to run avd: `Pleos_Connect_v2.1.0` are met
+INFO         |   Checking: hasSufficientHwGpu
+INFO         |      Ok: Hardware GPU requirements to run avd: `Pleos_Connect_v2.1.0` are passed
+INFO         |   Checking: hasSufficientDiskSpace
+INFO         |      Ok: Disk space requirements to run avd: `Pleos_Connect_v2.1.0` are met
+INFO         | Storing crashdata in: C:\Users\user\AppData\Local\Temp\\AndroidEmulator\emu-crash-37.1.11.db, detection is enabled for process: 6700
+INFO         | Initializing gfxstream backend
+INFO         | startOpenglesRendererImpl: gpu info
+INFO         | GPU #1
+  Make: 8086
+  Model: Intel(R) UHD Graphics
+  Device ID: 9b41
+
+INFO         | Disabling implicit Vulkan layers to avoid compatibility issues. Set VK_LOADER_LAYERS_DISABLE manually to disable this behavior.
+INFO         | SharedLibrary::open for [C:\Users\user\AppData\Local\Android\Sdk\emulator\qemu\windows-x86_64\lib64\vulkan\vulkan-1.dll]
+INFO         | SharedLibrary::open for [C:\Users\user\AppData\Local\Android\Sdk\emulator\lib64\vulkan\vulkan-1.dll]
+INFO         | Added library: C:\Users\user\AppData\Local\Android\Sdk\emulator\lib64\vulkan\vulkan-1.dll
+INFO         | Selecting Vulkan device: Intel(R) UHD Graphics, Version: 1.2.162
+INFO         | Using Vulkan externalMemoryMode: OpaqueWin32 for VkEmulation
+INFO         | Sampler Ycbcr conversion is not supported.
+INFO         | Initializing VkEmulation features:
+INFO         |     glInteropSupported: false
+INFO         |     useDeferredCommands: true
+INFO         |     createResourceWithRequirements: true
+INFO         |     useVulkanComposition: false
+INFO         |     useVulkanNativeSwapchain: false
+INFO         |     enable guestRenderDoc: false
+INFO         |     ASTC LDR emulation mode: Gpu
+INFO         |     enable ETC2 emulation: true
+INFO         |     enable Ycbcr emulation: false
+INFO         |     guestVulkanOnly: false
+INFO         |     useDedicatedAllocations: false
+INFO         |     guestVulkanMaxApiVersion: 1.3.0
+INFO         |     enableProtectedMemoryEmulation: false
+INFO         | Graphics Adapter Vendor Google (Intel)
+INFO         | Graphics Adapter Android Emulator OpenGL ES Translator (Intel(R) UHD Graphics)
+INFO         | Graphics API Version OpenGL ES 3.0 (4.5.0 - Build 27.20.100.9268)
+INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
+INFO         | Graphics Device Extensions N/A
+INFO         | Disabling sparse binding feature support
+INFO         | Sending adb public key [QAAAAG311XGbo/CKvuuC6hn8GEX9lzC+88AMc00JL16nJLrJarh/jfVRvYW7w+CLhlNbC2Qns36iAXFNnVVJmiW3+/Zgv6CQo9nx5qDGKkZ35hv8ecLeIrb6R1v4LBFBPcfeRkxgyGuu7WM9v9J7r3rga6oN4vfxiBPHBp/eSicfGj6GTXNe7v/cJfk9J7qaOqImPDfd+cvf5YNobyTX81SwKwBycBht39evpYqF7XAkYEsJIkE5jAhv2+2o87UAJhz5XZy9p2Qbt5IUskGQBORzmyA58h5YasD5fXhsU2NY76YiUCEBPn035at1yIaXDQB/i9LS91BhfoJE1qiLaC4/yiS8YY7OlwnOTZUy+8U83rBEumhL3x0RyONSL47Zd8MoN4VF8z5gZcjka6Epi4PX1u5ioAGkBfGigAYsqG4nMd4vzs8NLVVVUtuETEGlAgCC3++uxIIyVUX5N3kLsC7PGmc4ki0jEja7wPIqdWkbiSUu8xM/fPwKLT3rsDNgvMp73dbx9A1jzYF/OjwYx3nGt6shnNixYBFoHXAihuKBVgrPO30ohV0wkin1sK8TfYEfALLEme7VlpAmRIxMV+jA1Oa1aNdCb+aa2JfGM2Fv5wkoYjaQeuXdme26Y2KBEEAlpFdnVG1CpsxhdO7oFDohZgcKejQHMnfCX1Z/C63kqmb9SGDoBgEAAQA= @unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196608
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAG311XGbo/CKvuuC6hn8GEX9lzC+88AMc00JL16nJLrJarh/jfVRvYW7w+CLhlNbC2Qns36iAXFNnVVJmiW3+/Zgv6CQo9nx5qDGKkZ35hv8ecLeIrb6R1v4LBFBPcfeRkxgyGuu7WM9v9J7r3rga6oN4vfxiBPHBp/eSicfGj6GTXNe7v/cJfk9J7qaOqImPDfd+cvf5YNobyTX81SwKwBycBht39evpYqF7XAkYEsJIkE5jAhv2+2o87UAJhz5XZy9p2Qbt5IUskGQBORzmyA58h5YasD5fXhsU2NY76YiUCEBPn035at1yIaXDQB/i9LS91BhfoJE1qiLaC4/yiS8YY7OlwnOTZUy+8U83rBEumhL3x0RyONSL47Zd8MoN4VF8z5gZcjka6Epi4PX1u5ioAGkBfGigAYsqG4nMd4vzs8NLVVVUtuETEGlAgCC3++uxIIyVUX5N3kLsC7PGmc4ki0jEja7wPIqdWkbiSUu8xM/fPwKLT3rsDNgvMp73dbx9A1jzYF/OjwYx3nGt6shnNixYBFoHXAihuKBVgrPO30ohV0wkin1sK8TfYEfALLEme7VlpAmRIxMV+jA1Oa1aNdCb+aa2JfGM2Fv5wkoYjaQeuXdme26Y2KBEEAlpFdnVG1CpsxhdO7oFDohZgcKejQHMnfCX1Z/C63kqmb9SGDoBgEAAQA= @unknown
+INFO         |   androidboot.qemu.avd_name=Pleos_Connect_v2.1.0
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=2560x1440
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X1X11X0
+INFO         |   androidboot.vbmeta.digest=a43808d542a6f7ea7a54c849d8cf5682b62ae48dca6607440bcc6c6799d72fd7
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6720
+INFO         |   androidboot.veritymode=enforcing
+WHPX on Windows 10.0.26200 detected.
+Windows Hypervisor Platform accelerator is operational
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: C:\Users\user\AppData\Local\Android\Sdk\emulator\lib\emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: C:\Users\user\AppData\Local\Temp\avd\running\6700\jwks\c451c4dd-2c57-4f44-96a1-9a257512d09a\active.jwk
+INFO         | Scanning C:\Users\user\AppData\Local\Temp\avd\running\6700\jwks\c451c4dd-2c57-4f44-96a1-9a257512d09a for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: C:\Users\user\AppData\Local\Temp\avd\running\pid_6700.ini
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 2560x1440, dpi: 160x160 
+INFO         | setDisplayActiveConfig: id:0, 2560x1440
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+INFO         | GPU Vendor=[Google (Intel)]
+INFO         | GPU Renderer=[Android Emulator OpenGL ES Translator (Intel(R) UHD Graphics)]
+INFO         | GPU Version=[OpenGL ES 3.0 (4.5.0 - Build 27.20.100.9268)]
+INFO         | Boot completed in 68756 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+INFO         | IPv4 server found: 168.126.63.1
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | IPv4 server found: 168.126.63.1
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | IPv4 server found: 168.126.63.1
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c2:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: e0c8:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 70d6:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+INFO         | Ignore IPv6 address: 88dc:aa04:302:0:e0c2:aa04:302:0
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:129
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:133
+LoadLibrary "nvcuda.dll" failed!
+LoadLibrary "nvcuda.dll" failed!
+LoadLibrary "nvcuda.dll" failed!
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:134
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:136
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:137
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:138
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:139
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:140
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:143
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:144
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:145
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:146
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:147
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:148
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:149
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:150
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:151
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:152
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:153
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:154
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:155
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:156
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:157
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:158
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:159
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:160
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:161
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:162
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:163
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:164
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:165
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:166
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:167
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:168
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:169
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:170
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:171
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:172
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:173
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:174
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:175
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:176
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:177
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:178
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:179
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:180
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:181
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:182
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:183
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:184
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:185
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:186
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:187
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:188
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:195
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:196
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:197
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:198
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:199
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:200
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:201
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:202
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:203
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:204
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:205
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:206
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:207
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:209
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:210
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:211
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:212
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:213
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:215
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:216
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:217
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:218
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:219
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:220
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:221
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:222
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:223
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:224
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:225
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:226
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:227
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:228
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:229
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:230
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:231
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:232
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:233
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:234
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:235
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:236
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:237
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:238
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:239
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:240
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:241
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:242
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:243
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:244
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:245
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:246
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:247
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:248
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:249
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:250
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:251
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:252
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:253
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:254
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:255
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:256
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:257
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:258
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:259
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:260
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:261
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:262
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:263
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:264
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:265
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:266
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:270
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:271
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:272
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:273
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:274
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:275
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:276
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:277
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:278
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:279
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:280
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:281
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:282
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:283
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:286
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002]
+ERROR        | Format VK_FORMAT_G8_B8_R8_3PLANE_420_UNORM [1000156002] is not supported.
+ERROR        | Failed to create ColorBufferVk:287
+WARNING      | Could not find support info for format: VK_FORMAT_G8_B8_R8_3PLANE_420

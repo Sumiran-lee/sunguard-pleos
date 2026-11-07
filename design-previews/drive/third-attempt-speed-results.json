@@ -1,0 +1,96 @@
+[
+  {
+    "case": "waiting-before-start",
+    "passed": true,
+    "state": {
+      "playing": "false",
+      "speedMode": "false",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "vehicle-data-continues-with-emulator-screen-closed",
+    "passed": true,
+    "state": {
+      "playing": "false",
+      "speedMode": "false",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "start-button-zero-speed-stays-stopped",
+    "passed": true,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-20-moves-proportionally",
+    "passed": true,
+    "elapsed_seconds": 14.76600000000326,
+    "moved_m": 84.73333737373198,
+    "expected_m": 82.03333333335144,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 20.0,
+      "distanceM": 152.2055628132806,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-60-moves-proportionally",
+    "passed": true,
+    "elapsed_seconds": 14.23399999999674,
+    "moved_m": 238.18335150527963,
+    "expected_m": 237.23333333327903,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 60.000004,
+      "distanceM": 524.6167021388993,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "60-is-faster-than-20",
+    "passed": true,
+    "measured_mps": [
+      5.7384083281669565,
+      16.733409547936922
+    ]
+  },
+  {
+    "case": "zero-speed-stops-map",
+    "passed": true,
+    "before": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 551.5833708629594,
+      "lengthM": "1599.261"
+    },
+    "after": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "false",
+      "speedKph": null,
+      "distanceM": 551.5833708629594,
+      "lengthM": "1599.261"
+    }
+  }
+]

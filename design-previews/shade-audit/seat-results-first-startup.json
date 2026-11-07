@@ -1,0 +1,311 @@
+[
+  {
+    "case": "all empty",
+    "passed": false,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "gear": "UNKNOWN"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "driver occupied",
+    "passed": true,
+    "console_input": {
+      "driver": true,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "gear": "PARK",
+      "occupied.DRIVER": "true",
+      "belted.DRIVER": "false",
+      "occupied.PASSENGER": "false",
+      "occupied.REAR_LEFT": "false",
+      "occupied.REAR_RIGHT": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "belted.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false"
+    },
+    "console_actual": {
+      "driver": true,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "driver empty",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "passenger occupied",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": true,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "true",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": true,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "passenger empty",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "rear_left occupied",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": true,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "true",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": true,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "rear_left empty",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "rear_right occupied",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": true
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "true",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": true
+    }
+  },
+  {
+    "case": "rear_right empty",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": false
+    }
+  },
+  {
+    "case": "driver + rear right",
+    "passed": true,
+    "console_input": {
+      "driver": true,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": true
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "true",
+      "occupied.PASSENGER": "false",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "true",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "false",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": true,
+      "passenger": false,
+      "rear_left": false,
+      "rear_right": true
+    }
+  },
+  {
+    "case": "passenger + rear left",
+    "passed": true,
+    "console_input": {
+      "driver": false,
+      "passenger": true,
+      "rear_left": true,
+      "rear_right": false
+    },
+    "sdk_app_state": {
+      "occupied.REAR_RIGHT": "false",
+      "occupied.PASSENGER": "true",
+      "belted.DRIVER": "false",
+      "occupied.REAR_CENTER": "false",
+      "belted.PASSENGER": "false",
+      "occupied.DRIVER": "false",
+      "belted.REAR_LEFT": "false",
+      "occupied.REAR_LEFT": "true",
+      "belted.REAR_RIGHT": "false",
+      "belted.REAR_CENTER": "false",
+      "gear": "PARK"
+    },
+    "console_actual": {
+      "driver": false,
+      "passenger": true,
+      "rear_left": true,
+      "rear_right": false
+    }
+  }
+]

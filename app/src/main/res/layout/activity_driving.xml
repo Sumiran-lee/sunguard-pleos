@@ -1,0 +1,387 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 주행 화면: 왼쪽 3D 장면 + 오른쪽 열 (지금 할 일 → 차 안 햇빛 → 앞으로 20분 → 도착) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/driveRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ivi_surface"
+    android:orientation="horizontal"
+    android:padding="@dimen/drive_pad">
+
+    <FrameLayout
+        android:id="@+id/sceneFrame"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/bg_drive_card">
+
+        <com.example.hyundai_sun.ui.DriveSceneView
+            android:id="@+id/scene"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:id="@+id/navChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="@dimen/drive_chip_margin"
+            android:background="@drawable/bg_drive_chip"
+            android:elevation="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="10dp">
+
+            <ImageView
+                android:id="@+id/turnIcon"
+                android:layout_width="@dimen/drive_turn_icon"
+                android:layout_height="@dimen/drive_turn_icon"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_turn_straight"
+                app:tint="@color/ivi_text_primary" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/navDistance"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="@dimen/drive_nav_dist"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/navWhere"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ivi_text_secondary"
+                    android:textSize="@dimen/drive_body" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/sunChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="@dimen/drive_chip_margin"
+            android:background="@drawable/bg_drive_chip"
+            android:elevation="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="9dp">
+
+            <ImageView
+                android:id="@+id/sunIcon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_drive_sun" />
+
+            <TextView
+                android:id="@+id/sunText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/drive_body"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/speedChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="@dimen/drive_chip_margin"
+            android:background="@drawable/bg_drive_chip"
+            android:elevation="2dp"
+            android:gravity="center_horizontal"
+            android:minWidth="76dp"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/speedText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/drive_speed"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/speedUnit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="km/h"
+                android:textColor="@color/ivi_text_tertiary"
+                android:textSize="@dimen/drive_small" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/miniMapFrame"
+            android:layout_width="@dimen/drive_map_w"
+            android:layout_height="@dimen/drive_map_h"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="@dimen/drive_chip_margin"
+            android:background="@drawable/bg_drive_chip"
+            android:elevation="2dp">
+
+            <com.example.hyundai_sun.ui.RouteMapView
+                android:id="@+id/miniMap"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <View
+                android:id="@+id/miniMapCover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="false"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="@dimen/drive_col_width"
+        android:layout_height="match_parent"
+        android:layout_marginStart="@dimen/drive_gap"
+        android:orientation="vertical">
+
+        <!-- 지금 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_drive_card"
+            android:orientation="vertical"
+            android:padding="@dimen/drive_card_pad">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="지금"
+                    android:textColor="@color/ivi_text_tertiary"
+                    android:textSize="@dimen/drive_label" />
+
+                <TextView
+                    android:id="@+id/clockText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/ivi_text_tertiary"
+                    android:textSize="@dimen/drive_label" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/adviceTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingMultiplier="1.1"
+                        android:textColor="@color/ivi_text_primary"
+                        android:textSize="@dimen/drive_title"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/adviceDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingMultiplier="1.2"
+                        android:textColor="@color/ivi_text_secondary"
+                        android:textSize="@dimen/drive_body" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/adviceIconBox"
+                    android:layout_width="@dimen/drive_icon_box"
+                    android:layout_height="@dimen/drive_icon_box"
+                    android:layout_marginStart="12dp"
+                    android:background="@drawable/bg_icon_warm">
+
+                    <ImageView
+                        android:id="@+id/adviceIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 차 안 햇빛 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/drive_gap"
+            android:layout_weight="1"
+            android:background="@drawable/bg_drive_card"
+            android:orientation="vertical"
+            android:padding="@dimen/drive_card_pad">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="차 안 햇빛"
+                    android:textColor="@color/ivi_text_tertiary"
+                    android:textSize="@dimen/drive_label" />
+
+                <TextView
+                    android:id="@+id/whoText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ivi_text_tertiary"
+                    android:textSize="@dimen/drive_label" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.example.hyundai_sun.ui.CabinTopView
+                    android:id="@+id/cabinTop"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1" />
+
+                <LinearLayout
+                    android:id="@+id/seatLegend"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.05"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 앞으로 20분 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/drive_gap"
+            android:background="@drawable/bg_drive_card"
+            android:orientation="vertical"
+            android:padding="@dimen/drive_card_pad">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="앞으로 20분"
+                android:textColor="@color/ivi_text_tertiary"
+                android:textSize="@dimen/drive_label" />
+
+            <com.example.hyundai_sun.ui.AheadBarView
+                android:id="@+id/aheadBar"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/drive_bar_h"
+                android:layout_marginTop="10dp" />
+
+            <LinearLayout
+                android:id="@+id/aheadTicks"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal" />
+
+            <LinearLayout
+                android:id="@+id/aheadEvents"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <!-- 도착 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/drive_gap"
+            android:background="@drawable/bg_drive_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/drive_card_pad"
+            android:paddingTop="12dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/etaText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="@dimen/drive_eta"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/restText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ivi_text_secondary"
+                    android:textSize="@dimen/drive_small" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/endButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_text_button"
+                android:paddingStart="18dp"
+                android:paddingTop="11dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="11dp"
+                android:text="주행 종료"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/drive_body"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

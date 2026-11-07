@@ -1,0 +1,17 @@
+--------- beginning of main
+11-02 23:06:27.326 32518 32539 I VehicleProbe: VIN="invalid"
+11-02 23:06:32.940 32518 32539 I VehicleProbe: Window: READ_WRITE {ai.pleos.playground.vehicle.api.model.area.WindowArea@e698920=AreaBounds(minValue=0, maxValue=10), ai.pleos.playground.vehicle.api.model.area.WindowArea@273d3c5=AreaBounds(minValue=0, maxValue=10), ai.pleos.playground.vehicle.api.model.area.WindowArea@e31e206=AreaBounds(minValue=0, maxValue=10), ai.pleos.playground.vehicle.api.model.area.WindowArea@dbbc1b3=AreaBounds(minValue=0, maxValue=10)}
+11-02 23:06:32.960 32518 32541 I VehicleProbe: FAILED: a: ERROR_NOT_SUPPORTED_PROPERTY
+11-02 23:06:32.975 32518 32581 I VehicleProbe: FAILED: a: ERROR_NOT_SUPPORTED_PROPERTY
+11-02 23:06:32.977 32518 32539 I VehicleProbe: FAILED: a: ERROR_NOT_SUPPORTED_PROPERTY
+11-02 23:06:33.004 32518 32582 I VehicleProbe: Blind move: READ_WRITE [ai.pleos.playground.vehicle.api.model.area.WindowArea@e698920, ai.pleos.playground.vehicle.api.model.area.WindowArea@273d3c5, ai.pleos.playground.vehicle.api.model.area.WindowArea@e31e206, ai.pleos.playground.vehicle.api.model.area.WindowArea@dbbc1b3]
+11-02 23:06:33.022 32518 32540 I VehicleProbe: Blind position: READ_WRITE {ai.pleos.playground.vehicle.api.model.area.WindowArea@e698920=AreaBounds(minValue=0, maxValue=10), ai.pleos.playground.vehicle.api.model.area.WindowArea@273d3c5=AreaBounds(minValue=0, maxValue=10), ai.pleos.playground.vehicle.api.model.area.WindowArea@e31e206=AreaBounds(minValue=0, maxValue=10), ai.pleos.playground.vehicle.api.model.area.WindowArea@dbbc1b3=AreaBounds(minValue=0, maxValue=10)}
+11-02 23:06:35.235 32518 32582 I VehicleProbe: Seat belts: READ_WRITE [ai.pleos.playground.vehicle.api.model.area.SeatArea@1496535, ai.pleos.playground.vehicle.api.model.area.SeatArea@e10eeb6, ai.pleos.playground.vehicle.api.model.area.SeatArea@5b1c8a3, ai.pleos.playground.vehicle.api.model.area.SeatArea@1e2c88c, ai.pleos.playground.vehicle.api.model.area.SeatArea@7eebcc1]
+11-02 23:06:35.235 32518 32540 I VehicleProbe: Seat occupancy: READ [ai.pleos.playground.vehicle.api.model.area.SeatArea@1496535, ai.pleos.playground.vehicle.api.model.area.SeatArea@e10eeb6, ai.pleos.playground.vehicle.api.model.area.SeatArea@5b1c8a3, ai.pleos.playground.vehicle.api.model.area.SeatArea@1e2c88c, ai.pleos.playground.vehicle.api.model.area.SeatArea@7eebcc1]
+11-02 23:06:35.343 32518 32540 I VehicleProbe: FAILED: Exception: java.lang.IllegalArgumentException: area ID: 0x10000 not supported for property ID: WINDOW_POS
+11-02 23:06:35.356 32518 32540 I VehicleProbe: FAILED: Exception: java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x21200534
+11-02 23:06:35.401 32518 32582 I VehicleProbe: FAILED: Exception: java.lang.IllegalArgumentException: property ID is not in carPropertyConfig list, and so it is not supported: 0x23411009
+11-02 23:06:35.414 32518 32539 I VehicleProbe: FAILED: Exception: java.lang.IllegalArgumentException: area ID: 0x10000 not supported for property ID: 0x23400532
+11-02 23:06:35.458 32518 32539 I VehicleProbe: Rear right blind before=0
+11-02 23:06:35.474 32518 32539 I VehicleProbe: Rear right blind command=FORWARD
+11-02 23:06:35.516 32518 32539 I VehicleProbe: Rear right blind after=0

@@ -1,0 +1,26 @@
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'design-previews\drive\yeouido-speed-drive.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Duration: 00:02:04.29, start: 0.000000, bitrate: 96 kb/s
+  Stream #0:0[0x1](eng): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1440x900, 93 kb/s, 24 fps, 24 tbr, 12288 tbn (default)
+    Metadata:
+      handler_name    : VideoHandle
+      encoder         : Lavc63.1.102 libx264
+Stream mapping:
+  Stream #0:0 -> #0:0 (h264 (native) -> wrapped_avframe (native))
+Press [q] to stop, [?] for help
+Output #0, null, to 'pipe:':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Stream #0:0(eng): Video: wrapped_avframe, yuv420p(tv, bt709, progressive), 1440x900, q=2-31, 200 kb/s, 24 fps, 24 tbn (default)
+    Metadata:
+      encoder         : Lavc63.1.102 wrapped_avframe
+      handler_name    : VideoHandle
+frame=  486 fps=0.0 q=-0.0 size=N/A time=00:00:20.25 bitrate=N/A speed=37.5x elapsed=0:00:00.53    frame= 1048 fps=990 q=-0.0 size=N/A time=00:00:43.66 bitrate=N/A speed=41.3x elapsed=0:00:01.05    frame= 1558 fps=990 q=-0.0 size=N/A time=00:01:04.91 bitrate=N/A speed=41.3x elapsed=0:00:01.57    frame= 2027 fps=973 q=-0.0 size=N/A time=00:01:24.45 bitrate=N/A speed=40.5x elapsed=0:00:02.08    frame= 2552 fps=983 q=-0.0 size=N/A time=00:01:46.33 bitrate=N/A speed=40.9x elapsed=0:00:02.59    frame= 2916 fps=937 q=-0.0 size=N/A time=00:02:01.50 bitrate=N/A speed=  39x elapsed=0:00:03.11    [out#0/null @ 0000018807151bc0] video:1235KiB audio:0KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
+frame= 2983 fps=904 q=-0.0 Lsize=N/A time=00:02:04.29 bitrate=N/A speed=37.6x elapsed=0:00:03.30    

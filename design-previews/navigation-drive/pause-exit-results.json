@@ -1,0 +1,30 @@
+[
+  {
+    "case": "pause-freezes-navigation-with-positive-speed",
+    "passed": true,
+    "state": {
+      "fresh": "true",
+      "speedKph": "40.0",
+      "distanceM": "261.78335330581706",
+      "running": "false",
+      "scene": "3D",
+      "map": "2D"
+    }
+  },
+  {
+    "case": "resume-restarts-both-views",
+    "passed": true,
+    "state": {
+      "fresh": "true",
+      "speedKph": "40.0",
+      "distanceM": "375.65002540207195",
+      "running": "true",
+      "scene": "3D",
+      "map": "2D"
+    }
+  },
+  {
+    "case": "exit-returns-to-original-main-screen",
+    "passed": true
+  }
+]

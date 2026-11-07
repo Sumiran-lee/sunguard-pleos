@@ -1,0 +1,581 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    왼쪽: 경로 검색창(등록된 경로 목록만) + 경로 카드 + 주행 시작
+    오른쪽 무대: 햇빛 시뮬레이션(크게) · 미니 지도(오른쪽 아래) · 재생 막대 · 출발 시각 패널
+    시뮬레이션과 지도는 눌러서 자리를 바꾼다 (MainActivity.layoutStage).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ivi_background"
+    android:orientation="horizontal"
+    tools:context=".MainActivity">
+
+    <LinearLayout
+        android:layout_width="@dimen/left_panel_width"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/left_panel_padding"
+        android:paddingTop="@dimen/left_panel_padding"
+        android:paddingEnd="@dimen/left_panel_padding"
+        android:paddingBottom="@dimen/left_panel_padding">
+
+        <LinearLayout
+            android:id="@+id/searchBox"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/search_height"
+            android:background="@drawable/bg_search"
+            android:clickable="true"
+            android:contentDescription="경로 고르기"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="16dp">
+
+            <View
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:background="@drawable/dot_start" />
+
+            <TextView
+                android:id="@+id/tripStart"
+                style="@style/Text.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/Text.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:text="→"
+                android:textColor="@color/ivi_text_tertiary" />
+
+            <View
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:background="@drawable/dot_end" />
+
+            <TextView
+                android:id="@+id/tripEnd"
+                style="@style/Text.Body"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_search" />
+        </LinearLayout>
+
+        <!-- 차종: 차대번호로 자동. 모르면 눌러서 고른다 (테스트용) -->
+        <TextView
+            android:id="@+id/vehicleButton"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/tabs_height"
+            android:layout_marginTop="@dimen/left_gap"
+            android:background="@drawable/bg_search"
+            android:contentDescription="차종 고르기"
+            android:drawableEnd="@drawable/ic_chevron_down"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="16dp"
+            android:textColor="@color/ivi_text_primary"
+            android:textSize="@dimen/tabs_text" />
+
+        <TextView
+            android:id="@+id/vehicleConnection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:paddingStart="6dp"
+            android:text="탑승 정보 연결 대기"
+            android:textColor="@color/ivi_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/drivingStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:paddingStart="6dp"
+            android:text="주행 대기 · 속도 수신 대기"
+            android:textColor="@color/ivi_text_primary"
+            android:textSize="12sp" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/left_gap"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:overScrollMode="ifContentScrolls"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/routeCards"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:animateLayoutChanges="true"
+                android:orientation="vertical"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp" />
+        </ScrollView>
+
+        <TextView
+            android:id="@+id/startButton"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/start_button_height"
+            android:layout_marginTop="@dimen/left_gap"
+            android:background="@drawable/bg_primary_button"
+            android:gravity="center"
+            android:text="주행 시작"
+            android:textColor="@color/ivi_background"
+            android:textSize="@dimen/start_button_text"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:background="@color/ivi_divider" />
+
+    <FrameLayout
+        android:id="@+id/stage"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@color/ivi_background"
+        android:clipChildren="false">
+
+        <!-- 햇빛 시뮬레이션 -->
+        <FrameLayout
+            android:id="@+id/cabinCard"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_stage_card">
+
+            <com.example.hyundai_sun.ui.CabinView
+                android:id="@+id/cabinView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <!-- 지금 보고 있는 지점: 지도 범례와 같은 왼쪽 위 흰 판 -->
+            <LinearLayout
+                android:id="@+id/cabinInfo"
+                android:layout_width="@dimen/cabin_info_width"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/cabin_info_margin_start"
+                android:layout_marginTop="@dimen/cabin_info_margin_top"
+                android:background="@drawable/bg_chip"
+                android:elevation="2dp"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/cabin_info_padding_h"
+                android:paddingTop="@dimen/cabin_info_padding_v"
+                android:paddingEnd="@dimen/cabin_info_padding_h"
+                android:paddingBottom="@dimen/cabin_info_padding_v">
+
+                <!-- 시각 + 지금 상태 (한 줄, 길면 … ) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/clockText"
+                        style="@style/Text.Display"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="@dimen/clock_text" />
+
+                    <TextView
+                        android:id="@+id/stateText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
+                        android:textColor="@color/ivi_text_primary"
+                        android:textSize="@dimen/summary_title_text" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/placeText"
+                    android:visibility="gone"
+                    style="@style/Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" />
+
+                <TextView
+                    android:id="@+id/factText"
+                    android:visibility="gone"
+                    style="@style/Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:lineSpacingExtra="2dp" />
+
+                <!-- 출발 전에 해 둘 일: 얇은 선 아래 '출발 전' 단락 (할 일이 없으면 숨긴다) -->
+                <LinearLayout
+                    android:id="@+id/cabinTips"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/tip_block_gap"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/ivi_divider" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.03"
+                        android:text="출발 전"
+                        android:textColor="@color/ivi_text_tertiary"
+                        android:textSize="@dimen/small_text" />
+
+                    <TextView
+                        android:id="@+id/cabinBrief"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="2"
+                        android:textColor="@color/ivi_sun_direct"
+                        android:textSize="@dimen/tip_text"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/cabinTipList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/cabinChip"
+                style="@style/Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_margin="10dp"
+                android:text="햇빛 시뮬레이션" />
+        </FrameLayout>
+
+        <!-- 지도 -->
+        <FrameLayout
+            android:id="@+id/mapCard"
+            android:layout_width="300dp"
+            android:layout_height="220dp"
+            android:background="@drawable/bg_stage_card"
+            android:elevation="6dp">
+
+            <com.example.hyundai_sun.ui.RouteMapView
+                android:id="@+id/routeMap"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_card" />
+
+            <!-- 확대 지도: 실제 지형·건물·차를 3D로 -->
+            <com.example.hyundai_sun.ui.Map3DView
+                android:id="@+id/map3d"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:alpha="0"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/map3dButton"
+                style="@style/Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="14dp"
+                android:contentDescription="지도 확대해서 3D로 보기"
+                android:text="3D 확대"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/mapChip"
+                style="@style/Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_margin="10dp"
+                android:text="지도" />
+
+            <LinearLayout
+                android:id="@+id/mapLegend"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_margin="14dp"
+                android:background="@drawable/bg_chip"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp">
+
+                <TextView
+                    android:id="@+id/legendText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ivi_text_secondary"
+                    android:textSize="12sp" />
+
+                <!-- 출발 전에 해 둘 일: 얇은 선 아래 '출발 전' 단락 (할 일이 없으면 숨긴다) -->
+                <LinearLayout
+                    android:id="@+id/mapTips"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/ivi_divider" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.03"
+                        android:text="출발 전"
+                        android:textColor="@color/ivi_text_tertiary"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/mapBrief"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="2"
+                        android:textColor="@color/ivi_sun_direct"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/mapTipList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <ImageView
+            android:id="@+id/swapButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_round_button"
+            android:contentDescription="지도와 시뮬레이션 자리 바꾸기"
+            android:elevation="8dp"
+            android:padding="11dp"
+            android:src="@drawable/ic_expand" />
+
+        <!-- 재생 막대 -->
+        <LinearLayout
+            android:id="@+id/playCard"
+            android:layout_width="match_parent"
+            android:layout_height="76dp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="16dp">
+
+            <ImageView
+                android:id="@+id/playButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_play_button"
+                android:contentDescription="시뮬레이션 재생"
+                android:padding="13dp"
+                android:src="@drawable/ic_play" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <com.example.hyundai_sun.ui.RouteBarView
+                    android:id="@+id/playBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="경로 위치" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp">
+
+                    <TextView
+                        android:id="@+id/startLabel"
+                        style="@style/Text.Small"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/barCaption"
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/ivi_text_tertiary" />
+
+                    <TextView
+                        android:id="@+id/endLabel"
+                        style="@style/Text.Small"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="end" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 출발 시각: 평소엔 한 줄로 접혀 있고, 누르면 날짜·시간 그래프가 올라온다 -->
+        <LinearLayout
+            android:id="@+id/departurePanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_sheet"
+            android:elevation="10dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/sheetHeader"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/sheet_header_height"
+                android:clickable="true"
+                android:contentDescription="출발 시각 펼치기"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="22dp"
+                android:paddingEnd="14dp">
+
+                <TextView
+                    android:id="@+id/departureText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="@dimen/departure_text"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/dateText"
+                    style="@style/Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:textSize="@dimen/date_text" />
+
+                <TextView
+                    android:id="@+id/trafficBadge"
+                    style="@style/Badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/arrivalText"
+                    style="@style/Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp" />
+
+                <TextView
+                    android:id="@+id/nowButton"
+                    style="@style/TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="지금" />
+
+                <ImageView
+                    android:id="@+id/sheetArrow"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:importantForAccessibility="no"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_chevron_up" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/sheetBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="22dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="14dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/chartCaption"
+                        style="@style/Text.Small"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/dateButton"
+                        style="@style/TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="날짜 변경" />
+                </LinearLayout>
+
+                <com.example.hyundai_sun.ui.DepartureChartView
+                    android:id="@+id/departureChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="130dp"
+                    android:layout_marginTop="6dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,177 @@
+[
+  {
+    "case": "waiting-before-start",
+    "passed": true,
+    "state": {
+      "playing": "false",
+      "speedMode": "false",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "vehicle-data-continues-with-emulator-screen-closed",
+    "passed": true,
+    "state": {
+      "playing": "false",
+      "speedMode": "false",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "start-button-zero-speed-stays-stopped",
+    "passed": true,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 0.0,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-20-moves-proportionally",
+    "passed": true,
+    "elapsed_seconds": 12.953000000037719,
+    "moved_m": 67.65000322580262,
+    "expected_m": 71.96111111132066,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 20.0,
+      "distanceM": 100.22778255700999,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-60-moves-proportionally",
+    "passed": true,
+    "elapsed_seconds": 14.546999999962281,
+    "moved_m": 192.66668136596718,
+    "expected_m": 242.44999999937139,
+    "state": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 60.000004,
+      "distanceM": 455.82225355529687,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "60-is-faster-than-20",
+    "passed": true,
+    "measured_mps": [
+      5.22272857450827,
+      13.24442712356271
+    ]
+  },
+  {
+    "case": "zero-speed-stops-map",
+    "passed": true,
+    "before": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 505.12225731658805,
+      "lengthM": "1599.261"
+    },
+    "after": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 0.0,
+      "distanceM": 505.12225731658805,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "speed-resumes-from-same-place",
+    "passed": true,
+    "before": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 40.0,
+      "distanceM": 605.9889287929504,
+      "lengthM": "1599.261"
+    },
+    "after": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 40.0,
+      "distanceM": 775.4000479822081,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "button-pauses-even-with-positive-speed",
+    "passed": true,
+    "before": {
+      "playing": "false",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 40.0,
+      "distanceM": 913.5333879022515,
+      "lengthM": "1599.261"
+    },
+    "after": {
+      "playing": "false",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 40.0,
+      "distanceM": 913.5333879022515,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "relay-disconnect-stops-map",
+    "passed": true,
+    "before": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "false",
+      "speedKph": null,
+      "distanceM": 1061.0556171588864,
+      "lengthM": "1599.261"
+    },
+    "after": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "false",
+      "speedKph": null,
+      "distanceM": 1061.0556171588864,
+      "lengthM": "1599.261"
+    }
+  },
+  {
+    "case": "relay-reconnect-resumes-map",
+    "passed": true,
+    "recovery_seconds": 10.25,
+    "before": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 40.0,
+      "distanceM": 21.233334345817568,
+      "lengthM": "1599.261"
+    },
+    "after": {
+      "playing": "true",
+      "speedMode": "true",
+      "fresh": "true",
+      "speedKph": 40.0,
+      "distanceM": 43.85555764675145,
+      "lengthM": "1599.261"
+    }
+  }
+]
