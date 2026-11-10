@@ -82,7 +82,10 @@ class MainActivity : AppCompatActivity() {
     private class Trip(val id: String, val start: String, val end: String, val routes: List<Route>)
 
     private val zone = ZoneId.of("Asia/Seoul") // 기기 시간대와 상관없이 한국 시간으로 계산
-    private var geometry = VehicleGeometries.IONIQ_5
+    /** 사용자 차량은 더 뉴 그랜저로 고정한다. */
+    private var geometry = VehicleGeometries.GRANDEUR
+    /** 외장색. 차량 버튼에서 고른다. */
+    private var paint = com.example.hyundai_sun.model3d.Paint.DEFAULT
     /** 차대번호로 차종을 알아냈는지. 모르면 화면에서 고른 차(테스트용)를 쓴다. */
     private var vehicleFromVin = false
     private var resolvedVin: String? = null
@@ -545,8 +548,7 @@ class MainActivity : AppCompatActivity() {
 
         tripStart.text = trip.start
         tripEnd.text = trip.end
-        resolveVehicle(state.vin)
-        vehicleButton.text = if (vehicleFromVin) "${geometry.name}  ·  자동" else geometry.name
+        vehicleButton.text = "${geometry.name}  ·  ${paint.label}"
         vehicleConnection.text = when {
             store.source == DataSource.WAITING && state.occupied.isEmpty() -> "탑승 정보 연결 대기"
             store.source == DataSource.WAITING -> "연결 끊김 · 마지막 탑승 정보"

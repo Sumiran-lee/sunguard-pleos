@@ -140,7 +140,7 @@ class DrivingActivity : AppCompatActivity() {
 
         val id = intent.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_ROUTE
         route = Route.parse(assets.open("routes/$id.json").bufferedReader().use { it.readText() })
-        geometry = intent.getStringExtra(EXTRA_VEHICLE)?.let { VehicleGeometries.byName(it) } ?: VehicleGeometries.IONIQ_5
+        geometry = VehicleGeometries.GRANDEUR // 사용자 차량 고정
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
             .mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }.toSet()
         val departure = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_DEPARTURE, System.currentTimeMillis())).atZone(zone)
