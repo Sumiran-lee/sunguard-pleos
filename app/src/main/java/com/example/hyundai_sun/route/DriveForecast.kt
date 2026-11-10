@@ -33,6 +33,8 @@ data class DriveSnapshot(
     val spans: List<DriveSpan>,
     /** 도로 색칠용: 현재 위치 주변 거리(m)별 상황. 거리 오름차순. */
     val road: List<Pair<Double, DriveKind>>,
+    /** road와 같은 순서로, 그늘이면 무엇의 그늘인지. */
+    val roadShade: List<Route.Shade?>,
     val advice: DriveAdvice,
     val events: List<DriveEvent>,
     /** 앞에서 정면 눈부심이 시작되는 거리(m). 지금이 이미 눈부심이면 null. */
@@ -55,7 +57,8 @@ class DriveForecast(
 ) {
     private val occupied = occupied + Seat.DRIVER
 
-    fun at(distanceM: Double, clock: ZonedDateTime): DriveSnapshot {
+    /** speedMps: 지금 차 속도. "N초 뒤" 안내는 계획 속도가 아니라 이 속도로 센다. */
+    fun at(distanceM: Double, clock: ZonedDateTime, speedMps: Double? = null): DriveSnapshot {
         val here = route.positionAtDistance(distanceM)
         val departure = clock.minusNanos((here.elapsedS * 1e9).roundToLong())
         val now = moment(departure, here.distanceM)
@@ -82,10 +85,13 @@ class DriveForecast(
         val spans = merge(samples)
 
         val road = ArrayList<Pair<Double, DriveKind>>()
+        val roadShade = ArrayList<Route.Shade?>()
         var d = (distanceM - ROAD_BEHIND_M).coerceAtLeast(0.0)
         val roadEnd = (distanceM + ROAD_AHEAD_M).coerceAtMost(route.lengthM)
         while (d <= roadEnd) {
-            road += d to classify(moment(departure, d)).first
+            val (k, s) = classify(moment(departure, d))
+            road += d to k
+            roadShade += s
             d += ROAD_STEP_M
         }
         val glareStart = if (kind == DriveKind.FRONT) null
@@ -102,8 +108,8 @@ class DriveForecast(
         } else null
 
         return DriveSnapshot(
-            moment = now, kind = kind, shade = shade, spans = spans, road = road,
-            advice = advise(spans, clock),
+            moment = now, kind = kind, shade = shade, spans = spans, road = road, roadShade = roadShade,
+            advice = advise(spans, clock, distanceM, here.elapsedS, glareStart, speedMps),
             events = events(spans, clock),
             glareStartM = glareStart,
             tunnelExitM = tunnel?.endInclusive,
@@ -162,7 +168,14 @@ class DriveForecast(
         return spans
     }
 
-    private fun advise(all: List<DriveSpan>, clock: ZonedDateTime): DriveAdvice {
+    private fun advise(
+        all: List<DriveSpan>,
+        clock: ZonedDateTime,
+        distanceM: Double,
+        hereElapsedS: Double,
+        roadGlareM: Double?,
+        speedMps: Double?,
+    ): DriveAdvice {
         // 지금 상황이 몇 초 안에 바뀌면 다음 상황으로 안내한다 (터널·눈부심은 그대로)
         val spans = if (all.size > 1 && all[0].lengthS < SKIP_S && all[0].kind != DriveKind.TUNNEL && all[0].kind != DriveKind.FRONT) all.drop(1) else all
         val cur = spans.first()
@@ -178,9 +191,17 @@ class DriveForecast(
                 else -> DriveAdvice("터널 안", null, exit, DriveAdvice.Icon.NONE)
             }
         }
-        if (cur.kind != DriveKind.FRONT && next?.kind == DriveKind.FRONT && next.startS <= SOON_S) {
-            val inS = duration(next.startS)
-            return DriveAdvice("$inS 뒤 정면 눈부심", "$inS 뒤", "운전석 선바이저를 내려 두세요 · ${duration(next.lengthS)} 동안", DriveAdvice.Icon.VISOR)
+        if (cur.kind != DriveKind.FRONT && next?.kind == DriveKind.FRONT) {
+            // 눈부심 시작 지점: 시간 표본(10초 간격)으로 찾은 곳을, 도로 표본(25m 간격)이 가까이 있으면 그것으로 다듬는다
+            val planM = distanceAtElapsed(hereElapsedS + next.startS)
+            val glareM = roadGlareM?.takeIf { abs(it - planM) <= GLARE_SNAP_M } ?: planM
+            val aheadM = (glareM - distanceM).coerceAtLeast(0.0)
+            val moving = speedMps != null && speedMps >= MOVING_MPS
+            val soon = if (moving) aheadM / speedMps!! <= SOON_S else aheadM <= SOON_M
+            if (soon) {
+                val lead = if (moving) "${duration(aheadM / speedMps!!)} 뒤" else "${meters(aheadM)} 앞"
+                return DriveAdvice("$lead 정면 눈부심", lead, "운전석 선바이저를 내려 두세요 · ${duration(next.lengthS)} 동안", DriveAdvice.Icon.VISOR)
+            }
         }
         return when (cur.kind) {
             DriveKind.FRONT -> DriveAdvice("정면 눈부심 · ${duration(cur.endS)} 더", "정면 눈부심", "운전석 선바이저를 내려 두세요", DriveAdvice.Icon.VISOR)
@@ -252,6 +273,12 @@ class DriveForecast(
         const val SKIP_S = 30.0
         /** 이 안에 정면 눈부심이 오면 미리 알린다. */
         const val SOON_S = 90.0
+        /** 차가 거의 서 있으면 시간 대신 이 거리 안에서 거리로 알린다. */
+        const val SOON_M = 1000.0
+        /** 이 속도(약 11km/h) 아래는 서 있는 것으로 보고 초 대신 거리로 안내한다. */
+        const val MOVING_MPS = 3.0
+        /** 시간 표본과 도로 표본의 눈부심 시작이 이만큼 안에 있으면 같은 곳으로 본다. */
+        const val GLARE_SNAP_M = 400.0
         const val ROAD_BEHIND_M = 40.0
         const val ROAD_AHEAD_M = 1500.0
         const val ROAD_STEP_M = 25.0
@@ -273,6 +300,11 @@ class DriveForecast(
         }
 
         fun time(clock: ZonedDateTime, afterS: Double): String = clock.plusSeconds(afterS.roundToLong()).format(TIME)
+
+        fun meters(m: Double): String = when {
+            m >= 1000 -> "%.1f km".format(m / 1000)
+            else -> "${((m / 50).roundToInt() * 50).coerceAtLeast(50)} m"
+        }
 
         /** 60초 미만은 초(10초 단위), 그 이상은 분(올림). */
         fun duration(seconds: Double): String = when {

@@ -18,6 +18,14 @@
     <uses-permission android:name="pleos.car.permission.NAVI_ROUTE_SEARCH" />
     <uses-permission android:name="pleos.car.permission.NAVI_CUSTOM_ETC" />
 
+    <!-- 음성 안내: 차의 Pleos 음성 서비스 확인, 없으면 기본 TTS 엔진 -->
+    <queries>
+        <package android:name="ai.pleos.playground.caas" />
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

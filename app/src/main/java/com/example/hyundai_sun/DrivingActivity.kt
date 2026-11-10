@@ -29,6 +29,8 @@ import com.example.hyundai_sun.cabin.SunExposure
 import com.example.hyundai_sun.cabin.VehicleGeometries
 import com.example.hyundai_sun.cabin.VehicleGeometry
 import com.example.hyundai_sun.route.DriveAdvice
+import com.example.hyundai_sun.route.DriveAnnouncer
+import com.example.hyundai_sun.vehicle.VoiceGuide
 import com.example.hyundai_sun.route.DriveForecast
 import com.example.hyundai_sun.route.DriveKind
 import com.example.hyundai_sun.route.DriveSnapshot
@@ -110,6 +112,8 @@ class DrivingActivity : AppCompatActivity() {
     private var snapshotAtMs = 0L
     private var snapshotAtM = -1.0
     private var mapSamples: List<RouteSample> = emptyList()
+    private val announcer = DriveAnnouncer()
+    private var voice: VoiceGuide? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var lastLog = 0L
 
@@ -152,6 +156,7 @@ class DrivingActivity : AppCompatActivity() {
         turns = findTurns()
 
         bindViews()
+        voice = VoiceGuide(this)
         relay = RelayClient(
             onConnectionChanged = { value -> runOnUiThread { relayConnected = value; if (value) relayState = VehicleState() } },
             onValue = { key, value -> runOnUiThread { relayState = relayState.with(key, value) } },
@@ -231,9 +236,10 @@ class DrivingActivity : AppCompatActivity() {
         }
         // 무거운 앞날 계산은 1초마다 또는 25m 움직였을 때
         if (snapshot == null || now - snapshotAtMs >= 1000 || abs(distance - snapshotAtM) >= 25) {
-            snapshot = forecast!!.at(distance, clock)
+            snapshot = forecast!!.at(distance, clock, speed?.toDouble())
             snapshotAtMs = now
             snapshotAtM = distance
+            announcer.update(snapshot!!, distance, speed?.toDouble(), now / 1000.0)?.let { say(it) }
             renderPanels(snapshot!!, clock, occupied)
         }
         val s = snapshot!!
@@ -266,6 +272,12 @@ class DrivingActivity : AppCompatActivity() {
             lastLog = now
             Log.i(TAG, "route=${route.id} distanceM=${distance.roundToInt()} speedKph=${speed?.times(3.6f)} kind=${s.kind} clock=${clock.format(TIME)}")
         }
+    }
+
+    /** 태블릿이 차(에뮬레이터)에 붙어 있으면 차 스피커(Pleos TTS)로, 아니면 이 기기에서 읽는다. */
+    private fun say(text: String) {
+        val sent = relayConnected && relay?.send(RELAY_SPEAK_KEY, text) == true
+        if (sent) Log.i(TAG, "speak via car: $text") else voice?.speak(text)
     }
 
     private fun renderPanels(s: DriveSnapshot, clock: ZonedDateTime, occupied: Set<Seat>) {
@@ -505,6 +517,7 @@ class DrivingActivity : AppCompatActivity() {
     override fun onDestroy() {
         relay?.stop()
         carSpeed?.release()
+        voice?.release()
         worker.shutdownNow()
         super.onDestroy()
     }

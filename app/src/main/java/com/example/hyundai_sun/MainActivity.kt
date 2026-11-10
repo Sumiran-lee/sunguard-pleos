@@ -62,6 +62,7 @@ import com.example.hyundai_sun.vehicle.Gear
 import com.example.hyundai_sun.vehicle.PleosVehicleSource
 import com.example.hyundai_sun.vehicle.VehicleState
 import com.example.hyundai_sun.vehicle.VehicleStore
+import com.example.hyundai_sun.vehicle.VoiceGuide
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -136,6 +137,7 @@ class MainActivity : AppCompatActivity() {
     }
     private var trafficSource: NaviTrafficSource? = null
     private var server: RelayServer? = null
+    private var voice: VoiceGuide? = null
     private var client: RelayClient? = null
 
     // 경로별 실시간 교통 (차량 내비가 잰 값, 태블릿은 릴레이로 받는다)
@@ -397,7 +399,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun startVehicleMode() {
         store = VehicleStore(DataSource.VEHICLE, VehicleState())
-        val relay = RelayServer().also { it.start() }
+        // 태블릿 주행 화면의 음성 안내를 차 스피커(Pleos TTS)로 읽는다
+        val speaker = VoiceGuide(this).also { voice = it }
+        val relay = RelayServer { key, value -> if (key == RELAY_SPEAK_KEY) runOnUiThread { speaker.speak(value) } }.also { it.start() }
         server = relay
         vehicleSource = PleosVehicleSource(this, store).also { it.start() }
         if (ContextCompat.checkSelfPermission(this, SPEED_PERMISSION) == PackageManager.PERMISSION_GRANTED) {
@@ -1349,6 +1353,7 @@ class MainActivity : AppCompatActivity() {
         trafficSource?.release()
         prediction.release()
         server?.stop()
+        voice?.release()
         client?.stop()
         worker.shutdownNow()
         summaryWorker.shutdownNow()

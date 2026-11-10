@@ -7,5 +7,6 @@
         <activity android:name=".ShadeAuditActivity" android:exported="true" />
         <activity android:name=".BlindProbeActivity" android:exported="true" />
         <activity android:name=".VehicleProbeActivity" android:exported="true" />
+        <activity android:name=".TtsProbeActivity" android:exported="true" />
     </application>
 </manifest>
