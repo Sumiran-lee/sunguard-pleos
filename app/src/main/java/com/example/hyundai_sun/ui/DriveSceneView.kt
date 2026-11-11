@@ -51,6 +51,7 @@ class DriveSceneView @JvmOverloads constructor(
         val exitGlare: Boolean,
     )
 
+    var showVehicle = true
     private var frame: Frame? = null
 
     fun bind(frame: Frame) {
@@ -160,7 +161,7 @@ class DriveSceneView @JvmOverloads constructor(
         if (portal != null) drawPortal(canvas, route, portal)
         if (f.kind == DriveKind.FRONT && sun != null && !f.sunHidden) glow(canvas, sun[0], sun[1] + dp(30f), w * 0.62f, 0x48)
         drawTag(canvas, f, dark = false)
-        drawCar(canvas, dark = false)
+        if (showVehicle) drawCar(canvas, dark = false)
     }
 
     private fun sunPoint(f: Frame): FloatArray? {
@@ -412,7 +413,7 @@ class DriveSceneView @JvmOverloads constructor(
             glow(canvas, gx, gy, r, ((if (f.exitGlare) 0x99 else 0x60) * (0.5f + 0.5f * near)).toInt())
         }
         drawTag(canvas, f, dark = true)
-        drawCar(canvas, dark = true)
+        if (showVehicle) drawCar(canvas, dark = true)
     }
 
     private fun wall(canvas: Canvas, lateral: Double, height: Double, color: Int) {

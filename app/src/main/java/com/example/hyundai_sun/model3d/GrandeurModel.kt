@@ -17,25 +17,6 @@ import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** 더 뉴 그랜저 외장색. 색 값은 공식 360° 사진의 문짝 면에서 뽑았다. */
-enum class Paint(val code: String, val label: String, val rgb: Int, val matte: Boolean = false) {
-    ARTISANAL_BURGUNDY("WBP", "아티스널 버건디 펄", 0x451F1F),
-    SERENITY_WHITE("W6H", "세레니티 화이트 펄", 0xDAD7D3),
-    AERO_SILVER("T4A", "에어로 실버 메탈릭", 0x9A9999),
-    TRANSMISSION_BLUE("NY9", "트랜스미션 블루 펄", 0x464C58),
-    NOCTURNE_GRAY("T2G", "녹턴 그레이 메탈릭", 0x2C2D2E),
-    BIOPHILIC_BLUE("XB9", "바이오필릭 블루 펄", 0x141826),
-    ABYSS_BLACK("A2B", "어비스 블랙 펄", 0x141517),
-    TRANSMISSION_BLUE_MATTE("M7D", "트랜스미션 블루 매트", 0x4A505C, true),
-    NOCTURNE_GRAY_MATTE("T9M", "녹턴 그레이 매트", 0x2E2F30, true),
-    ARTISANAL_BURGUNDY_MATTE("WBM", "아티스널 버건디 매트", 0x451F1E, true);
-
-    companion object {
-        val DEFAULT = ARTISANAL_BURGUNDY
-        fun byCode(code: String?): Paint = entries.firstOrNull { it.code == code } ?: DEFAULT
-    }
-}
-
 /**
  * 더 뉴 그랜저(GN11, 27FL)의 외관과 실내를 코드로 만든 3D 모델.
  *
@@ -47,12 +28,12 @@ object GrandeurModel {
 
     const val LENGTH = 5.035
     const val NOSE_X = 2.45
-    const val WHEEL_RADIUS = 0.35
-    const val FRONT_AXLE_N = 0.93
-    const val REAR_AXLE_N = 3.825
+    const val WHEEL_RADIUS = GrandeurWheels.RADIUS
+    const val FRONT_AXLE_N = GrandeurBody.FRONT_AXLE
+    const val REAR_AXLE_N = GrandeurBody.REAR_AXLE
     private const val ARCH_R = 0.395
-    private const val AXLE_Z = 0.35
-    private const val TRACK_Y = 0.805
+    private const val AXLE_Z = GrandeurBody.AXLE_Z
+    private const val TRACK_Y = GrandeurBody.TRACK_Y
 
     /** 유리창 시작과 끝 (n). */
     private const val COWL = 1.39
@@ -69,33 +50,85 @@ object GrandeurModel {
     private const val REAR_GLASS_REAR = 4.52
 
     // ---------- 재질 ----------
-    private const val LEATHER = 0x7A5238
-    private const val LEATHER_DARK = 0x4A3226
-    private const val DARK = 0x1E1B1A
-    private const val WOOD = 0x8E6B4A
-    private const val HEADLINER = 0xD2CBC0
+    // 실내 색은 렌더러가 고른 내장(Interior)으로 다시 칠한다. 여기 값은 기본(블랙 / 라이트 그레이 투톤)이다.
+    private const val HEADLINER = 0xD8D5CF
+    private const val SEAT = 0xCBC8C2
+    private const val UPPER = 0x1E1E20
+    private const val LOWER = 0xC6C3BD
 
-    private val BODY = Tag("body", Material(Kind.PAINT, 0x451F1F, inside = LEATHER_DARK))
-    private val BODY_TOP = Tag("body:top", Material(Kind.PAINT, 0x451F1F, inside = HEADLINER))
+    private val BODY = Tag("body", Material(Kind.PAINT, 0xA3A5A7, inside = LOWER))
+    private val BODY_TOP = Tag("body:top", Material(Kind.PAINT, 0xA3A5A7, inside = HEADLINER))
     private val UNDER = Tag("under", Material(Kind.MATTE, 0x0B0B0C))
-    private val TRIM = Tag("trim", Material(Kind.GLOSS, 0x0E0E10, inside = LEATHER_DARK))
+    private val TRIM = Tag("trim", Material(Kind.GLOSS, 0x0E0E10, inside = LOWER))
     private val PILLAR = Tag("pillar", Material(Kind.GLOSS, 0x09090A, inside = HEADLINER))
     private val CHROME = Tag("chrome", Material(Kind.METAL, 0xC4C8CC))
+    /** 옆창 위 크롬 테두리. 지붕과 함께 컷어웨이에서 숨긴다. */
+    private val DLO = Tag("dlo", Material(Kind.METAL, 0xC4C8CC))
     private val GRILLE = Tag("grille", Material(Kind.GLOSS, 0x08080A))
+    private val LATTICE = Tag("lattice", Material(Kind.SATIN, 0xD0D4D8))
+    private val EMBLEM = Tag("emblem", Material(Kind.METAL, 0xD6D9DC))
     private val DRL = Tag("lamp:drl", Material(Kind.LIGHT, 0xFFFFFF))
-    private val HEADLAMP = Tag("lamp:head", Material(Kind.LIGHT, 0xDDE9F5))
+    private val HEADLAMP = Tag("lamp:head", Material(Kind.LIGHT, 0x4E555D))
     private val REAR_LAMP = Tag("lamp:rear", Material(Kind.LIGHT, 0xE5101C))
     private val PLATE = Tag("plate", Material(Kind.MATTE, 0xEFEFEC))
-    private val TIRE = Tag("tire", Material(Kind.MATTE, 0x121213))
+    private val TIRE = Tag("tire", Material(Kind.RUBBER, 0x161618))
     private val RIM_DARK = Tag("rim:dark", Material(Kind.GLOSS, 0x101012))
-    private val RIM = Tag("rim", Material(Kind.METAL, 0xD0D3D6))
+    private val RIM = Tag("rim", Material(Kind.SATIN, 0x8E9297))
+    private val DISC = Tag("disc", Material(Kind.METAL, 0x6A6C6F))
 
-    private fun glass(name: String) = Tag("glass:$name", Material(Kind.GLASS, 0x0E1418, alpha = 0.72f))
-    private fun roof(zone: RoofZone) = Tag("roof:${zone.name}", Material(Kind.GLASS, 0x0A0E11, alpha = 0.72f))
-    private fun interior(name: String, color: Int, kind: Kind = Kind.MATTE) = Tag("in:$name", Material(kind, color))
+    private fun glass(name: String) = Tag("glass:$name", Material(Kind.GLASS, 0x0B1014, alpha = 0.86f))
+    private fun roof(zone: RoofZone) = Tag("roof:${zone.name}", Material(Kind.GLASS, 0x07090B, alpha = 0.95f, inside = HEADLINER))
+    private fun interior(name: String, color: Int, kind: Kind) = Tag("in:$name", Material(kind, color))
 
-    /** 한 번만 만든다. */
-    val model: Model3D by lazy { build() }
+    /**
+     * 한 번만 만든다(메시 + AO). 처음 만들 때 수 초 걸리므로 [prepareAsync]로 미리 만들고,
+     * [useCache]로 캐시 파일을 정해 두면 다음 실행부터는 파일에서 바로 읽는다.
+     */
+    private val modelLazy = lazy {
+        val file = cacheFile
+        file?.let { ModelCache.read(it) } ?: build().also { built -> file?.let { ModelCache.write(it, built) } }
+    }
+    val model: Model3D by modelLazy
+
+    /** 모델이 이미 만들어져 있는지. UI 스레드는 이게 true 일 때만 [model] 을 읽는다(아니면 수 초 멈춘다). */
+    val isReady: Boolean get() = modelLazy.isInitialized()
+
+    @Volatile private var cacheFile: java.io.File? = null
+
+    /** @param key 앱이 바뀌면 달라지는 값(설치·업데이트 시각). 모델 코드가 바뀐 새 APK 에서 예전 캐시를 쓰지 않게 한다. */
+    fun useCache(dir: java.io.File, key: String) {
+        if (cacheFile == null) cacheFile = ModelCache.file(dir, key)
+    }
+
+    @Volatile private var preparing = false
+
+    /** 백그라운드 스레드에서 모델을 미리 만든다. 여러 번 불러도 한 번만 만든다. */
+    fun prepareAsync() {
+        if (preparing) return
+        preparing = true
+        Thread({ model }, "Grandeur-model").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
+    }
+
+    /** 도로 장면의 하늘 돔(반지름 230 m). 지평선 조금 아래까지 내려 틈이 없게 한다. */
+    val sky: Part by lazy {
+        MeshBuilder().apply {
+            val r = 230.0
+            grid(36, 10, hint = { _, _, p -> p * -1.0 }, tag = { _, _ -> Tag("sky", Material(Kind.MATTE, 0xFFFFFF)) }) { i, j ->
+                val a = 2 * PI * i / 36
+                val e = Math.toRadians(-6.0 + 96.0 * j / 10)
+                Vec3(r * cos(a) * cos(e), r * sin(a) * cos(e), r * sin(e))
+            }
+        }.build(emptyMap()).parts.first()
+    }
+
+    /** 스튜디오 바닥(또는 도로). 셰이더가 무늬를 그린다. */
+    val floor: Part by lazy {
+        MeshBuilder().apply {
+            grid(8, 8, hint = { _, _, _ -> Vec3(0.0, 0.0, 1.0) }, tag = { _, _ -> Tag("floor", Material(Kind.MATTE, 0xF2F3F5)) }) { i, j ->
+                Vec3(-180.0 + 360.0 * i / 8, -180.0 + 360.0 * j / 8, -0.004)
+            }
+        }.build(emptyMap()).parts.first()
+    }
 
     // ---------- 옆모습 곡선 ----------
     private class Curve(private vararg val p: Double) {
@@ -143,7 +176,7 @@ object GrandeurModel {
     /** 위에서 본 반폭. 앞뒤 끝은 둥글게 오므린다. */
     private fun halfWidth(n: Double): Double {
         val base = 0.94 - 0.03 * ((n - 2.7) / 2.7).pow(2)
-        val front = if (n < 1.1) superEllipse(n / 1.1, 3.2) else 1.0
+        val front = if (n < 0.75) superEllipse(n / 0.75, 3.8) else 1.0
         val rear = if (LENGTH - n < 0.6) superEllipse((LENGTH - n) / 0.6, 4.5) else 1.0
         return base * front * rear
     }
@@ -205,7 +238,13 @@ object GrandeurModel {
     }
 
     // ---------- 차체 아래쪽 단면 ----------
-    private const val RING = 18
+    /**
+     * 단면 점 순서: 0..2 바닥, 3..5 아래 모서리(둥근), 6 검은 클래딩 위끝, 7..16 옆면, 17..19 어깨(둥근), 20..27 윗면(보닛·트렁크).
+     * 실내 구간(cabin)에서는 윗면 대신 벨트라인 안쪽으로 짧게 접힌다.
+     */
+    private const val RING = 28
+    private const val RING_TRIM_END = 6 // 이 행 아래(j < 6)는 검은 클래딩
+    private val SIDE_F = doubleArrayOf(0.10, 0.22, 0.35, 0.48, 0.60, 0.71, 0.81, 0.89, 0.95, 1.0)
 
     private fun bodyRing(n: Double, cabin: Boolean): Array<DoubleArray> {
         val w = halfWidth(n)
@@ -215,7 +254,7 @@ object GrandeurModel {
         val zs = SHOULDER(n)
         val zt = TOP(n)
         val rr = min(0.05, w * 0.3)
-        val sr = min(0.025, w * 0.2)
+        val sr = min(0.03, w * 0.2)
         val zTrim = if (arch != null) zl + rr + 0.015 else zl + 0.12
         val zSideTop = zs - sr
         val wl = sideY(n, zl + rr)
@@ -224,24 +263,29 @@ object GrandeurModel {
         set(0, 0.0, zl)
         set(1, (wl - rr) * 0.5, zl)
         set(2, wl - rr, zl)
-        set(3, wl - rr + rr * 0.7071, zl + rr - rr * 0.7071)
-        set(4, wl, zl + rr)
-        set(5, sideY(n, zTrim), zTrim)
-        val f = doubleArrayOf(0.2, 0.45, 0.7, 0.88, 1.0)
-        for (k in 0..4) {
-            val z = zTrim + (zSideTop - zTrim) * f[k]
-            set(6 + k, sideY(n, z), z)
+        for ((k, deg) in doubleArrayOf(-60.0, -30.0).withIndex()) {
+            val a = Math.toRadians(deg)
+            set(3 + k, wl - rr + rr * cos(a), zl + rr + rr * sin(a))
+        }
+        set(5, wl, zl + rr)
+        set(6, sideY(n, zTrim), zTrim)
+        for (k in SIDE_F.indices) {
+            val z = zTrim + (zSideTop - zTrim) * SIDE_F[k]
+            set(7 + k, sideY(n, z), z)
         }
         val wt = sideY(n, zSideTop)
-        set(11, wt - sr + sr * 0.7071, zs - sr + sr * 0.7071)
+        for ((k, deg) in doubleArrayOf(30.0, 60.0).withIndex()) {
+            val a = Math.toRadians(deg)
+            set(17 + k, wt - sr + sr * cos(a), zs - sr + sr * sin(a))
+        }
         val y1 = wt - sr
-        set(12, y1, zs)
-        for (k in 1..5) {
-            val t = k / 5.0
-            if (cabin) set(12 + k, y1 - 0.03 * t, zs)
+        set(19, y1, zs)
+        for (k in 1..8) {
+            val t = k / 8.0
+            if (cabin) set(19 + k, y1 - 0.03 * t, zs)
             else {
                 val y = y1 * (1 - t)
-                set(12 + k, y, if (y1 < 1e-9) zt else zs + (zt - zs) * (1 - (y / y1).pow(2.4)))
+                set(19 + k, y, if (y1 < 1e-9) zt else zs + (zt - zs) * (1 - (y / y1).pow(2.4)))
             }
         }
         return out
@@ -261,15 +305,22 @@ object GrandeurModel {
         return out
     }
 
+    /** 마지막 생성에 걸린 시간(ms): 단계 이름 → 시간. 성능 확인용. */
+    @Volatile var timings: Map<String, Long> = emptyMap()
+        private set
+
     private fun build(): Model3D {
+        val times = LinkedHashMap<String, Long>()
+        var t = System.nanoTime()
+        fun lap(name: String) { val now = System.nanoTime(); times[name] = (now - t) / 1_000_000; t = now }
         val b = MeshBuilder()
-        body(b)
-        greenhouse(b)
-        faces(b)
-        val wheels = wheels(b)
-        mirrors(b)
-        interior(b)
-        return b.build(wheels)
+        GrandeurExterior.build(b); lap("body")
+        val wheels = GrandeurWheels.build(b); lap("wheels")
+        interior(b); lap("interior")
+        val model = b.build(wheels); lap("pack")
+        Occlusion.bake(model); lap("ao")
+        timings = times
+        return model
     }
 
     private fun bodyHint(p: Vec3) = Vec3(p.x - p.x.coerceIn(-1.9, 1.8), p.y, p.z - 0.62)
@@ -282,7 +333,7 @@ object GrandeurModel {
         val keys = ends + ends.map { LENGTH - it } + archKeys + listOf(COWL, DECK)
         // 실내 구간은 위가 열린 통, 보닛·트렁크는 닫힌 단면. 경계에서는 같은 자리에 단면을 둘 둔다.
         val stations = ArrayList<Pair<Double, Boolean>>()
-        for (n in fill(keys, 0.05)) {
+        for (n in fill(keys, 0.04)) {
             when {
                 abs(n - COWL) < 1e-6 -> { stations.add(n to false); stations.add(n to true) }
                 abs(n - DECK) < 1e-6 -> { stations.add(n to true); stations.add(n to false) }
@@ -295,10 +346,17 @@ object GrandeurModel {
                 stations.size - 1, RING - 1,
                 hint = { _, _, p -> bodyHint(p) },
                 tag = { i, j ->
-                    val inArch = archZ((stations[i].first + stations[i + 1].first) / 2) != null
+                    val mid = (stations[i].first + stations[i + 1].first) / 2
+                    val inArch = archZ(mid) != null
+                    // 검은 클래딩은 두 바퀴 사이 문 아래 띠에만. 앞뒤 범퍼 아래는 차체색.
+                    val sill = mid > FRONT_AXLE_N + ARCH_R && mid < REAR_AXLE_N - ARCH_R
                     when {
                         j < 2 -> UNDER
-                        j < 5 -> if (inArch) UNDER else TRIM
+                        j < RING_TRIM_END -> when {
+                            inArch -> UNDER
+                            sill && j == RING_TRIM_END - 1 -> TRIM
+                            else -> BODY
+                        }
                         else -> BODY
                     }
                 },
@@ -348,7 +406,8 @@ object GrandeurModel {
                             n < QUARTER_FRONT -> PILLAR
                             else -> quarter
                         }
-                        j < 7 -> BODY_TOP
+                        // 옆창 위: 크롬 DLO 테두리, 그 위는 블랙 루프로 이어진다
+                        j < 7 -> if (!inSide) BODY_TOP else if (j == 5) DLO else PILLAR
                         n > WINDSHIELD_FRONT && n < WINDSHIELD_REAR -> windshield
                         n > REAR_GLASS_FRONT && n < REAR_GLASS_REAR -> rearGlass
                         n < WINDSHIELD_REAR || n > REAR_GLASS_FRONT -> BODY_TOP
@@ -408,10 +467,10 @@ object GrandeurModel {
             b.grid(
                 1, 8,
                 hint = { _, _, _ -> Vec3(1.0, 0.0, 0.0) },
-                tag = { _, j -> if (abs(start + dir * 0.30 * (j + 0.5) / 8) < 0.77) CHROME else null },
+                tag = { _, j -> if (abs(start + dir * 0.30 * (j + 0.5) / 8) < 0.77) LATTICE else null },
             ) { i, j ->
                 val z = 0.345 + 0.30 * j / 8
-                val y = start + dir * 0.30 * j / 8 + (if (i == 0) -0.0045 else 0.0045)
+                val y = start + dir * 0.30 * j / 8 + (if (i == 0) -0.0065 else 0.0065)
                 v(faceN(abs(y), z, true) - 0.009, y, z)
             }
         }
@@ -421,25 +480,60 @@ object GrandeurModel {
             faceDecal(b, HEADLAMP, min(a, c), max(a, c), 0.555, 0.635, front = true, lift = 0.012)
         }
         faceDecal(b, PLATE, -0.26, 0.26, 0.43, 0.54, front = true, lift = 0.014)
-        // 뒤: 전폭 슬림 리어 램프, 검은 범퍼 아랫단, 번호판
+        // 보닛 앞 끝의 H 엠블럼(보닛 면 위에 눕는다. 로고의 위쪽은 앞유리 쪽)
+        emblem(b, 0.050, Vec3(0.3, 0.0, 1.0)) { sx, sy -> v(0.20 + sy, sx, TOP(0.20 + sy) + 0.004) }
+        // 뒤: 전폭 슬림 리어 램프, 그 위 H 엠블럼, 검은 범퍼 아랫단, 번호판
         faceDecal(b, REAR_LAMP, -0.86, 0.86, 0.895, 0.925, front = false)
+        emblem(b, 0.048, Vec3(-1.0, 0.0, 0.0)) { sx, sy -> v(faceN(abs(sx), 0.962 + sy, false) + 0.006, -sx, 0.962 + sy) }
         faceDecal(b, GRILLE, -0.74, 0.74, 0.345, 0.50, front = false)
         faceDecal(b, PLATE, -0.26, 0.26, 0.60, 0.71, front = false, lift = 0.008)
-        // 옆: 문 선과 플러시 도어 핸들
+        // 옆: 문 선(앞문 앞, 문 사이, 뒷문 뒤)과 오토 플러시 도어 핸들
         for (side in intArrayOf(1, -1)) {
-            sideDecal(b, TRIM, 2.752, 2.758, 0.36, 1.03, side)
             sideDecal(b, TRIM, 1.640, 1.646, 0.36, 1.02, side)
+            sideDecal(b, TRIM, 2.752, 2.758, 0.36, 1.03, side)
+            sideDecal(b, TRIM, 3.560, 3.566, 0.66, 1.05, side)
             sideDecal(b, CHROME, 2.44, 2.62, 0.955, 0.975, side)
             sideDecal(b, CHROME, 3.36, 3.54, 0.970, 0.990, side)
         }
     }
 
+    /**
+     * 현대 H 엠블럼: 타원 테두리와 기울어진 H. [at]은 로고 좌표(보는 사람 기준 오른쪽 sx, 위쪽 sy, m)를 차체 위 점으로 바꾼다.
+     * @param size 타원 반폭(m)
+     */
+    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) {
+        val ry = size * 0.56
+        b.grid(48, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
+            val a = 2 * PI * i / 48
+            val k = if (j == 0) 0.84 else 1.0
+            at(size * k * cos(a), ry * (if (j == 0) 0.74 else 1.0) * sin(a))
+        }
+        fun bar(x0: Double, y0: Double, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double) =
+            b.grid(1, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
+                val (x, y) = when (j * 2 + i) {
+                    0 -> x0 to y0
+                    1 -> x1 to y1
+                    3 -> x2 to y2
+                    else -> x3 to y3
+                }
+                at(x * size, y * size)
+            }
+        val h = 0.36
+        bar(-0.46, -h, -0.32, -h, -0.16, h, -0.30, h)
+        bar(0.16, -h, 0.30, -h, 0.46, h, 0.32, h)
+        bar(-0.31, -0.06, 0.30, 0.0, 0.30, 0.09, -0.31, 0.03)
+    }
+
     private fun wheels(b: MeshBuilder): Map<String, Vec3> {
         val centers = LinkedHashMap<String, Vec3>()
+        // 타이어 단면(반지름, 폭 방향): 둥근 사이드월
         val profile = arrayOf(
-            doubleArrayOf(0.250, -0.110), doubleArrayOf(0.300, -0.124), doubleArrayOf(0.335, -0.118), doubleArrayOf(0.350, -0.075),
-            doubleArrayOf(0.350, 0.075), doubleArrayOf(0.335, 0.118), doubleArrayOf(0.300, 0.124), doubleArrayOf(0.250, 0.110),
+            doubleArrayOf(0.262, -0.108), doubleArrayOf(0.284, -0.120), doubleArrayOf(0.306, -0.126), doubleArrayOf(0.326, -0.123),
+            doubleArrayOf(0.339, -0.111), doubleArrayOf(0.347, -0.090), doubleArrayOf(0.350, -0.060), doubleArrayOf(0.350, 0.060),
+            doubleArrayOf(0.347, 0.090), doubleArrayOf(0.339, 0.111), doubleArrayOf(0.326, 0.123), doubleArrayOf(0.306, 0.126),
+            doubleArrayOf(0.284, 0.120), doubleArrayOf(0.262, 0.108),
         )
+        val segments = 72
         for ((axleName, axle) in listOf("F" to FRONT_AXLE_N, "R" to REAR_AXLE_N)) for (side in intArrayOf(1, -1)) {
             val name = "wheel:$axleName${if (side > 0) "L" else "R"}"
             val c = v(axle, side * TRACK_Y, AXLE_Z)
@@ -447,39 +541,48 @@ object GrandeurModel {
             val tire = Tag("$name:tire", TIRE.material)
             val dark = Tag("$name:dark", RIM_DARK.material)
             val rim = Tag("$name:rim", RIM.material)
+            val disc = Tag("$name:disc", DISC.material)
             fun at(r: Double, a: Double, w: Double) = Vec3(c.x + r * cos(a), c.y + w, c.z + r * sin(a))
-            b.grid(44, profile.size - 1, hint = { _, _, p -> p - c }, tag = { _, _ -> tire }) { i, j ->
-                at(profile[j][0], 2 * PI * i / 44, profile[j][1])
+            b.grid(segments, profile.size - 1, hint = { _, _, p -> p - c }, tag = { _, _ -> tire }) { i, j ->
+                at(profile[j][0], 2 * PI * i / segments, profile[j][1])
             }
             val out = Vec3(0.0, side.toDouble(), 0.0)
             val face = side * 0.100
-            // 림 안쪽 통, 검은 바탕, 은색 테두리
-            b.grid(44, 1, hint = { _, _, p -> Vec3(c.x - p.x, 0.0, c.z - p.z) }, tag = { _, _ -> dark }) { i, j ->
-                at(0.250, 2 * PI * i / 44, if (j == 0) side * 0.110 else side * 0.02)
+            // 림 안쪽 통, 브레이크 디스크, 검은 바탕, 은색 테두리
+            b.grid(segments, 1, hint = { _, _, p -> Vec3(c.x - p.x, 0.0, c.z - p.z) }, tag = { _, _ -> dark }) { i, j ->
+                at(0.262, 2 * PI * i / segments, if (j == 0) side * 0.110 else side * 0.02)
             }
-            b.grid(44, 1, hint = { _, _, _ -> out }, tag = { _, _ -> dark }) { i, j -> at(if (j == 0) 0.0 else 0.250, 2 * PI * i / 44, side * 0.02) }
-            b.grid(44, 1, hint = { _, _, _ -> out }, tag = { _, _ -> rim }) { i, j -> at(if (j == 0) 0.232 else 0.252, 2 * PI * i / 44, side * 0.112) }
-            // 터빈 멀티 스포크: 바깥으로 갈수록 넓어지고 한쪽으로 휜 날개
+            b.grid(segments, 1, hint = { _, _, _ -> out }, tag = { _, _ -> disc }) { i, j -> at(if (j == 0) 0.07 else 0.175, 2 * PI * i / segments, side * 0.045) }
+            b.grid(segments, 1, hint = { _, _, _ -> out }, tag = { _, _ -> dark }) { i, j -> at(if (j == 0) 0.175 else 0.262, 2 * PI * i / segments, side * 0.02) }
+            b.grid(segments, 2, hint = { _, _, _ -> out }, tag = { _, _ -> rim }) { i, j ->
+                at(0.246 + 0.009 * j, 2 * PI * i / segments, side * (0.106 + 0.004 * (1 - abs(j - 1))))
+            }
+            // 터빈 멀티 스포크: 바깥으로 갈수록 넓어지고 한쪽으로 휜 날개. 가운데가 살짝 솟은 단면.
             val blades = 20
             for (k in 0 until blades) {
                 val a0 = 2 * PI * k / blades
-                b.grid(1, 6, hint = { _, _, _ -> out }, tag = { _, _ -> rim }) { i, j ->
-                    val t = j / 6.0
-                    val r = 0.060 + 0.176 * t
+                b.grid(2, 8, hint = { _, _, _ -> out }, tag = { _, _ -> rim }) { i, j ->
+                    val t = j / 8.0
+                    val r = 0.060 + 0.188 * t
                     val sweep = side * 0.30 * t * t
-                    val half = 0.050 + 0.040 * t
-                    at(r, a0 + sweep + (if (i == 0) -half else half), face + (if (i == 0) 0.0 else side * 0.012))
+                    val half = 0.034 + 0.030 * t
+                    val across = (i - 1).toDouble()
+                    at(r, a0 + sweep + across * half, face + side * (0.012 - 0.008 * across * across) + side * 0.010 * (1 - t))
                 }
             }
-            b.grid(24, 1, hint = { _, _, _ -> out }, tag = { _, _ -> rim }) { i, j -> at(if (j == 0) 0.0 else 0.062, 2 * PI * i / 24, face + side * 0.014) }
+            b.grid(32, 2, hint = { _, _, _ -> out }, tag = { _, _ -> rim }) { i, j ->
+                at(0.062 * j / 2, 2 * PI * i / 32, face + side * (0.026 - 0.004 * j))
+            }
         }
         return centers
     }
 
     /** 모서리가 둥근 상자. xf로 기울이거나 옮긴다. */
     private fun rbox(b: MeshBuilder, tag: Tag, c: Vec3, hx: Double, hy: Double, hz: Double, e: Double = 0.4, xf: (Vec3) -> Vec3 = { it }) {
-        val nu = 28
-        val nv = 14
+        // 크기에 맞춘 분할: 좌석·콘솔처럼 큰 면은 촘촘하게(매끈한 윤곽), 작은 부품은 가볍게.
+        val size = max(hx, max(hy, hz))
+        val nu = (16 + size * 90).toInt().coerceIn(16, 44)
+        val nv = nu / 2
         fun sp(value: Double) = sign(value) * abs(value).pow(e)
         val centre = xf(c)
         b.grid(nu, nv, hint = { _, _, p -> p - centre }, tag = { _, _ -> tag }) { i, j ->
@@ -489,11 +592,21 @@ object GrandeurModel {
         }
     }
 
+    /** 사이드미러: 문 위 검은 받침(줄기), 차체색 하우징, 뒤쪽 거울면. */
     private fun mirrors(b: MeshBuilder) {
+        val glassTag = Tag("mirror:glass", Material(Kind.METAL, 0x5A6066))
         for (side in intArrayOf(1, -1)) {
-            val y = side * (sideY(1.74, 1.06) + 0.085)
-            rbox(b, BODY, v(1.74, y, 1.085), 0.085, 0.075, 0.055, e = 0.7)
-            rbox(b, TRIM, v(1.72, side * (sideY(1.74, 1.04) + 0.01), 1.05), 0.03, 0.03, 0.02, e = 0.7)
+            val n = 1.80
+            val base = sideY(n, 1.03)
+            // 받침: 벨트라인에서 바깥으로 뻗는 납작한 줄기
+            rbox(b, Tag("mirror:base", TRIM.material), v(n, side * (base + 0.035), 1.035), 0.045, 0.045, 0.016, e = 0.5)
+            // 하우징: 옆으로 넓고 뒤가 열린 모양(앞쪽이 둥글다)
+            val head = v(n + 0.03, side * (base + 0.135), 1.085)
+            rbox(b, BODY, head, 0.060, 0.105, 0.058, e = 0.55) { p ->
+                // 뒤쪽(−x)을 평평하게 잘라 거울면 자리를 만든다
+                if (p.x < head.x - 0.02) Vec3(head.x - 0.02 - (head.x - 0.02 - p.x) * 0.25, p.y, p.z) else p
+            }
+            rbox(b, glassTag, Vec3(head.x - 0.034, head.y, head.z), 0.003, 0.092, 0.047, e = 0.45)
         }
     }
 
@@ -509,42 +622,123 @@ object GrandeurModel {
         }
     }
 
+    private fun smooth(e0: Double, e1: Double, x: Double): Double {
+        val t = ((x - e0) / (e1 - e0)).coerceIn(0.0, 1.0)
+        return t * t * (3 - 2 * t)
+    }
+
+    /**
+     * 좌석 하나: 옆 날개(볼스터)가 솟은 방석, 허리 받침과 날개가 있는 등받이, 머리받침.
+     * 가로 퀼팅과 타공은 셰이더가 그린다.
+     */
+    private fun seat(b: MeshBuilder, tag: Tag, eye: Vec3, half: Double, front: Boolean) {
+        val hipX = eye.x + 0.10
+        val bolster = if (front) 0.040 else 0.022
+        // 방석
+        val cushion = Vec3(hipX + 0.13, eye.y, 0.425)
+        rbox(b, tag, cushion, 0.255, half, 0.075, e = 0.32) { p ->
+            val u = abs(p.y - cushion.y) / half
+            val w = (p.z - cushion.z) / 0.075
+            val f = (p.x - cushion.x) / 0.255
+            if (w <= 0) p else Vec3(
+                p.x,
+                p.y,
+                p.z + w * (bolster * smooth(0.55, 0.92, u) - 0.010 * (1 - u * u) - 0.018 * smooth(0.55, 1.0, f)),
+            )
+        }
+        // 등받이
+        val backC = Vec3(hipX - 0.14, eye.y, 0.775)
+        val lean = recline(hipX - 0.14, 0.47, if (front) 22.0 else 26.0)
+        rbox(b, tag, backC, 0.065, half * 0.96, 0.315, e = 0.32) { p ->
+            val u = abs(p.y - backC.y) / (half * 0.96)
+            val w = (p.z - backC.z) / 0.315
+            val d = (p.x - backC.x) / 0.065
+            val taper = 1 - 0.10 * max(0.0, w)
+            val forward = if (d <= 0) 0.0 else d * (bolster * 1.2 * smooth(0.55, 0.92, u) * (1 - 0.6 * max(0.0, w)) +
+                0.016 * kotlin.math.exp(-((w + 0.35) / 0.30).pow(2)))
+            lean(Vec3(p.x + forward, backC.y + (p.y - backC.y) * taper, p.z))
+        }
+        // 머리받침
+        val head = Vec3(hipX - 0.125, eye.y, 1.175)
+        rbox(b, tag, head, 0.050, half * (if (front) 0.50 else 0.46), 0.090, e = 0.45, xf = lean)
+        if (front) {
+            // 시트 레일과 받침
+            rbox(b, interior("dark", UPPER, Kind.GLOSS), Vec3(hipX + 0.10, eye.y, 0.335), 0.22, half * 0.70, 0.025, e = 0.3)
+        }
+    }
+
+    /** 도어 안쪽 판: 아래(lower), 앰비언트 띠, 은색 선, 위(upper). 팔걸이 높이에서 안쪽으로 볼록하다. */
+    private fun doorPanel(b: MeshBuilder, side: Int, n0: Double, n1: Double) {
+        fun inset(z: Double) = 0.050 + 0.055 * kotlin.math.exp(-((z - 0.66) / 0.07).pow(2)) + 0.020 * smooth(0.86, 1.02, z)
+        fun at(n: Double, z: Double) = v(n, side * (sideY(n, z) - inset(z)), z)
+        val hint = Vec3(0.0, -side.toDouble(), 0.0)
+        val nn = max(4, ceil((n1 - n0) / 0.04).toInt())
+        fun band(tag: Tag, z0: Double, z1: (Double) -> Double, rows: Int) =
+            b.grid(nn, rows, hint = { _, _, _ -> hint }, tag = { _, _ -> tag }) { i, j ->
+                val n = n0 + (n1 - n0) * i / nn
+                at(n, z0 + (z1(n) - z0) * j / rows)
+            }
+        band(interior("lower", LOWER, Kind.LEATHER), 0.36, { 0.845 }, 16)
+        band(interior("ambient", AMBIENT_WHITE, Kind.LIGHT), 0.845, { 0.851 }, 1)
+        band(interior("line", 0xB9BCC0, Kind.SATIN), 0.851, { 0.860 }, 1)
+        band(interior("upper", UPPER, Kind.LEATHER), 0.860, { n -> SHOULDER(n) - 0.012 }, 5)
+        // 문 손잡이(문 당김 홈)
+        val m = n0 + 0.22
+        rbox(b, interior("line", 0xB9BCC0, Kind.SATIN), at(m, 0.80) + Vec3(0.0, -side * 0.012, 0.0), 0.045, 0.010, 0.012, e = 0.3)
+    }
+
     private fun interior(b: MeshBuilder) {
         val g = VehicleGeometries.GRANDEUR
-        val carpet = interior("floor", 0x24201E)
-        val dark = interior("dark", DARK)
-        val dashTop = interior("dash", 0x2A2321)
-        val leather = interior("leather", LEATHER)
-        val wood = interior("wood", WOOD, Kind.GLOSS)
+        val carpet = interior("floor", 0x2B2B2D, Kind.FABRIC)
+        val dark = interior("dark", UPPER, Kind.GLOSS)
+        val upper = interior("upper", UPPER, Kind.LEATHER)
+        val lower = interior("lower", LOWER, Kind.LEATHER)
+        val garnish = interior("garnish", 0x9A9DA0, Kind.WOOD)
+        val line = interior("line", 0xB9BCC0, Kind.SATIN)
+        val ambient = interior("ambient", AMBIENT_WHITE, Kind.LIGHT)
         val up = Vec3(0.0, 0.0, 1.0)
 
-        // 바닥, 격벽, 뒤 선반
-        b.quad(carpet, Vec3(1.06, 0.86, 0.31), Vec3(1.06, -0.86, 0.31), Vec3(-2.05, -0.86, 0.31), Vec3(-2.05, 0.86, 0.31), up)
+        // 바닥, 격벽, 뒤 선반, 뒷좌석 뒤 벽
+        b.grid(20, 8, hint = { _, _, _ -> up }, tag = { _, _ -> carpet }) { i, j ->
+            Vec3(1.06 - 3.11 * i / 20, 0.86 - 1.72 * j / 8, 0.31)
+        }
         b.quad(dark, Vec3(1.06, 0.84, 0.31), Vec3(1.06, -0.84, 0.31), Vec3(1.06, -0.84, 0.99), Vec3(1.06, 0.84, 0.99), Vec3(-1.0, 0.0, 0.0))
-        b.quad(dark, Vec3(-1.36, 0.72, 1.03), Vec3(-1.36, -0.72, 1.03), Vec3(-2.04, -0.72, 1.05), Vec3(-2.04, 0.72, 1.05), up)
+        b.quad(upper, Vec3(-1.36, 0.72, 1.03), Vec3(-1.36, -0.72, 1.03), Vec3(-2.04, -0.72, 1.05), Vec3(-2.04, 0.72, 1.05), up)
         b.quad(dark, Vec3(-1.36, 0.80, 0.31), Vec3(-1.36, -0.80, 0.31), Vec3(-1.36, -0.80, 1.03), Vec3(-1.36, 0.80, 1.03), Vec3(1.0, 0.0, 0.0))
 
-        // 대시보드: 옆 단면을 폭 방향으로 뽑는다. 가운데 띠는 우드 그레인.
+        // 대시보드: 옆 단면을 폭 방향으로 뽑는다. 윗면, 은색 선, 앰비언트 띠, 가니시, 아랫면 순서. 양 끝은 도어 쪽으로 감싼다.
         val dash = arrayOf(
-            doubleArrayOf(1.06, 0.990), doubleArrayOf(0.72, 1.005), doubleArrayOf(0.635, 0.985), doubleArrayOf(0.610, 0.940),
-            doubleArrayOf(0.615, 0.870), doubleArrayOf(0.640, 0.800), doubleArrayOf(0.700, 0.620), doubleArrayOf(0.860, 0.400),
+            doubleArrayOf(1.06, 0.990), doubleArrayOf(0.72, 1.005), doubleArrayOf(0.640, 0.988), doubleArrayOf(0.618, 0.957),
+            doubleArrayOf(0.614, 0.948), doubleArrayOf(0.612, 0.942), doubleArrayOf(0.615, 0.872), doubleArrayOf(0.640, 0.800),
+            doubleArrayOf(0.700, 0.620), doubleArrayOf(0.860, 0.400),
         )
+        val dashTags = arrayOf(upper, upper, upper, line, ambient, garnish, lower, lower, lower)
         b.grid(
-            24, dash.size - 1,
+            48, dash.size - 1,
             hint = { _, _, _ -> Vec3(-1.0, 0.0, 0.7) },
-            tag = { _, j -> when (j) { 0, 1, 2 -> dashTop; 3 -> wood; else -> leather } },
-        ) { i, j -> Vec3(dash[j][0], 0.84 - 1.68 * i / 24, dash[j][1]) }
+            tag = { _, j -> dashTags[j] },
+        ) { i, j ->
+            val y = 0.84 - 1.68 * i / 48
+            Vec3(dash[j][0] + 0.05 * (abs(y) / 0.84).pow(4), y, dash[j][1])
+        }
+        // 송풍구(대시 양 끝 윗면의 둥근 홈)
+        for (side in intArrayOf(1, -1)) {
+            rbox(b, dark, Vec3(0.70, side * 0.72, 1.004), 0.040, 0.040, 0.004, e = 0.5)
+        }
 
-        // 플레오스 커넥트 17인치 디스플레이(가로 0.376 × 세로 0.212 m)와 그 테두리
+        // 플레오스 커넥트 17인치 디스플레이(가로 0.360 × 세로 0.236 m)와 그 테두리
         val sx = 0.585
-        val sw = 0.188
-        val sz0 = 0.760
-        val sz1 = 0.972
-        rbox(b, interior("bezel", 0x050506, Kind.GLOSS), Vec3(sx + 0.012, 0.0, (sz0 + sz1) / 2), 0.010, sw + 0.008, (sz1 - sz0) / 2 + 0.008, e = 0.25)
+        val sw = 0.180
+        val sz0 = 0.735
+        val sz1 = 0.971
+        rbox(b, interior("bezel", 0x050506, Kind.GLOSS), Vec3(sx + 0.016, 0.0, (sz0 + sz1) / 2), 0.010, sw + 0.008, (sz1 - sz0) / 2 + 0.008, e = 0.22)
         b.quad(
-            Tag("screen", Material(Kind.SCREEN, 0xF4F5F7)),
+            Tag("screen", Material(Kind.SCREEN, 0x0B0D10)),
             Vec3(sx, sw, sz1), Vec3(sx, -sw, sz1), Vec3(sx + 0.004, -sw, sz0), Vec3(sx + 0.004, sw, sz0), Vec3(-1.0, 0.0, 0.05),
         )
+        // 화면 아래 공조 조작부(검은 유광 띠와 은색 다이얼 둘)
+        rbox(b, dark, Vec3(0.612, 0.0, 0.705), 0.012, 0.150, 0.016, e = 0.3)
+        for (side in intArrayOf(1, -1)) rbox(b, line, Vec3(0.600, side * 0.115, 0.705), 0.010, 0.012, 0.012, e = 0.6)
         // 9.9인치 슬림 디스플레이: 운전석 앞 대시보드 위
         rbox(b, interior("bezel", 0x050506, Kind.GLOSS), Vec3(0.722, 0.37, 1.030), 0.008, 0.130, 0.030, e = 0.25)
         b.quad(
@@ -558,41 +752,53 @@ object GrandeurModel {
         val axis = Vec3(-cos(tilt), 0.0, sin(tilt))
         val e1 = Vec3(0.0, 1.0, 0.0)
         val e2 = Vec3(sin(tilt), 0.0, cos(tilt))
-        val wheelTag = interior("wheel", 0x141212)
-        fun rimCentre(a: Double) = centre + e1 * (0.190 * cos(a)) + e2 * (0.190 * sin(a)).coerceIn(-0.150, 0.165)
+        val wheelTag = interior("wheel", UPPER, Kind.LEATHER)
+        // 더블 D컷: 위아래가 평평하고 모서리는 둥근 슈퍼타원
+        fun se(value: Double) = sign(value) * abs(value).pow(2 / 3.4)
+        fun rimCentre(a: Double) = centre + e1 * (0.186 * se(cos(a))) + e2 * (0.158 * se(sin(a)) + 0.006)
         b.grid(
-            48, 10,
-            hint = { i, _, p -> p - rimCentre(2 * PI * i / 48) },
+            72, 12,
+            hint = { i, _, p -> p - rimCentre(2 * PI * i / 72) },
             tag = { _, _ -> wheelTag },
         ) { i, j ->
-            val a = 2 * PI * i / 48
-            val q = 2 * PI * j / 10
-            rimCentre(a) + (e1 * cos(a) + e2 * sin(a)) * (0.017 * cos(q)) + axis * (0.017 * sin(q))
+            val a = 2 * PI * i / 72
+            val q = 2 * PI * j / 12
+            val tangent = (rimCentre(a + 0.01) - rimCentre(a - 0.01)).normalized()
+            val outward = tangent.cross(axis).normalized()
+            rimCentre(a) + outward * (0.016 * cos(q)) + axis * (0.018 * sin(q))
         }
         val local: (Vec3) -> Vec3 = { p -> centre + axis * p.x + e1 * p.y + e2 * p.z }
-        rbox(b, wheelTag, Vec3(-0.01, 0.0, 0.0), 0.028, 0.060, 0.048, xf = local)
-        rbox(b, wheelTag, Vec3(0.0, 0.115, 0.0), 0.012, 0.070, 0.020, xf = local)
-        rbox(b, wheelTag, Vec3(0.0, -0.115, 0.0), 0.012, 0.070, 0.020, xf = local)
+        rbox(b, wheelTag, Vec3(-0.012, 0.0, 0.0), 0.030, 0.064, 0.052, e = 0.45, xf = local)
+        rbox(b, line, Vec3(0.019, 0.0, 0.020), 0.002, 0.026, 0.002, e = 0.5, xf = local)
+        rbox(b, dark, Vec3(0.0, 0.118, 0.0), 0.012, 0.070, 0.022, e = 0.4, xf = local)
+        rbox(b, dark, Vec3(0.0, -0.118, 0.0), 0.012, 0.070, 0.022, e = 0.4, xf = local)
         rbox(b, dark, Vec3(-0.11, 0.0, 0.0), 0.11, 0.035, 0.035, e = 0.8, xf = local)
 
-        // 센터 콘솔과 암레스트
-        rbox(b, dark, Vec3(0.05, 0.0, 0.46), 0.58, 0.115, 0.15, e = 0.3)
-        rbox(b, leather, Vec3(-0.28, 0.0, 0.635), 0.22, 0.105, 0.035, e = 0.35)
+        // 센터 콘솔: 몸통, 앞쪽 무선충전 트레이, 가니시, 양문형 암레스트
+        rbox(b, lower, Vec3(0.05, 0.0, 0.46), 0.58, 0.115, 0.15, e = 0.3)
+        rbox(b, dark, Vec3(0.33, 0.0, 0.611), 0.20, 0.100, 0.006, e = 0.3)
+        rbox(b, garnish, Vec3(0.05, 0.0, 0.612), 0.07, 0.098, 0.006, e = 0.3)
+        rbox(b, interior("armrest", SEAT, Kind.LEATHER), Vec3(-0.28, 0.0, 0.640), 0.22, 0.108, 0.036, e = 0.35)
 
-        // 좌석: 방석, 등받이, 머리받침. 눈 위치에서 엉덩이 위치를 잡는다.
+        // 룸미러
+        rbox(b, dark, Vec3(0.47, 0.0, 1.275), 0.022, 0.130, 0.034, e = 0.35)
+        rbox(b, dark, Vec3(0.50, 0.0, 1.330), 0.012, 0.014, 0.030, e = 0.5)
+
+        // 좌석
         for (seat in g.seats) {
-            val eye = g.eyes.getValue(seat)
-            val tag = Tag("seat:${seat.name}", Material(Kind.MATTE, LEATHER))
+            val front = seat == Seat.DRIVER || seat == Seat.PASSENGER
             val half = if (seat == Seat.REAR_CENTER) 0.150 else 0.245
-            val hipX = eye.x + 0.10
-            rbox(b, tag, Vec3(hipX + 0.13, eye.y, 0.425), 0.255, half, 0.075, e = 0.35)
-            val lean = recline(hipX - 0.14, 0.47, 22.0)
-            rbox(b, tag, Vec3(hipX - 0.14, eye.y, 0.775), 0.060, half * 0.96, 0.315, e = 0.35, xf = lean)
-            rbox(b, tag, Vec3(hipX - 0.125, eye.y, 1.165), 0.045, half * 0.52, 0.085, e = 0.5, xf = lean)
+            seat(b, Tag("seat:${seat.name}", Material(Kind.LEATHER, SEAT)), g.eyes.getValue(seat), half, front)
+        }
+
+        // 도어 안쪽(앞문, 뒷문)
+        for (side in intArrayOf(1, -1)) {
+            doorPanel(b, side, SIDE_GLASS_FRONT + 0.06, B_PILLAR_FRONT - 0.02)
+            doorPanel(b, side, B_PILLAR_REAR + 0.02, 3.95)
         }
 
         // 2열 도어커튼과 뒷면 커튼 (닫았을 때만 그린다)
-        val fabric = Material(Kind.MATTE, 0x34312F, alpha = 0.94f)
+        val fabric = Material(Kind.FABRIC, 0x34312F, alpha = 0.94f)
         for (side in intArrayOf(1, -1)) {
             val tag = Tag("curtain:${(if (side > 0) Curtain.REAR_LEFT_DOOR else Curtain.REAR_RIGHT_DOOR).name}", fabric)
             b.grid(14, 6, hint = { _, _, _ -> Vec3(0.0, side.toDouble(), 0.0) }, tag = { _, _ -> tag }) { i, j ->
@@ -609,18 +815,16 @@ object GrandeurModel {
         }
 
         // 선바이저: 내린 상태(FRONT)와 옆창으로 돌린 상태(SIDE). 권고가 있을 때만 그린다.
-        val visor = Material(Kind.MATTE, 0xC9C2B7)
+        val visor = Material(Kind.FABRIC, HEADLINER)
         for ((seat, side) in listOf(Seat.DRIVER to 1, Seat.PASSENGER to -1)) {
             val y = side * 0.37
-            b.quad(
-                Tag("visor:${seat.name}:FRONT", visor),
-                Vec3(0.36, y + 0.20, 1.335), Vec3(0.36, y - 0.20, 1.335), Vec3(0.41, y - 0.20, 1.205), Vec3(0.41, y + 0.20, 1.205), Vec3(-1.0, 0.0, 0.3),
-            )
-            val ys = side * 0.585
-            b.quad(
-                Tag("visor:${seat.name}:SIDE", visor),
-                Vec3(0.34, ys, 1.325), Vec3(-0.06, ys, 1.325), Vec3(-0.06, side * 0.625, 1.195), Vec3(0.34, side * 0.625, 1.195), Vec3(0.0, -side.toDouble(), 0.2),
-            )
+            rbox(b, Tag("visor:${seat.name}:FRONT", visor), Vec3(0.385, y, 1.27), 0.008, 0.20, 0.065, e = 0.3) { p ->
+                recline(0.385, 1.27, 21.0)(p)
+            }
+            rbox(b, Tag("visor:${seat.name}:SIDE", visor), Vec3(0.14, side * 0.605, 1.26), 0.20, 0.008, 0.065, e = 0.3) { p ->
+                val dz = p.z - 1.26
+                Vec3(p.x, p.y - side * 0.15 * dz, p.z)
+            }
         }
     }
 }

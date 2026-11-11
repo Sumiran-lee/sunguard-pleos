@@ -63,7 +63,7 @@ class GrandeurModelTest {
             assertNotNull(name, model.part(name))
         }
         assertEquals(4, model.wheels.size)
-        assertTrue(model.vertexCount in 30_000..400_000)
+        assertTrue("꼭짓점 ${model.vertexCount}", model.vertexCount in 30_000..700_000)
     }
 
     @Test
@@ -74,8 +74,10 @@ class GrandeurModelTest {
         assertTrue(hi.x < 0.60 && lo.x > -1.45)
     }
 
+    /** 예전 직교 미리보기(느림). GRANDEUR_PREVIEW 가 있을 때만. 실사 미리보기는 GrandeurRenderPreviewTest. */
     @Test
     fun writesPreviewSheet() {
+        org.junit.Assume.assumeTrue(System.getenv("GRANDEUR_PREVIEW") != null)
         val w = 760
         val h = 430
         val sheet = BufferedImage(w * 3, h * 2, BufferedImage.TYPE_INT_RGB)

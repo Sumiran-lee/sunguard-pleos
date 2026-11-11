@@ -1,6 +1,20 @@
 package com.example.hyundai_sun
 
 import android.graphics.Typeface
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
+import com.example.hyundai_sun.model3d.VehicleScene
+import com.example.hyundai_sun.model3d.Camera
+import com.example.hyundai_sun.model3d.Paint
+import com.example.hyundai_sun.model3d.Interior
+import com.example.hyundai_sun.cabin.SunCareAdvisor
+import com.example.hyundai_sun.route.VisualPlayback
+import com.example.hyundai_sun.ui.GrandeurView
+import com.example.hyundai_sun.ui.GrandeurTopView
+import com.example.hyundai_sun.ui.VehicleModeView
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -66,7 +80,16 @@ class DrivingActivity : AppCompatActivity() {
 
     private lateinit var scene: DriveSceneView
     private lateinit var miniMap: RouteMapView
-    private lateinit var cabinTop: CabinTopView
+    private lateinit var cabinTop: GrandeurTopView
+    private lateinit var navigationCar: GrandeurView
+    private var paint = Paint.DEFAULT
+    private var interior = Interior.DEFAULT
+    private var visualMode: VehicleModeView? = null
+    private var visualPaused = false
+    private var resumeDistance = 0.0
+    private var resumeClockMs = 0L
+    private var captureAtMs = 0L
+    private var visualClockMs = 0L
     private lateinit var aheadBar: AheadBarView
     private lateinit var turnIcon: ImageView
     private lateinit var navDistance: TextView
@@ -117,7 +140,8 @@ class DrivingActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
-            val speed = speedMps(now)
+            val speed = VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
+            if (visualMode != null && !visualPaused && distance < route.lengthM) visualClockMs += (now-lastFrame).coerceIn(0L,500L)
             distance = SpeedRoutePlayback.advance(distance, route.lengthM, speed, (now - lastFrame) / 1000.0, speed != null)
             lastFrame = now
             render(now, speed)
@@ -141,6 +165,8 @@ class DrivingActivity : AppCompatActivity() {
         val id = intent.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_ROUTE
         route = Route.parse(assets.open("routes/$id.json").bufferedReader().use { it.readText() })
         geometry = VehicleGeometries.GRANDEUR // 사용자 차량 고정
+        paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
+        interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
             .mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }.toSet()
         val departure = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_DEPARTURE, System.currentTimeMillis())).atZone(zone)
@@ -152,6 +178,20 @@ class DrivingActivity : AppCompatActivity() {
         turns = findTurns()
 
         bindViews()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { if (visualMode != null) closeVisualMode() else finish() }
+        })
+        if (savedInstanceState?.getBoolean("visualMode") == true) {
+            openVisualMode()
+            resumeDistance = savedInstanceState.getDouble("resumeDistance")
+            resumeClockMs = savedInstanceState.getLong("resumeClockMs")
+            visualClockMs = savedInstanceState.getLong("clockMs")
+            visualPaused = savedInstanceState.getBoolean("visualPaused")
+            visualMode?.camera = Camera.entries.firstOrNull { it.name == savedInstanceState.getString("visualCamera") } ?: Camera.CHASE
+            visualMode?.protection = savedInstanceState.getBoolean("visualProtection")
+        } else if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_VISUAL, false)) {
+            openVisualMode()
+        }
         relay = RelayClient(
             onConnectionChanged = { value -> runOnUiThread { relayConnected = value; if (value) relayState = VehicleState() } },
             onValue = { key, value -> runOnUiThread { relayState = relayState.with(key, value) } },
@@ -165,14 +205,20 @@ class DrivingActivity : AppCompatActivity() {
         val g = geometry
         worker.execute {
             val samples = runCatching { RouteAnalysis.summarize(route, null, g, departure).samples }.getOrDefault(emptyList())
-            runOnUiThread { mapSamples = samples }
+            runOnUiThread { if (!isDestroyed) mapSamples = samples }
         }
     }
 
     private fun bindViews() {
         scene = findViewById(R.id.scene)
+        scene.showVehicle = false
+        navigationCar = findViewById(R.id.navigationCar)
+        navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
+        navigationCar.onRenderError = { scene.showVehicle = true; scene.invalidate() }
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
+        cabinTop.appearance(paint, interior)
+        findViewById<View>(R.id.visualModeButton).setOnClickListener { openVisualMode() }
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
         navDistance = findViewById(R.id.navDistance)
@@ -219,7 +265,7 @@ class DrivingActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------ 화면
 
-    private fun clock(now: Long): ZonedDateTime = startClock.plusNanos((now - startWallMs) * 1_000_000)
+    private fun clock(now: Long): ZonedDateTime = if (visualMode != null) Instant.ofEpochMilli(visualClockMs).atZone(zone) else startClock.plusNanos((now - startWallMs) * 1_000_000)
 
     private fun render(now: Long, speed: Float?) {
         val clock = clock(now)
@@ -258,8 +304,19 @@ class DrivingActivity : AppCompatActivity() {
             tunnelExitM = s.tunnelExitM,
             exitGlare = s.exitGlare,
         ))
+        val visible = sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE
+        val vehicleScene = VehicleScene(paint = paint, interior = interior, camera = Camera.NAVIGATION,
+            distanceM = distance, sunRelativeDeg = relative, sunElevationDeg = sun.elevationDeg, sunVisible = visible,
+            plan = SunCareAdvisor.plan(geometry, sun, here.headingDeg, occupied, visible), cabin = s.moment.cabin, occupied = occupied)
+        navigationCar.bind(vehicleScene)
+        visualMode?.bind(vehicleScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
+        if (visualMode != null && now - captureAtMs >= 500) {
+            captureAtMs = now
+            captureDashboard()
+            visualMode?.renderer?.cluster(drawCluster(speed, clock, s))
+        }
         speedText.text = speed?.let { "${(it * 3.6f).roundToInt().coerceAtLeast(0)}" } ?: "—"
-        speedUnit.text = if (speed == null) "속도 대기" else "km/h"
+        speedUnit.text = if (visualMode != null) "km/h · 시뮬레이션" else if (speed == null) "속도 대기" else "km/h"
         renderNav()
 
         if (BuildConfig.DEBUG && now - lastLog >= 1000) {
@@ -280,8 +337,12 @@ class DrivingActivity : AppCompatActivity() {
                 if (i >= 0) setSpan(ForegroundColorSpan(GLARE), i, i + h.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
-        adviceDetail.text = a.detail
-        adviceDetail.visibility = if (a.detail.isEmpty()) View.GONE else View.VISIBLE
+        val sunCare = SunCareAdvisor.plan(geometry, s.moment.sun, here.headingDeg, occupied,
+            s.moment.sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE)
+        val careText = sunCare.actions.filter { it.kind != com.example.hyundai_sun.cabin.SunCareAction.Kind.CLEAR }
+            .take(2).joinToString(" · ") { it.text }
+        adviceDetail.text = listOf(a.detail, careText).filter { it.isNotBlank() }.distinct().joinToString("\n")
+        adviceDetail.visibility = if (adviceDetail.text.isEmpty()) View.GONE else View.VISIBLE
         val icon = when (a.icon) {
             DriveAdvice.Icon.VISOR -> R.drawable.ic_tip_visor
             DriveAdvice.Icon.SIDE -> R.drawable.ic_drive_side
@@ -310,7 +371,7 @@ class DrivingActivity : AppCompatActivity() {
 
         // 차 안 햇빛
         val sunVisible = sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE
-        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible)
+        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, sun.elevationDeg)
         whoText.text = who(occupied)
         seatLegend.removeAllViews()
         listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").forEach { (seat, name) ->
@@ -481,6 +542,92 @@ class DrivingActivity : AppCompatActivity() {
     private fun color(res: Int) = ContextCompat.getColor(this, res)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
 
+    private fun openVisualMode() {
+        if (visualMode != null) return
+        resumeDistance = distance
+        resumeClockMs = clock(SystemClock.elapsedRealtime()).toInstant().toEpochMilli()
+        visualClockMs = resumeClockMs
+        visualPaused = false
+        visualMode = VehicleModeView(this, ::closeVisualMode) { visualPaused = !visualPaused }.also { view ->
+            val pad = dp(12)
+            ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                v.setPadding(bars.left + pad,bars.top,bars.right + pad,bars.bottom)
+                insets
+            }
+            findViewById<FrameLayout>(android.R.id.content).addView(view, FrameLayout.LayoutParams(-1,-1))
+            ViewCompat.requestApplyInsets(view)
+        }
+        lastFrame = SystemClock.elapsedRealtime()
+        captureAtMs = 0L
+        snapshot = null
+    }
+
+    private fun closeVisualMode() {
+        val view = visualMode ?: return
+        (view.parent as ViewGroup).removeView(view)
+        visualMode = null
+        distance = resumeDistance
+        startClock = Instant.ofEpochMilli(resumeClockMs).atZone(zone)
+        startWallMs = SystemClock.elapsedRealtime()
+        lastFrame = startWallMs
+        snapshot = null
+    }
+
+    /** 9.9인치 클러스터 그림: 기어, 속도, 시각, 지금 햇빛 안내 한 줄. 검은 바탕에 흰 글자. */
+    private fun drawCluster(speed: Float?, clock: ZonedDateTime, s: DriveSnapshot): Bitmap {
+        val bitmap = Bitmap.createBitmap(640, 128, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFF07090C.toInt())
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        p.color = 0xFFFFFFFF.toInt()
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        p.textSize = 66f
+        canvas.drawText("${((speed ?: 0f) * 3.6f).roundToInt().coerceAtLeast(0)}", 200f, 80f, p)
+        p.textSize = 18f
+        p.color = 0xFF8C939C.toInt()
+        canvas.drawText("km/h", 200f, 108f, p)
+        p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        p.textSize = 30f
+        p.color = 0xFFFFFFFF.toInt()
+        canvas.drawText("D", 56f, 76f, p)
+        p.textAlign = android.graphics.Paint.Align.RIGHT
+        p.textSize = 22f
+        canvas.drawText(clock.format(TIME), 616f, 46f, p)
+        val glare = s.kind == DriveKind.FRONT || s.kind == DriveKind.AHEAD
+        p.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        p.textSize = 19f
+        p.color = if (glare) 0xFFF0A53C.toInt() else 0xFFB8BEC6.toInt()
+        val title = s.advice.title.let { if (it.length > 18) it.take(17) + "…" else it }
+        canvas.drawText(title, 616f, 92f, p)
+        return bitmap
+    }
+
+    /** Only the app's own driving subtree is captured, never the overlay or another app. */
+    private fun captureDashboard() {
+        val target = visualMode?.renderer ?: return
+        val root = findViewById<View>(R.id.driveRoot)
+        if (root.width <= 0 || root.height <= 0) return
+        val width = 1024
+        val height = (root.height.toFloat()/root.width*width).roundToInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.scale(width.toFloat()/root.width,height.toFloat()/root.height)
+        root.draw(canvas)
+        val origin = IntArray(2); root.getLocationInWindow(origin)
+        // TextureView is not included by View.draw(Canvas); composite each GL child explicitly.
+        for (texture in listOf(navigationCar,cabinTop.renderer)) {
+            if (!texture.isAvailable || texture.width <= 0 || texture.height <= 0) continue
+            val image = texture.getBitmap(texture.width.coerceAtMost(512),texture.height.coerceAtMost(512)) ?: continue
+            val at = IntArray(2); texture.getLocationInWindow(at)
+            val left=at[0]-origin[0]; val top=at[1]-origin[1]
+            canvas.drawBitmap(image,null,Rect(left,top,left+texture.width,top+texture.height),null)
+            image.recycle()
+        }
+        target.dashboard(bitmap)
+    }
+
     // ------------------------------------------------------------ 생명주기
 
     override fun onResume() {
@@ -497,6 +644,12 @@ class DrivingActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("visualMode",visualMode != null)
+        outState.putBoolean("visualPaused",visualPaused)
+        outState.putDouble("resumeDistance",resumeDistance)
+        outState.putLong("resumeClockMs",resumeClockMs)
+        outState.putString("visualCamera",visualMode?.camera?.name)
+        outState.putBoolean("visualProtection",visualMode?.protection == true)
         outState.putDouble("distance", distance)
         outState.putLong("clockMs", clock(SystemClock.elapsedRealtime()).toInstant().toEpochMilli())
         super.onSaveInstanceState(outState)
@@ -510,6 +663,10 @@ class DrivingActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** true 면 주행 화면을 열자마자 차량 시각 모드로 들어간다. */
+        const val EXTRA_VISUAL = "visual_mode"
+        const val EXTRA_PAINT = "paint"
+        const val EXTRA_INTERIOR = "interior"
         const val EXTRA_ROUTE = "route_id"
         const val EXTRA_DEPARTURE = "departure_ms"
         const val EXTRA_START_M = "start_m"

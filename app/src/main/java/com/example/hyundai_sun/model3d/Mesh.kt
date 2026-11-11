@@ -13,8 +13,13 @@ fun Vec3.normalized(): Vec3 {
     return if (l < 1e-12) Vec3(0.0, 0.0, 1.0) else this * (1 / l)
 }
 
-/** 표면 종류. 렌더러가 종류별로 반사·투명·발광을 정한다. */
-enum class Kind { PAINT, GLASS, GLOSS, MATTE, METAL, LIGHT, SCREEN }
+/**
+ * 표면 종류. 렌더러가 종류별로 반사·투명·발광·결(텍스처)을 정한다.
+ * PAINT 클리어코트 도장, GLASS 유리, GLOSS 피아노 블랙·광택 플라스틱, MATTE 무광 플라스틱, METAL 크롬,
+ * LIGHT 램프·앰비언트(발광), SCREEN 디스플레이, LEATHER 가죽(결·타공·퀼팅), WOOD 우드 가니시, RUBBER 타이어,
+ * FABRIC 직물(천장·카펫·커튼), SATIN 헤어라인 알루미늄.
+ */
+enum class Kind { PAINT, GLASS, GLOSS, MATTE, METAL, LIGHT, SCREEN, LEATHER, WOOD, RUBBER, FABRIC, SATIN }
 
 /**
  * @param color 0xRRGGBB. PAINT는 렌더러가 고른 외장색으로 바꿔 칠한다.
@@ -25,12 +30,16 @@ data class Material(val kind: Kind, val color: Int, val alpha: Float = 1f, val i
 /** 이름과 재질이 같은 삼각형 묶음. 이름으로 렌더러가 색·표시 여부를 바꾼다. */
 data class Tag(val name: String, val material: Material)
 
-/** 삼각형 목록. 꼭짓점마다 위치 3, 법선 3, 텍스처 좌표 2. */
+/** 삼각형 목록. 꼭짓점마다 위치 3, 법선 3, 텍스처 좌표 2, 바깥 AO 1, 안쪽(뒷면) AO 1. AO는 [Occlusion]이 굽는다. */
 class Part(val name: String, val material: Material, val vertices: FloatArray) {
     val vertexCount: Int get() = vertices.size / STRIDE
 
     companion object {
-        const val STRIDE = 8
+        const val STRIDE = 10
+        /** 꼭짓점 안에서 AO 값의 위치. 1은 열림, 0은 완전히 가려짐. */
+        const val AO = 8
+        /** 뒷면(차 안쪽에서 본 면)의 AO. */
+        const val AO_BACK = 9
     }
 }
 
@@ -50,6 +59,8 @@ class MeshBuilder {
             data[size++] = p.x.toFloat(); data[size++] = p.y.toFloat(); data[size++] = p.z.toFloat()
             data[size++] = n.x.toFloat(); data[size++] = n.y.toFloat(); data[size++] = n.z.toFloat()
             data[size++] = u; data[size++] = v
+            data[size++] = 1f
+            data[size++] = 1f
         }
     }
 

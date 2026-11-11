@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>웹 미리보기</title>
+<style>body{font:15px/1.6 -apple-system,"Apple SD Gothic Neo",sans-serif;margin:32px;color:#15181D}a{color:#3E6AE1}code{background:#F5F6F8;padding:1px 5px;border-radius:4px}</style></head>
+<body>
+<h2>앱 화면 웹 미리보기</h2>
+<p>앱과 같은 dp 크기·색·문구 배치에, 3D 는 앱 셰이더·메시·재질 값을 그대로 쓴다(<code>data/</code>는 <code>GRANDEUR_WEB=1</code> 단위 테스트가 만든다).</p>
+<h3>태블릿 1280×800</h3>
+<ul>
+<li><a href="app.html?screen=main&cam=CABIN">메인 · 실내</a> / <a href="app.html?screen=main&cam=EXTERIOR">외관</a> / <a href="app.html?screen=main&cam=TOP">좌석</a> / <a href="app.html?screen=main&cam=CABIN&protect=1">차광 미리보기</a></li>
+<li><a href="app.html?screen=drive">주행</a></li>
+</ul>
+<h3>헤드유닛 1920×1080</h3>
+<ul>
+<li><a href="app.html?screen=main&w=1920&h=1080">메인</a> · <a href="app.html?screen=drive&w=1920&h=1080">주행</a></li>
+<li>차량 시각 모드: <a href="app.html?screen=visual&vcam=CHASE&w=1920&h=1080">외부 추적</a> / <a href="app.html?screen=visual&vcam=DRIVER&w=1920&h=1080">운전석</a> / <a href="app.html?screen=visual&vcam=CABIN&w=1920&h=1080">실내 전체</a></li>
+</ul>
+<h3>3D 단독</h3>
+<ul><li><a href="render.html?scene=exterior">외관</a> · <a href="render.html?scene=cabin">실내</a> · <a href="render.html?scene=driver">운전석</a> · <a href="render.html?scene=chase">추적</a> · <a href="perf.html">그리기 시간</a></li></ul>
+</body></html>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>3D 단독</title>
+<style>html,body{margin:0;background:#fff}canvas{display:block}#log{position:fixed;left:8px;bottom:8px;font:12px monospace;color:#c00}</style></head>
+<body><canvas id="c"></canvas><div id="log"></div>
+<script src="grandeur.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const c = document.getElementById('c');
+c.style.width = (q.get('w') || 900) + 'px'; c.style.height = (q.get('h') || 520) + 'px';
+document.body.style.background = q.get('bg') || '#fff';
+Grandeur.load('').then(() => {
+  const bad = Grandeur.check();
+  const v = new Grandeur.View(c, { scene: q.get('scene') || 'exterior', orbit: +(q.get('orbit') || 0) });
+  if (q.has('sun')) {
+    const [el, rel] = q.get('sun').split(',').map(Number), r = Math.PI / 180;
+    const dir = e => [Math.cos(e*r)*Math.cos(rel*r), -Math.cos(e*r)*Math.sin(rel*r), Math.sin(e*r)];
+    const g = Grandeur.data.scenes[v.opts.scene].globals; g.uSun = dir(el); g.uShadowDir = dir(Math.max(el, 12));
+  }
+  v.draw();
+  document.getElementById('log').textContent = (bad.length ? 'RIG MISMATCH ' + bad.join(' ') : '') + (v.stencil ? '' : ' no-stencil') + ' depth=' + v.gl.getParameter(v.gl.DEPTH_BITS) + ' stencil=' + v.gl.getParameter(v.gl.STENCIL_BITS);
+  document.title = 'done';
+}).catch(e => { document.getElementById('log').textContent = e.message; });
+</script></body></html>

@@ -17,6 +17,12 @@ class SegmentedTabs @JvmOverloads constructor(
 ) : LinearLayout(context, attrs) {
 
     var onSelected: ((Int) -> Unit)? = null
+
+    /** true 면 항목이 폭을 똑같이 나눠 갖는다(가이드 Fitted). false 면 글자 폭만큼(카드 위 작은 탭). */
+    var fitted = true
+
+    /** true 면 선택 항목을 검은 알약에 흰 글자로(3D 화면 위 큰 탭). */
+    var dark = false
     private var selected: Int? = null
 
     init {
@@ -26,18 +32,27 @@ class SegmentedTabs @JvmOverloads constructor(
         background = rounded(R.color.ivi_surface, dp(14f))
     }
 
-    fun setItems(labels: List<String>) {
+    /** @param itemHeight 항목 높이(px), @param textSizePx 글자 크기(px). 기본은 가이드 탭 크기. */
+    fun setItems(
+        labels: List<String>,
+        itemHeight: Int = resources.getDimensionPixelSize(R.dimen.tabs_height),
+        textSizePx: Float = resources.getDimension(R.dimen.tabs_text),
+    ) {
         removeAllViews()
         labels.forEachIndexed { index, label ->
             val item = TextView(context).apply {
                 text = label
                 gravity = Gravity.CENTER
-                minHeight = resources.getDimensionPixelSize(R.dimen.tabs_height)
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.tabs_text))
+                minHeight = itemHeight
+                minWidth = dp(64f).toInt()
+                val side = dp(14f).toInt()
+                setPadding(side, 0, side, 0)
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
                 setOnClickListener { onSelected?.invoke(index) }
                 applyPressEffect()
             }
-            addView(item, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(item, if (fitted) LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
         refresh()
     }
@@ -54,8 +69,15 @@ class SegmentedTabs @JvmOverloads constructor(
             val item = getChildAt(i) as TextView
             val isSelected = i == selected
             item.isSelected = isSelected
-            item.setTextColor(ContextCompat.getColor(context, if (isSelected) R.color.ivi_text_primary else R.color.ivi_text_secondary))
-            item.background = if (isSelected) rounded(R.color.ivi_background, dp(11f)) else null
+            item.setTextColor(
+                if (isSelected && dark) 0xFFFFFFFF.toInt()
+                else ContextCompat.getColor(context, if (isSelected) R.color.ivi_text_primary else R.color.ivi_text_secondary),
+            )
+            item.background = when {
+                !isSelected -> null
+                dark -> GradientDrawable().apply { setColor(ContextCompat.getColor(context, R.color.ivi_text_primary)); cornerRadius = dp(11f) }
+                else -> rounded(R.color.ivi_background, dp(11f))
+            }
             item.elevation = if (isSelected) dp(2f) else 0f
         }
     }

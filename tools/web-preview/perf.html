@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>3D 그리기 시간</title></head>
+<body style="margin:0;font:13px monospace"><canvas id="c" style="width:1280px;height:720px;display:block"></canvas><pre id="out"></pre>
+<script src="grandeur.js"></script>
+<script>
+// 장면마다 20번 그려 한 번 그리기 시간(gl.finish 포함)과 그린 꼭짓점 수를 잰다. 데스크톱 GPU 기준 상대 비교용.
+Grandeur.load('').then(() => {
+  const lines = [], c = document.getElementById('c');
+  for (const name of ['exterior', 'cabin', 'top', 'nav', 'chase', 'driver', 'road-cabin']) {
+    const fresh = c.cloneNode(); c.replaceWith(fresh);
+    const v = new Grandeur.View(fresh, { scene: name });
+    v.draw(); v.gl.finish();
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i++) v.draw();
+    v.gl.finish();
+    const ms = (performance.now() - t0) / 20;
+    const s = Grandeur.data.scenes[name], parts = Grandeur.data.index.parts;
+    const verts = s.parts.reduce((a, p) => a + parts[p.i].count, 0) + (s.groundShadow ? s.shadow.reduce((a, i) => a + parts[i].count, 0) : 0);
+    lines.push(`${name.padEnd(11)} ${ms.toFixed(2).padStart(7)} ms  ${verts} verts`);
+    v.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  document.getElementById('out').textContent = lines.join('\n');
+  document.title = 'done';
+});
+</script></body></html>

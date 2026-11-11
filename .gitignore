@@ -21,3 +21,7 @@ tools/.overpass-cache/
 __pycache__/
 # 녹화 원본 영상
 design-previews/**/*.mp4
+
+# 웹 미리보기 데이터 (GRANDEUR_WEB=1 테스트로 다시 만듦)
+tools/web-preview/data/
+tools/web-preview/shots/

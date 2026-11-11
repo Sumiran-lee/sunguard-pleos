@@ -1,0 +1,141 @@
+package com.example.hyundai_sun.model3d
+
+import com.example.hyundai_sun.cabin.CabinSunModel
+import com.example.hyundai_sun.cabin.SunCareAdvisor
+import com.example.hyundai_sun.cabin.VehicleGeometries
+import com.example.hyundai_sun.sun.SunPosition
+import com.example.hyundai_sun.vehicle.Seat
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Locale
+
+/**
+ * 웹 미리보기(tools/web-preview)가 쓰는 데이터를 만든다. 앱과 같은 메시·셰이더·재질 값을 그대로 내보내
+ * 브라우저 WebGL 이 GrandeurView.Renderer 와 같은 순서로 그리게 한다(로직을 JS로 다시 쓰지 않는다).
+ *   GRANDEUR_WEB=1 sh ./gradlew :app:testDebugUnitTest --tests '*WebPreviewExportTest*'
+ * 결과: tools/web-preview/data/{model.bin, model.json, scenes.json, grandeur.vert, grandeur.frag}
+ */
+class WebPreviewExportTest {
+
+    private val out = File("../tools/web-preview/data")
+
+    private fun scene(
+        camera: Camera, elevation: Double = 28.0, relative: Double = -70.0, paint: Paint = Paint.DEFAULT,
+        interior: Interior = Interior.DEFAULT, preview: Boolean = false, road: Boolean = false,
+        occupied: Set<Seat> = setOf(Seat.DRIVER, Seat.PASSENGER, Seat.REAR_LEFT),
+    ): VehicleScene {
+        val g = VehicleGeometries.GRANDEUR
+        val sun = SunPosition(elevation, relative.mod(360.0))
+        return VehicleScene(
+            paint = paint, interior = interior, camera = camera, distanceM = 0.0,
+            sunRelativeDeg = relative, sunElevationDeg = elevation, sunVisible = true,
+            plan = SunCareAdvisor.plan(g, sun, 0.0, occupied), previewProtection = preview,
+            cabin = CabinSunModel.evaluate(g, sun, 0.0, occupied), occupied = occupied, road = road,
+        )
+    }
+
+    private fun f(v: Float) = String.format(Locale.US, "%.6g", v)
+    private fun arr(a: FloatArray) = a.joinToString(",", "[", "]") { f(it) }
+    private fun vec(x: Double, y: Double, z: Double) = "[${f(x.toFloat())},${f(y.toFloat())},${f(z.toFloat())}]"
+
+    @Test fun export() {
+        assumeTrue(System.getenv("GRANDEUR_WEB") != null)
+        out.mkdirs()
+        val model = GrandeurModel.model
+        val parts = model.parts + GrandeurModel.floor + GrandeurModel.sky
+        // 1) 메시: 파트를 이어 붙인 Float32 LE 하나 + 목록
+        val total = parts.sumOf { it.vertices.size }
+        val buffer = ByteBuffer.allocate(total * 4).order(ByteOrder.LITTLE_ENDIAN)
+        val index = StringBuilder("{\"stride\":${Part.STRIDE},\"ao\":${Part.AO},\"floor\":${model.parts.size},\"sky\":${model.parts.size + 1},\"parts\":[")
+        var offset = 0
+        parts.forEachIndexed { i, p ->
+            val fb = buffer.asFloatBuffer()
+            fb.position(offset)
+            fb.put(p.vertices)
+            val c = SceneLook.centroid(p)
+            if (i > 0) index.append(',')
+            index.append("{\"name\":\"${p.name}\",\"offset\":$offset,\"count\":${p.vertexCount},\"center\":${vec(c.x, c.y, c.z)}}")
+            offset += p.vertices.size
+        }
+        index.append("],\"wheels\":{")
+        index.append(model.wheels.entries.joinToString(",") { (k, c) -> "\"$k\":${vec(c.x, c.y, c.z)}" })
+        index.append("},\"wheelRadius\":${GrandeurModel.WHEEL_RADIUS}}")
+        File(out, "model.bin").writeBytes(buffer.array())
+        File(out, "model.json").writeText(index.toString())
+        File(out, "grandeur.vert").writeText(GrandeurShader.VERTEX)
+        File(out, "grandeur.frag").writeText(GrandeurShader.FRAGMENT)
+
+        // 2) 장면: 앱이 실제로 쓰는 카메라·배경 조합
+        val card = 0xFFF2F3F5.toInt()
+        val road = 0xFFE9EEF4.toInt()
+        val scenes = linkedMapOf(
+            "exterior" to (scene(Camera.EXTERIOR) to card),
+            "ref" to (scene(Camera.EXTERIOR, elevation = 62.0, relative = -35.0) to 0),
+            "cabin" to (scene(Camera.CABIN) to card),
+            "cabin-protect" to (scene(Camera.CABIN, preview = true) to card),
+            "top-card" to (scene(Camera.TOP) to card),
+            "top" to (scene(Camera.TOP) to 0),
+            "nav" to (scene(Camera.NAVIGATION, elevation = 30.0, relative = 60.0) to 0),
+            "chase" to (scene(Camera.CHASE, elevation = 14.0, relative = -12.0, road = true) to road),
+            "driver" to (scene(Camera.DRIVER, elevation = 14.0, relative = -12.0, road = true) to road),
+            "road-cabin" to (scene(Camera.CABIN, elevation = 14.0, relative = -12.0, road = true) to road),
+        )
+        Paint.entries.forEach { scenes["paint-${it.code}"] = scene(Camera.EXTERIOR, paint = it) to card }
+        Interior.entries.forEach { scenes["interior-${it.name}"] = scene(Camera.CABIN, interior = it) to card }
+
+        val json = StringBuilder("{")
+        scenes.entries.forEachIndexed { k, (name, pair) ->
+            val (s, backdrop) = pair
+            val look = SceneLook(s, backdrop)
+            if (k > 0) json.append(',')
+            json.append("\"$name\":{")
+            json.append("\"camera\":\"${s.camera}\",\"road\":${s.road},\"transparent\":${look.transparent},\"groundShadow\":${look.groundShadow},")
+            json.append("\"backdrop\":${arr(look.backdropRgb)},")
+            json.append("\"sun\":{\"elevation\":${s.sunElevationDeg},\"relative\":${s.sunRelativeDeg},\"visible\":${s.sunVisible},")
+            val d = s.sunDirection
+            json.append("\"direction\":${vec(d.x, d.y, d.z)}},")
+            json.append("\"seats\":[")
+            json.append(listOf(Seat.DRIVER, Seat.PASSENGER, Seat.REAR_LEFT, Seat.REAR_CENTER, Seat.REAR_RIGHT).joinToString(",") { seat ->
+                "{\"name\":\"${seat.name}\",\"label\":\"${seat.label}\",\"occupied\":${seat in s.occupied},\"exposure\":\"${s.cabin?.seats?.get(seat)?.exposure ?: "NONE"}\"}"
+            })
+            json.append("],\"actions\":[")
+            json.append(s.plan.actions.filter { it.kind != com.example.hyundai_sun.cabin.SunCareAction.Kind.CLEAR }.joinToString(",") { "\"${it.text}\"" })
+            json.append("],")
+            // 카메라: 화면비마다 다르므로 몇 가지 화면비의 리그를 넣는다
+            json.append("\"rigs\":{")
+            listOf(0.3, 0.9, 1.2, 1.45, 1.8, 2.2, 2.8).forEachIndexed { j, aspect ->
+                val r = CameraRig.rig(s, aspect)
+                if (j > 0) json.append(',')
+                json.append("\"$aspect\":{\"eye\":${vec(r.eye.x, r.eye.y, r.eye.z)},\"target\":${vec(r.target.x, r.target.y, r.target.z)},")
+                json.append("\"up\":${vec(r.up.x, r.up.y, r.up.z)},\"fov\":${r.fovDeg},\"near\":${r.near},\"far\":${r.far}}")
+            }
+            json.append("},\"globals\":{")
+            json.append("\"uSun\":${arr(look.sun)},\"uSunI\":${f(look.sunIntensity)},\"uShadowFade\":${f(look.shadowFade)},")
+            json.append("\"uShadowDir\":${arr(look.shadowDirection)},\"uOutdoor\":${if (s.road) 1 else 0},\"uRoad\":${if (s.road) 1 else 0},")
+            json.append("\"uTravel\":${f((s.distanceM % 11000.0).toFloat())},\"uBg\":${arr(look.floorLinear)},")
+            json.append("\"uRoofL\":${arr(look.roofLeft)},\"uRoofR\":${arr(look.roofRight)},\"uCurtain\":${arr(look.curtains)},\"uVisor\":${arr(look.visors)}},")
+            json.append("\"shadow\":[${model.parts.indices.filter { look.castsShadow(model.parts[it]) }.joinToString(",")}],")
+            json.append("\"parts\":[")
+            var first = true
+            model.parts.forEachIndexed { i, p ->
+                val st = s.style(p)
+                if (!st.visible) return@forEachIndexed
+                val m = look.material(p, st, hasScreen = true, hasCluster = true)
+                if (!first) json.append(',')
+                first = false
+                json.append("{\"i\":$i,\"alpha\":${f(st.alpha)},\"u\":{")
+                json.append("\"uColor\":${arr(m.color)},\"uInside\":${arr(m.inside)},\"uInsideKind\":${f(m.insideKind)},")
+                json.append("\"uAlpha\":${f(st.alpha)},\"uKind\":${f(m.kind)},\"uCoat\":${f(m.coat)},\"uCabin\":${st.cabinLight},")
+                json.append("\"uHi\":[${f(m.highlight[0])},${f(m.highlight[1])},${f(m.highlight[2])},${f(st.highlightAmount)}],")
+                json.append("\"uReflect\":${f(st.reflect)},\"uEmit\":${f(m.emit)},\"uTex\":${f(m.texture)},\"uQuilt\":${f(m.quilt)}}}")
+            }
+            json.append("]}")
+        }
+        json.append("}")
+        File(out, "scenes.json").writeText(json.toString())
+        println("WEB export: parts=${parts.size} floats=$total scenes=${scenes.size}")
+    }
+}
