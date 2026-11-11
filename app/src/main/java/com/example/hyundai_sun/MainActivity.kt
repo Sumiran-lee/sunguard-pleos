@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
     private class Trip(val id: String, val start: String, val end: String, val routes: List<Route>)
 
     private val zone = ZoneId.of("Asia/Seoul") // 기기 시간대와 상관없이 한국 시간으로 계산
-    private var geometry = VehicleGeometries.IONIQ_5
+    private var geometry = VehicleGeometries.GRANDEUR
     /** 차대번호로 차종을 알아냈는지. 모르면 화면에서 고른 차(테스트용)를 쓴다. */
     private var vehicleFromVin = false
     private var resolvedVin: String? = null
@@ -235,6 +235,25 @@ class MainActivity : AppCompatActivity() {
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
+        }
+        // 디버그: adb로 주행 화면을 바로 열기 (차 홈 화면은 앱 안에서 연 화면만 보여 준다)
+        //   adb shell am start -n com.example.hyundai_sun/.MainActivity --es debug_drive_route <경로 id> --ed start_m <m> ...
+        if (BuildConfig.DEBUG && savedInstanceState == null) {
+            intent.getStringExtra("debug_drive_route")?.let { id ->
+                startActivity(Intent(this, DrivingActivity::class.java).putExtras(intent).putExtra(DrivingActivity.EXTRA_ROUTE, id))
+            }
+        }
+        // 디버그: 출발 시각(하루 중 분)과 탑승 좌석을 adb로 정하기 (시연·캡처용)
+        //   --ei debug_minute 840 --esa debug_occupied DRIVER,PASSENGER,REAR_LEFT,REAR_RIGHT
+        if (BuildConfig.DEBUG) {
+            intent.getIntExtra("debug_minute", -1).takeIf { it >= 0 }?.let { live = false; departureMinute = it }
+            intent.getStringArrayExtra("debug_occupied")?.let { names ->
+                val seats = names.mapNotNull { n -> com.example.hyundai_sun.vehicle.Seat.entries.firstOrNull { it.name == n } }
+                window.decorView.postDelayed({
+                    store.update { st -> st.copy(occupied = seats.associateWith { true }) }
+                    render()
+                }, 1500)
+            }
         }
         trips = loadTrips()
         bindViews()

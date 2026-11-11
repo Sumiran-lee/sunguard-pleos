@@ -16,6 +16,8 @@ import ai.pleos.playground.vehicle.constant.control.MoveControl
 class VehicleProbeActivity : Activity() {
     private lateinit var vehicle: Vehicle
     private lateinit var output: TextView
+    private fun names(a: Iterable<WindowArea>) = a.joinToString { it.values.joinToString("+") }
+    private fun names(m: Map<WindowArea, *>) = m.entries.joinToString { "${it.key.values.joinToString("+")}=${it.value}" }
     private fun report(s: String) { Log.i("VehicleProbe", s); runOnUiThread { output.append("$s\n") } }
     private val failure: (Exception) -> Unit = { report("FAILED: ${it.javaClass.simpleName}: ${it.message}") }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,12 +32,12 @@ class VehicleProbeActivity : Activity() {
         button("1. READ SDK CAPABILITIES") {
             output.text = "Pleos Vehicle 2.3.2 / running emulator\n"
             vehicle.getCarInfo().getVINInfo({ report("VIN=$it") }, failure)
-            w.checkWindowPositionCapabilities({ c, m -> report("Window: ${c.accessType} $m") }, failure)
-            w.checkMoveWindowBlindCapabilities({ c, a -> report("Blind move: ${c.accessType} $a") }, failure)
-            w.checkWindowBlindPositionCapabilities({ c, m -> report("Blind position: ${c.accessType} $m") }, failure)
+            w.checkWindowPositionCapabilities({ c, m -> report("Window: ${c.accessType} ${names(m)}") }, failure)
+            w.checkMoveWindowBlindCapabilities({ c, a -> report("Blind move: ${c.accessType} ${names(a)}") }, failure)
+            w.checkWindowBlindPositionCapabilities({ c, m -> report("Blind position: ${c.accessType} ${names(m)}") }, failure)
             w.checkSmartGlassStateCapabilities({ c -> report("Smart glass power: ${c.accessType}") }, failure)
-            w.checkSmartGlassLevelCapabilities({ c, m -> report("Smart glass level: ${c.accessType} $m") }, failure)
-            w.checkSmartGlassZoneStateCapabilities({ c, a -> report("Smart glass zones: ${c.accessType} $a") }, failure)
+            w.checkSmartGlassLevelCapabilities({ c, m -> report("Smart glass level: ${c.accessType} ${names(m)}") }, failure)
+            w.checkSmartGlassZoneStateCapabilities({ c, a -> report("Smart glass zones: ${c.accessType} ${names(a)}") }, failure)
             vehicle.getSeat().checkSeatOccupancyCapabilities({ c, a -> report("Seat occupancy: ${c.accessType} $a") }, failure)
             vehicle.getSeat().checkSeatBeltBuckledCapabilities({ c, a -> report("Seat belts: ${c.accessType} $a") }, failure)
         }

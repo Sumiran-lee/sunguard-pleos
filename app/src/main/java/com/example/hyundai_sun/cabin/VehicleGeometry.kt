@@ -234,7 +234,8 @@ object VehicleGeometries {
     // 공식 제원 (국내 판매 2025~26년형 기준, mm)
     val AVANTE = estimate("아반떼", Body.SEDAN, 4710, 1825, 1420, 2720)
     val SONATA = estimate("쏘나타", Body.SEDAN, 4910, 1860, 1445, 2840)
-    val GRANDEUR = estimate("그랜저", Body.SEDAN, 5035, 1880, 1460, 2895)
+    /** 그랜저 (2026 더 뉴 그랜저): 스마트 비전 루프(앞뒤 6칸 PDLC 유리 지붕), 뒷좌석 양쪽 전동 도어 커튼. 우리 앱 기본 차종. */
+    val GRANDEUR = estimate("그랜저", Body.SEDAN, 5035, 1880, 1460, 2895).copy(glassRoof = true)
     val TUCSON = estimate("투싼", Body.SUV, 4630, 1865, 1665, 2755)
     val SANTA_FE = estimate("싼타페", Body.SUV, 4830, 1900, 1720, 2815)
     val PALISADE = estimate("팰리세이드", Body.SUV, 5060, 1980, 1805, 2970, second = TWO_SEATS, third = THREE_SEATS_3RD)

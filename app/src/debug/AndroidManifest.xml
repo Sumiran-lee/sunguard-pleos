@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <application>
@@ -8,5 +9,7 @@
         <activity android:name=".BlindProbeActivity" android:exported="true" />
         <activity android:name=".VehicleProbeActivity" android:exported="true" />
         <activity android:name=".TtsProbeActivity" android:exported="true" />
+        <!-- 디버그: adb로 원하는 지점부터 주행 화면 열기 -->
+        <activity android:name=".DrivingActivity" android:exported="true" tools:replace="android:exported" />
     </application>
 </manifest>

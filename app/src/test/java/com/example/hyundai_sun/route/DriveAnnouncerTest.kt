@@ -67,6 +67,24 @@ class DriveAnnouncerTest {
         assertTrue("${said.size}번", said.size <= 16)
     }
 
+    @Test
+    fun mountainShadeAndGlareDoNotRepeat() {
+        // 산 그늘이 짧게 반복되는 국도 1호선 남쪽과, 눈부심 안내가 두 번 나오던 강변북로
+        val departure = ZonedDateTime.of(2026, 11, 11, 15, 0, 0, 0, zone)
+        for ((id, speed, from, to) in listOf(
+            listOf("seoul_daejeon_national", 25.0, 125_000.0, 165_000.0),
+            listOf("gangbyeon_eastbound", 14.0, 0.0, 10_000.0),
+        )) {
+            val said = drive(id as String, departure, speed as Double, from as Double, to as Double)
+            said.forEach { println("$id ${(it.first / 1000).format()}km  ${it.second}") }
+            said.groupBy { it.second }.values.forEach { same ->
+                same.zipWithNext().forEach { (a, b) -> assertTrue("같은 말 반복: ${a.second}", (b.first - a.first) / speed >= DriveAnnouncer.REPEAT_S - 1) }
+            }
+            val shade = said.filter { it.second.contains("그늘을 벗어나요") }
+            shade.zipWithNext().forEach { (a, b) -> assertTrue("그늘 안내가 잦다", (b.first - a.first) / speed >= DriveAnnouncer.SHADE_QUIET_S - 1) }
+        }
+    }
+
     private fun Double.format() = "%.2f".format(this)
 }
 

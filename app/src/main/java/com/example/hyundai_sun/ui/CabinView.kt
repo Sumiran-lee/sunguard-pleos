@@ -54,7 +54,7 @@ class CabinView @JvmOverloads constructor(
 
     var onSeatTap: ((Seat) -> Unit)? = null
 
-    private var geometry: VehicleGeometry = VehicleGeometries.IONIQ_5
+    private var geometry: VehicleGeometry = VehicleGeometries.GRANDEUR
     private var sun: SunPosition? = null
     private var dayPath: List<SunPosition> = emptyList()
     private var cabin: CabinSun? = null

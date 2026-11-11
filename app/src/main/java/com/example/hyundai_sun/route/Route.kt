@@ -48,9 +48,21 @@ class Route(
     val buildings: Buildings? = null,
     /** 산(지형)만 반영한 지평선. 없으면 [horizon]이 곧 산 지평선. */
     val terrainHorizon: Horizon? = null,
+    /** [tunnels]와 같은 순서로, 무엇이 머리 위를 덮는지. 비어 있으면 모두 터널. */
+    val tunnelKinds: List<Cover> = emptyList(),
 ) {
     /** 해를 가린 것. */
     enum class Shade { MOUNTAIN, BUILDING }
+
+    /** 머리 위를 덮는 구조물. 터널은 산을 뚫은 것, 지하차도는 다른 길 아래, 건물 통과로는 건물 아래. */
+    enum class Cover { TUNNEL, UNDERPASS, BUILDING }
+
+    /** i번째 터널 구간의 종류. */
+    fun coverOf(i: Int): Cover = tunnelKinds.getOrNull(i) ?: Cover.TUNNEL
+
+    /** 이 지점을 덮는 구조물. 덮이지 않았으면 null. */
+    fun coverAt(distanceM: Double): Cover? =
+        tunnels.indexOfFirst { distanceM in it }.takeIf { it >= 0 }?.let { coverOf(it) }
 
     /** 산만 본 지평선 (건물 자료가 없으면 지형 지평선 그대로). */
     val mountainHorizon: Horizon? get() = terrainHorizon ?: horizon
@@ -63,7 +75,7 @@ class Route(
     }
 
     /** 같은 경로를 시간만 바꿔 다시 만든다 (실시간 교통 반영). */
-    fun withNodes(nodes: List<Node>) = Route(id, name, direction, startName, endName, nodes, tunnels, trip, tollWon, lighting, horizon, scenery, corridor, buildings, terrainHorizon)
+    fun withNodes(nodes: List<Node>) = Route(id, name, direction, startName, endName, nodes, tunnels, trip, tollWon, lighting, horizon, scenery, corridor, buildings, terrainHorizon, tunnelKinds)
 
     fun isLit(distanceM: Double) = lighting.any { distanceM in it }
 
@@ -142,6 +154,7 @@ class Route(
                 corridor = Corridor.parse(o.optJSONObject("corridor")),
                 buildings = Buildings.parse(o.optJSONObject("buildings")),
                 terrainHorizon = Horizon.parse(o.optJSONObject("terrainHorizon")),
+                tunnelKinds = covers(o.optJSONArray("tunnels")),
             )
         }
 
@@ -149,6 +162,16 @@ class Route(
             (0 until (array?.length() ?: 0)).map { i ->
                 val r = array!!.getJSONArray(i)
                 r.getDouble(0)..r.getDouble(1)
+            }
+
+        /** 터널 구간의 세 번째 값: "underpass"(지하차도), "building"(건물 통과로). 없으면 터널. */
+        private fun covers(array: JSONArray?): List<Cover> =
+            (0 until (array?.length() ?: 0)).map { i ->
+                when (array!!.getJSONArray(i).optString(2)) {
+                    "underpass" -> Cover.UNDERPASS
+                    "building" -> Cover.BUILDING
+                    else -> Cover.TUNNEL
+                }
             }
 
         /** 두 지점 사이 초기 방위(북 0°, 시계방향). */

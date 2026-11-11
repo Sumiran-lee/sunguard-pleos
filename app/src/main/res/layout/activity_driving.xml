@@ -21,12 +21,47 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <!-- 테스트용: 끌어서 경로 위치 옮기기 (디버그 빌드에서만 보인다) -->
+        <LinearLayout
+            android:id="@+id/scrubBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:layout_marginStart="@dimen/drive_chip_margin"
+            android:layout_marginTop="@dimen/drive_chip_margin"
+            android:layout_marginEnd="@dimen/drive_chip_margin"
+            android:background="@drawable/bg_drive_chip"
+            android:elevation="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/scrubText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="128dp"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/ivi_text_secondary"
+                android:textSize="@dimen/drive_label" />
+
+            <SeekBar
+                android:id="@+id/scrub"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:max="1000" />
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/navChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|start"
-            android:layout_margin="@dimen/drive_chip_margin"
+            android:layout_marginStart="@dimen/drive_chip_margin"
+            android:layout_marginTop="@dimen/drive_scrub_offset"
             android:background="@drawable/bg_drive_chip"
             android:elevation="2dp"
             android:gravity="center_vertical"
@@ -73,7 +108,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|end"
-            android:layout_margin="@dimen/drive_chip_margin"
+            android:layout_marginTop="@dimen/drive_scrub_offset"
+            android:layout_marginEnd="@dimen/drive_chip_margin"
             android:background="@drawable/bg_drive_chip"
             android:elevation="2dp"
             android:gravity="center_vertical"
@@ -287,6 +323,13 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1" />
+
+                <!-- 스마트 비전 루프 6칸 -->
+                <com.example.hyundai_sun.ui.RoofPanelView
+                    android:id="@+id/roofPanel"
+                    android:layout_width="64dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="12dp" />
 
                 <LinearLayout
                     android:id="@+id/seatLegend"

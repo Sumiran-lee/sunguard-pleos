@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.content.Intent
 import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
@@ -91,6 +92,13 @@ class DrivingActivity : AppCompatActivity() {
 
     // 위치와 시각
     private var distance = 0.0
+    private lateinit var departureTime: ZonedDateTime
+    /** 위 끌기 막대를 잡고 있는 동안은 막대를 코드로 움직이지 않는다. */
+    private var scrubbing = false
+    private lateinit var scrubBar: View
+    private lateinit var scrub: android.widget.SeekBar
+    private lateinit var scrubText: TextView
+    private var lastScrubUiMs = 0L
     private lateinit var startClock: ZonedDateTime
     private var startWallMs = 0L
     private var lastFrame = 0L
@@ -114,6 +122,13 @@ class DrivingActivity : AppCompatActivity() {
     private var mapSamples: List<RouteSample> = emptyList()
     private val announcer = DriveAnnouncer()
     private var voice: VoiceGuide? = null
+    /** 차에서만: 블라인드·스마트 비전 루프 제어. */
+    private var shadeControl: com.example.hyundai_sun.vehicle.ShadeController? = null
+    private lateinit var roofPanel: com.example.hyundai_sun.ui.RoofPanelView
+    /** 블라인드·비전 루프를 언제 움직일지 (와리가리 방지). */
+    private val shadeScheduler = com.example.hyundai_sun.cabin.ShadeScheduler()
+    private var shadePlan = com.example.hyundai_sun.cabin.ShadePlan.NONE
+    private var lastShadeCheckMs = 0L
     private val worker = Executors.newSingleThreadExecutor()
     private var lastLog = 0L
 
@@ -125,6 +140,7 @@ class DrivingActivity : AppCompatActivity() {
             distance = SpeedRoutePlayback.advance(distance, route.lengthM, speed, (now - lastFrame) / 1000.0, speed != null)
             lastFrame = now
             render(now, speed)
+            updateScrubUi()
             handler.postDelayed(this, FRAME_MS)
         }
     }
@@ -144,10 +160,11 @@ class DrivingActivity : AppCompatActivity() {
 
         val id = intent.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_ROUTE
         route = Route.parse(assets.open("routes/$id.json").bufferedReader().use { it.readText() })
-        geometry = intent.getStringExtra(EXTRA_VEHICLE)?.let { VehicleGeometries.byName(it) } ?: VehicleGeometries.IONIQ_5
+        geometry = intent.getStringExtra(EXTRA_VEHICLE)?.let { VehicleGeometries.byName(it) } ?: VehicleGeometries.GRANDEUR
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
             .mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }.toSet()
         val departure = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_DEPARTURE, System.currentTimeMillis())).atZone(zone)
+        departureTime = departure
         distance = savedInstanceState?.getDouble("distance") ?: intent.getDoubleExtra(EXTRA_START_M, 0.0).coerceIn(0.0, route.lengthM)
         startClock = savedInstanceState?.getLong("clockMs")?.let { Instant.ofEpochMilli(it).atZone(zone) }
             ?: intent.getLongExtra(EXTRA_START_CLOCK, 0L).takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(zone) }
@@ -164,6 +181,7 @@ class DrivingActivity : AppCompatActivity() {
         // 차량 API는 차(에뮬레이터)에만 있다. 태블릿은 중계만 쓴다.
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
             carSpeed = CarSpeedSource(this, localStore).also { it.start() }
+            shadeControl = runCatching { com.example.hyundai_sun.vehicle.ShadeController(this).also { it.start() } }.getOrNull()
         }
 
         // 작은 지도의 눈부심 표시: 전체 경로 분석은 무거워서 백그라운드
@@ -178,6 +196,11 @@ class DrivingActivity : AppCompatActivity() {
         scene = findViewById(R.id.scene)
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
+        scrubBar = findViewById(R.id.scrubBar)
+        scrub = findViewById(R.id.scrub)
+        scrubText = findViewById(R.id.scrubText)
+        setUpScrub()
+        roofPanel = findViewById(R.id.roofPanel)
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
         navDistance = findViewById(R.id.navDistance)
@@ -200,7 +223,11 @@ class DrivingActivity : AppCompatActivity() {
         findViewById<View>(R.id.sceneFrame).clipToOutline = true
         findViewById<View>(R.id.miniMapFrame).clipToOutline = true
         miniMap.navigationMode = true
-        findViewById<View>(R.id.endButton).setOnClickListener { finish() }
+        findViewById<View>(R.id.endButton).setOnClickListener {
+            // 주행 화면만 따로 열었을 때(뒤에 첫 화면이 없을 때)도 끝내면 경로 고르는 첫 화면으로 간다
+            if (isTaskRoot) startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        }
         repeat(5) {
             aheadTicks.addView(text("", R.dimen.drive_small, R.color.ivi_text_tertiary).apply {
                 gravity = when (it) { 0 -> Gravity.START; 4 -> Gravity.END; else -> Gravity.CENTER }
@@ -311,7 +338,7 @@ class DrivingActivity : AppCompatActivity() {
         // 해 칩
         val sun = s.moment.sun
         val (sunLabel, sunTint) = when {
-            here.inTunnel -> "터널 안 · 출구 ${meters((s.tunnelExitM ?: here.distanceM) - here.distanceM)}" to color(R.color.ivi_text_primary)
+            here.inTunnel -> "${DriveForecast.insideName(s.cover)} · 출구 ${meters((s.tunnelExitM ?: here.distanceM) - here.distanceM)}" to color(R.color.ivi_text_primary)
             !sun.isUp -> "해 진 뒤" to color(R.color.ivi_text_tertiary)
             s.kind == DriveKind.SHADE -> (if (s.shade == Route.Shade.BUILDING) "건물에 가려짐" else "산에 가려짐") to color(R.color.ivi_text_secondary)
             else -> "해 ${direction(s.moment.cabin.relativeBearingDeg)} · 고도 ${sun.elevationDeg.roundToInt()}°" to
@@ -322,7 +349,10 @@ class DrivingActivity : AppCompatActivity() {
 
         // 차 안 햇빛
         val sunVisible = sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE
-        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible)
+        val shade = updateShade(here.distanceM, clock, occupied, sun.isUp)
+        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, shade)
+        roofPanel.bind(shade)
+        shadeControl?.update(shade)
         whoText.text = who(occupied)
         seatLegend.removeAllViews()
         listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").forEach { (seat, name) ->
@@ -330,6 +360,9 @@ class DrivingActivity : AppCompatActivity() {
             val taken = seat in occupied
             seatLegend.addView(legendRow(name, if (taken) seatState(e, s.moment.cabin.seats[seat]?.window) else "빈 자리",
                 if (taken) CabinTopView.seatColor(e) else null))
+        }
+        shadeLine(shade)?.let { line ->
+            seatLegend.addView(text(line, R.dimen.drive_body, R.color.ivi_text_secondary).apply { setPadding(0, dp(12), 0, 0) })
         }
         s.rearPercent?.let { (l, r) ->
             val leftBetter = l <= r
@@ -514,7 +547,77 @@ class DrivingActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    /**
+     * 1초에 한 번, 앞으로 3분 예측(10초 간격)을 보고 블라인드·비전 루프 상태를 정한다.
+     * 순간 그늘이나 건물 사이 짧은 햇빛에는 움직이지 않는다 (ShadeScheduler).
+     */
+    private fun updateShade(distanceM: Double, clock: ZonedDateTime, occupied: Set<Seat>, sunUp: Boolean): com.example.hyundai_sun.cabin.ShadePlan {
+        val nowMs = SystemClock.elapsedRealtime()
+        if (nowMs - lastShadeCheckMs < 1000) return shadePlan
+        lastShadeCheckMs = nowMs
+        val samples = (forecast ?: return shadePlan).momentsAhead(distanceM, clock, com.example.hyundai_sun.cabin.ShadeScheduler.AHEAD).zip(com.example.hyundai_sun.cabin.ShadeScheduler.AHEAD).map { (m, t) ->
+            com.example.hyundai_sun.cabin.ShadeScheduler.Sample(t,
+                if (m.position.inTunnel) null else com.example.hyundai_sun.cabin.ShadePlan.of(geometry, m.cabin, occupied, m.sun.elevationDeg, false))
+        }
+        val before = shadePlan
+        shadePlan = shadeScheduler.update(nowMs / 1000.0, samples, sunUp)
+        if (shadePlan != before) Log.i("ShadePlan", "blinds=${shadePlan.blinds} roof=${shadePlan.roofOpaque.sorted()} @${"%.0f".format(distanceM)}m")
+        return shadePlan
+    }
+
+    /**
+     * 테스트용 끌기 막대 (디버그 빌드만): 잡고 밀면 경로 위 그 지점으로 옮긴다.
+     * 시각도 그 지점에 도착하는 계획 시각으로 맞춰서 해 위치가 실제 주행과 같게 한다. 놓으면 거기서부터 계속 달린다.
+     */
+    private fun setUpScrub() {
+        if (!BuildConfig.DEBUG) return
+        scrubBar.visibility = View.VISIBLE
+        scrub.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                jumpTo(route.lengthM * progress / bar.max)
+            }
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar) { scrubbing = true }
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar) { scrubbing = false }
+        })
+    }
+
+    private fun jumpTo(d: Double) {
+        distance = d.coerceIn(0.0, route.lengthM)
+        startClock = departureTime.plusSeconds(route.positionAtDistance(distance).elapsedS.toLong())
+        startWallMs = SystemClock.elapsedRealtime()
+        lastFrame = startWallMs
+        snapshot = null
+        updateScrubUi(force = true)
+    }
+
+    private fun updateScrubUi(force: Boolean = false) {
+        if (!BuildConfig.DEBUG) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastScrubUiMs < 250) return
+        lastScrubUiMs = now
+        if (!scrubbing) scrub.progress = (distance / route.lengthM * scrub.max).toInt()
+        scrubText.text = "%.1f / %.1f km · %s".format(distance / 1000, route.lengthM / 1000, clock(now).toLocalTime().withNano(0).withSecond(0))
+    }
+
+    /** 카드 아래 한 줄: 무엇을 가렸는지. */
+    private fun shadeLine(p: com.example.hyundai_sun.cabin.ShadePlan): String? {
+        if (p.isEmpty) return null
+        val parts = mutableListOf<String>()
+        if (p.blinds.isNotEmpty()) parts += p.blinds.sortedBy { it.ordinal }.joinToString(", ") { blindName(it) } + " 블라인드 올림"
+        if (p.roofOpaque.isNotEmpty()) parts += "비전 루프 ${p.roofOpaque.size}칸 가림"
+        return parts.joinToString(" · ")
+    }
+
+    private fun blindName(w: com.example.hyundai_sun.cabin.Window) = when (w) {
+        com.example.hyundai_sun.cabin.Window.RIGHT_ROW1 -> "동승석"
+        com.example.hyundai_sun.cabin.Window.LEFT_ROW2 -> "뒷좌석 왼쪽"
+        com.example.hyundai_sun.cabin.Window.RIGHT_ROW2 -> "뒷좌석 오른쪽"
+        else -> w.label
+    }
+
     override fun onDestroy() {
+        shadeControl?.release()
         relay?.stop()
         carSpeed?.release()
         voice?.release()
