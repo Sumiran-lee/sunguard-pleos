@@ -314,7 +314,7 @@ object VehicleGeometries {
      * 스마트 비전 루프(6구역), 2열 전동식 도어커튼, 뒷면 전동식 커튼이 있다.
      */
     val GRANDEUR = VehicleGeometry(
-        name = "더 뉴 그랜저",
+        name = "그랜저",
         overallHeight = 1.460,
         overallLength = 5.035,
         overallWidth = 1.880,

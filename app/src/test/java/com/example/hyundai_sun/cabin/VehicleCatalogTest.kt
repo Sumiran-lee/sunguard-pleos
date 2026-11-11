@@ -15,9 +15,11 @@ class VehicleCatalogTest {
             // 북쪽으로 달리는데 해가 정면 낮게
             val ahead = CabinSunModel.evaluate(g, SunPosition(elevationDeg = 8.0, azimuthDeg = 0.0), headingDeg = 0.0)
             assertEquals("${g.name} 정면 낮은 해", SunExposure.GLARE, ahead.seats.getValue(Seat.DRIVER).exposure)
-            // 해가 머리 위: 지붕이 가린다
+            // 해가 머리 위: 철판 지붕은 가리고, 유리 지붕(그랜저 비전 루프)은 지붕으로 들어온다 → 비전 루프로 가린다
             val noon = CabinSunModel.evaluate(g, SunPosition(elevationDeg = 85.0, azimuthDeg = 180.0), headingDeg = 0.0)
-            assertEquals("${g.name} 머리 위 해", SunExposure.SHADE, noon.seats.getValue(Seat.DRIVER).exposure)
+            val driver = noon.seats.getValue(Seat.DRIVER)
+            if (g.glassRoof) assertEquals("${g.name} 머리 위 해", Window.ROOF, driver.window)
+            else assertEquals("${g.name} 머리 위 해", SunExposure.SHADE, driver.exposure)
             // 오른쪽 옆 낮은 해: 동승석은 옆창으로 받는다
             val right = CabinSunModel.evaluate(g, SunPosition(elevationDeg = 15.0, azimuthDeg = 90.0), headingDeg = 0.0)
             assertTrue("${g.name} 오른쪽 해", right.seats.getValue(Seat.PASSENGER).window?.isRightSide == true)

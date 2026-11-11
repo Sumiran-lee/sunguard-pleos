@@ -62,6 +62,7 @@ import com.example.hyundai_sun.vehicle.Gear
 import com.example.hyundai_sun.vehicle.PleosVehicleSource
 import com.example.hyundai_sun.vehicle.VehicleState
 import com.example.hyundai_sun.vehicle.VehicleStore
+import com.example.hyundai_sun.vehicle.VoiceGuide
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -140,6 +141,7 @@ class MainActivity : AppCompatActivity() {
     }
     private var trafficSource: NaviTrafficSource? = null
     private var server: RelayServer? = null
+    private var voice: VoiceGuide? = null
     private var client: RelayClient? = null
 
     // 경로별 실시간 교통 (차량 내비가 잰 값, 태블릿은 릴레이로 받는다)
@@ -240,6 +242,25 @@ class MainActivity : AppCompatActivity() {
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
+        }
+        // 디버그: adb로 주행 화면을 바로 열기 (차 홈 화면은 앱 안에서 연 화면만 보여 준다)
+        //   adb shell am start -n com.example.hyundai_sun/.MainActivity --es debug_drive_route <경로 id> --ed start_m <m> ...
+        if (BuildConfig.DEBUG && savedInstanceState == null) {
+            intent.getStringExtra("debug_drive_route")?.let { id ->
+                startActivity(Intent(this, DrivingActivity::class.java).putExtras(intent).putExtra(DrivingActivity.EXTRA_ROUTE, id))
+            }
+        }
+        // 디버그: 출발 시각(하루 중 분)과 탑승 좌석을 adb로 정하기 (시연·캡처용)
+        //   --ei debug_minute 840 --esa debug_occupied DRIVER,PASSENGER,REAR_LEFT,REAR_RIGHT
+        if (BuildConfig.DEBUG) {
+            intent.getIntExtra("debug_minute", -1).takeIf { it >= 0 }?.let { live = false; departureMinute = it }
+            intent.getStringArrayExtra("debug_occupied")?.let { names ->
+                val seats = names.mapNotNull { n -> com.example.hyundai_sun.vehicle.Seat.entries.firstOrNull { it.name == n } }
+                window.decorView.postDelayed({
+                    store.update { st -> st.copy(occupied = seats.associateWith { true }) }
+                    render()
+                }, 1500)
+            }
         }
         trips = loadTrips()
         bindViews()
@@ -451,7 +472,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun startVehicleMode() {
         store = VehicleStore(DataSource.VEHICLE, VehicleState())
-        val relay = RelayServer().also { it.start() }
+        // 태블릿 주행 화면의 음성 안내를 차 스피커(Pleos TTS)로 읽는다
+        val speaker = VoiceGuide(this).also { voice = it }
+        val relay = RelayServer { key, value -> if (key == RELAY_SPEAK_KEY) runOnUiThread { speaker.speak(value) } }.also { it.start() }
         server = relay
         vehicleSource = PleosVehicleSource(this, store).also { it.start() }
         if (ContextCompat.checkSelfPermission(this, SPEED_PERMISSION) == PackageManager.PERMISSION_GRANTED) {
@@ -1471,6 +1494,7 @@ class MainActivity : AppCompatActivity() {
         trafficSource?.release()
         prediction.release()
         server?.stop()
+        voice?.release()
         client?.stop()
         worker.shutdownNow()
         summaryWorker.shutdownNow()

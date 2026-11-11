@@ -10,6 +10,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 import com.example.hyundai_sun.cabin.CabinSun
+import com.example.hyundai_sun.cabin.ShadePlan
 import com.example.hyundai_sun.cabin.SunExposure
 import com.example.hyundai_sun.cabin.Window
 import com.example.hyundai_sun.vehicle.Seat
@@ -27,12 +28,15 @@ class CabinTopView @JvmOverloads constructor(
     private var cabin: CabinSun? = null
     private var occupied: Set<Seat> = emptySet()
     private var sunVisible = false
+    private var shade: ShadePlan = ShadePlan.NONE
 
-    fun bind(seats: Set<Seat>, cabin: CabinSun, occupied: Set<Seat>, sunVisible: Boolean) {
+    /** shade: 올린 블라인드와 스마트 비전 루프 상태 (차가 실제로 움직이지 않아도 화면에는 보여 준다). */
+    fun bind(seats: Set<Seat>, cabin: CabinSun, occupied: Set<Seat>, sunVisible: Boolean, shade: ShadePlan = ShadePlan.NONE) {
         this.seats = seats
         this.cabin = cabin
         this.occupied = occupied
         this.sunVisible = sunVisible
+        this.shade = shade
         invalidate()
     }
 
@@ -95,10 +99,13 @@ class CabinTopView @JvmOverloads constructor(
         val rowY = rowCenters(rows, carL)
         rowY.forEachIndexed { i, y ->
             val row = i + 1
-            fill.color = if (Window.side(true, row) in lit) SUN else glass
-            rect.set(2f, y - 26f, 8f, y + 24f); canvas.drawRoundRect(rect, 3f, 3f, fill)
-            fill.color = if (Window.side(false, row) in lit) SUN else glass
-            rect.set(carW - 8f, y - 26f, carW - 2f, y + 24f); canvas.drawRoundRect(rect, 3f, 3f, fill)
+            for (left in listOf(true, false)) {
+                val w = Window.side(left, row)
+                if (left) rect.set(2f, y - 26f, 8f, y + 24f) else rect.set(carW - 8f, y - 26f, carW - 2f, y + 24f)
+                fill.color = if (w in lit) SUN else glass
+                canvas.drawRoundRect(rect, 3f, 3f, fill)
+                if (w in shade.blinds) drawBlind(canvas, left, y)
+            }
         }
         // 핸들
         stroke.color = 0xFF9AA1AC.toInt(); canvas.drawCircle(36f, rowY[0] - 26f, 9f, stroke)
@@ -126,6 +133,21 @@ class CabinTopView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    /** 올린 블라인드: 창 안쪽에 주름 진 가림막. */
+    private fun drawBlind(canvas: Canvas, left: Boolean, y: Float) {
+        val x0 = if (left) 9f else carWidth - 19f
+        rect.set(x0, y - 27f, x0 + 10f, y + 25f)
+        fill.color = BLIND
+        canvas.drawRoundRect(rect, 3f, 3f, fill)
+        stroke.color = BLIND_PLEAT
+        stroke.strokeWidth = 1.2f
+        var py = y - 22f
+        while (py < y + 22f) { canvas.drawLine(x0 + 2f, py, x0 + 8f, py, stroke); py += 5f }
+        stroke.strokeWidth = 2f
+    }
+
+    private val carWidth = 120f
+
     private fun rowCenters(rows: Int, carL: Float) = if (rows == 3) listOf(126f, 190f, 252f) else listOf(126f, 192f).map { it * carL / 282f }
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
@@ -134,6 +156,8 @@ class CabinTopView @JvmOverloads constructor(
         const val SUN = 0xFFF3AC45.toInt()
         const val GLARE = 0xFFE8731A.toInt()
         const val SHADE = 0xFFC9D0DA.toInt()
+        private const val BLIND = 0xFF5D6673.toInt()
+        private const val BLIND_PLEAT = 0xFF8C95A1.toInt()
 
         fun seatColor(e: SunExposure?) = when (e) {
             SunExposure.GLARE -> GLARE
