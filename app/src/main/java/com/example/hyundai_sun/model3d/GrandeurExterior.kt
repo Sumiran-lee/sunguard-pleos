@@ -257,7 +257,7 @@ internal object GrandeurExterior {
         for (row in 0 until RoofGlass.ROWS) {
             val n0 = roofFront + (roofRear - roofFront) * row / RoofGlass.ROWS
             val n1 = roofFront + (roofRear - roofFront) * (row + 1) / RoofGlass.ROWS
-            val zone = RoofZone.entries.first { it.row == row && it.left == left }
+            val zone = RoofZone.entries[row]
             black = skin.paint(black, roof(zone), { it.x - n0 }, { n1 - it.x }, { roofGlass.halfWidth - abs(it.y) })
         }
         // 띠 전체가 3 mm 들어간 유리 한 장처럼 보이게 같은 깊이로 둔다

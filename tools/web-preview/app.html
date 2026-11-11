@@ -60,52 +60,67 @@ function view3d(container, sceneName, opts) {
   return v;
 }
 
+// GrandeurCabinView.SunOverlay 와 같다: 지면 원은 먼 쪽일수록 옅고 굵게(초점 밖), 해는 GL 후처리가 그리고 여기선 점선·라벨만.
 function drawOverlay(v, s, svg) {
-  const cx = -0.07, radius = s.camera === 'TOP' ? 2.9 : 3.2;
-  let d = '';
+  const cx = -0.07, radius = s.camera === 'TOP' ? 2.9 : 3.2, eye = v.eye || [0, 0, 0];
+  let out = '', prev = null;
   for (let k = 0; k <= 96; k++) {
-    const a = 2 * Math.PI * k / 96, p = v.project(cx + radius * Math.cos(a), radius * Math.sin(a), 0.01);
-    if (p) d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    const a = 2 * Math.PI * k / 96, x = cx + radius * Math.cos(a), y = radius * Math.sin(a), p = v.project(x, y, 0.01);
+    if (p && prev) {
+      const far = (Math.hypot(x - eye[0], y - eye[1]) - Math.hypot(cx - eye[0], eye[1])) / radius, t = Math.max(0, Math.min(1, (far + 1) / 2));
+      out += `<line x1="${prev[0].toFixed(1)}" y1="${prev[1].toFixed(1)}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="#8E9AAA" stroke-opacity="${(0.23 * (1 - 0.65 * t)).toFixed(3)}" stroke-width="${(1 + 1.6 * t).toFixed(2)}" stroke-linecap="round"/>`;
+    }
+    prev = p;
   }
-  let out = `<path d="${d}" fill="none" stroke="#9AA6B5" stroke-opacity=".12" stroke-width="1"/>`;
-  if (s.sun.visible && s.sun.elevation > 0) {
-    const [dx, dy, dz] = s.sun.direction, hz = Math.max(Math.hypot(dx, dy), 1e-6), ce = Math.cos(s.sun.elevation * Math.PI / 180);
-    const sky = v.project(cx + dx * radius, dy * radius, dz * radius);
-    const foot = v.project(cx + dx / hz * radius * ce, dy / hz * radius * ce, 0.01);
-    const car = v.project(cx, 0, 0.9);
+  const sun = s.post && s.post.sun;
+  if (s.sun.visible && s.sun.elevation > 0 && sun && sun[3] === 1) {
+    const sky = v.project(sun[0], sun[1], sun[2]), foot = v.project(sun[0], sun[1], 0.01);
     if (sky) {
-      if (foot) out += `<line x1="${sky[0]}" y1="${sky[1]}" x2="${foot[0]}" y2="${foot[1]}" stroke="#E2A037" stroke-opacity=".33" stroke-dasharray="3 3"/>`;
-      if (car) out += `<line x1="${sky[0]}" y1="${sky[1]}" x2="${car[0]}" y2="${car[1]}" stroke="#E7B65A" stroke-opacity=".4"/>`;
-      out += `<circle cx="${sky[0]}" cy="${sky[1]}" r="18" fill="#FFE7B0" fill-opacity=".33"/><circle cx="${sky[0]}" cy="${sky[1]}" r="7" fill="#E2A037"/>`;
-      out += `<text x="${sky[0]}" y="${sky[1] - 24}" text-anchor="middle" font-size="12" fill="#8A6A2E">해 ${Math.round(s.sun.elevation)}°</text>`;
+      if (foot) out += `<line x1="${sky[0]}" y1="${sky[1] + 26}" x2="${foot[0]}" y2="${foot[1]}" stroke="#E2A037" stroke-opacity=".4" stroke-dasharray="2 4"/><ellipse cx="${foot[0]}" cy="${foot[1]}" rx="9" ry="3" fill="#E2A037" fill-opacity=".25"/>`;
+      const label = `해 ${Math.round(s.sun.elevation)}°`, tw = label.length * 7 + 6;
+      out += `<rect x="${sky[0] - tw / 2 - 9}" y="${sky[1] + 34}" width="${tw + 18}" height="22" rx="11" fill="#fff" fill-opacity=".9"/><text x="${sky[0]}" y="${sky[1] + 49}" text-anchor="middle" font-size="12" font-weight="500" fill="#8A6A2E">${label}</text>`;
     }
   }
   svg.innerHTML = out;
 }
 
+// GrandeurCabinView.drawPins 와 같다: 라벨은 차 실루엣 바깥 좌우에 줄 세우고 좌석 점과 꺾은선으로 잇는다.
 function drawPins(v, s, layer) {
   layer.innerHTML = '';
-  const parts = Grandeur.data.index.parts;
+  const parts = Grandeur.data.index.parts, W0 = v.canvas.clientWidth, H0 = v.canvas.clientHeight;
+  const [iL, iT, iR, iB] = v.opts.labelInset || v.opts.inset || [0, 0, 0, 0];
+  let minX = Infinity, maxX = -Infinity;
+  for (const x of [-2.62, 2.48]) for (const y of [-0.96, 0.96]) for (const z of [0, 1.48]) { const q = v.project(x, y, z); if (q) { minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); } }
+  if (!(minX < maxX)) return;
+  const mid = (minX + maxX) / 2, h = 24, gap = 6, off = 28;
+  const pins = [];
   for (const seat of s.seats) {
     if (seat.name === 'REAR_CENTER' && !seat.occupied) continue;
     const part = parts.find(p => p.name === 'seat:' + seat.name); if (!part) continue;
-    const c = part.center, p = v.project(c[0] - 0.12, c[1], 1.02);
-    if (!p) continue;
+    const c = part.center, at = v.project(c[0] - 0.12, c[1], 1.02); if (!at) continue;
     const [label, color] = seat.occupied ? EXPOSURE[seat.exposure] : ['빈 좌석', 'var(--none)'];
-    const pin = el('div', 'pin', `<b style="background:${color}"></b><span class="who">${seat.label}</span><span style="color:${seat.occupied ? 'var(--t1)' : 'var(--t3)'}">${label}</span>`);
-    // GrandeurCabinView.drawPins: 탑뷰는 차체 바깥 옆으로 빼고 선으로 잇는다
-    const edge = s.camera === 'TOP' && seat.name !== 'REAR_CENTER' ? v.project(c[0] - 0.12, c[1] > 0 ? 1.0 : -1.0, 1.02) : null;
-    if (edge) {
-      const dir = edge[0] >= p[0] ? 1 : -1, ex = edge[0] + dir * 10;
-      pin.style.transform = dir > 0 ? 'translate(0, -50%)' : 'translate(-100%, -50%)';
-      pin.style.left = ex + 'px'; pin.style.top = p[1] + 'px';
-      pin.classList.add('side');
-      const line = el('div', 'abs'); Object.assign(line.style, { left: Math.min(p[0], ex) + 'px', top: (p[1] - 0.5) + 'px', width: Math.abs(ex - p[0]) + 'px', height: '1px', background: 'rgba(21,24,29,.4)' });
-      const dot = el('div', 'abs'); Object.assign(dot.style, { left: (p[0] - 3) + 'px', top: (p[1] - 3) + 'px', width: '6px', height: '6px', borderRadius: '50%', background: 'rgba(21,24,29,.4)' });
-      layer.append(line, dot);
-    } else { pin.style.left = p[0] + 'px'; pin.style.top = (p[1] - 6) + 'px'; }
-    layer.appendChild(pin);
+    const el0 = el('div', 'pin side', `<b style="background:${color}"></b><span class="who">${seat.label}</span><span style="color:${seat.occupied ? 'var(--t1)' : 'var(--t3)'}">${label}</span>`);
+    layer.appendChild(el0);
+    pins.push({ at, color, el: el0, w: el0.offsetWidth });
   }
+  if (!pins.length) return;
+  const widest = Math.max(...pins.map(p => p.w));
+  const roomR = W0 - iR - 8 - (maxX + off) >= widest, roomL = (minX - off) - (iL + 8) >= widest;
+  pins.forEach(p => { const want = p.at[0] >= mid; p.right = want && roomR ? true : !want && roomL ? false : true; });
+  for (const side of [true, false]) {
+    const list = pins.filter(p => p.right === side).sort((a, b) => a.at[1] - b.at[1]);
+    let next = iT + 8 + h / 2; for (const p of list) { p.y = Math.max(p.at[1], next); next = p.y + h + gap; }
+    let lim = H0 - iB - 8 - h / 2; for (const p of [...list].reverse()) { p.y = Math.min(p.y, lim); lim = p.y - h - gap; }
+  }
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'overlay'); layer.prepend(svg);
+  let out = '';
+  for (const p of pins) {
+    const dir = p.right ? 1 : -1, edge = p.right ? Math.min(maxX + off, W0 - iR - 8 - p.w) : Math.max(minX - off, iL + 8 + p.w);
+    out += `<path d="M${p.at[0]} ${p.at[1]}L${edge - dir * 12} ${p.y}L${edge} ${p.y}" fill="none" stroke="#15181D" stroke-opacity=".35" stroke-width="1"/>`;
+    out += `<circle cx="${p.at[0]}" cy="${p.at[1]}" r="4" fill="#fff"/><circle cx="${p.at[0]}" cy="${p.at[1]}" r="2.5" style="fill:${p.color}"/>`;
+    Object.assign(p.el.style, { left: (p.right ? edge : edge - p.w) + 'px', top: p.y + 'px', transform: 'translate(0, -50%)' });
+  }
+  svg.innerHTML = out;
 }
 
 // ---------- 메인
@@ -134,24 +149,33 @@ function main() {
   const big = el('div', 'abs card card3d'); place(big, m, m, w - 2 * m, bigBottom - m); stage.appendChild(big);
   const cam = q.get('cam') || 'CABIN';
   const sceneName = { EXTERIOR: 'exterior', CABIN: q.get('protect') ? 'cabin-protect' : 'cabin', TOP: 'top-card' }[cam];
-  const info = el('div', 'abs chip info', `
+  // 머리글(MainActivity cabinInfo): 상자 없이 시각·상태, 요약 한 줄, 할 일 알약 칩. 차는 이 아래에 그린다.
+  const info = el('div', 'abs info', `
     <div style="display:flex;align-items:baseline"><span class="clock tnum">${DATA.clock}</span><span class="state">${DATA.state}</span></div>
-    <hr><div class="sect">출발 전</div><div class="brief">${DATA.brief}</div>
-    ${DATA.tips.map(([i, t]) => `<div class="tip">${ICON[i]}<span>${t}</span></div>`).join('')}`);
+    <div class="brief">${DATA.brief}</div>
+    <div class="tipchips">${DATA.tips.map(([i, t]) => `<span class="tipchip">${ICON[i]}<span>${t}</span></span>`).join('')}</div>`);
+  // 할 일은 생략 없이 모두: 칩 줄은 시점 탭 아래라 카드 폭 전체, 시각·요약 줄만 탭 앞까지
+  info.style.width = (w - 2 * m - 28) + 'px';
+  info.style.setProperty('--text-w', (w - 2 * m - 14 - 300) + 'px');
   const tabs = el('div', 'abs seg', ['EXTERIOR', '외관', 'CABIN', '실내', 'TOP', '좌석'].reduce((a, x, i, arr) => i % 2 ? a : a + `<span class="${arr[i] === cam ? 'on' : ''}">${arr[i + 1]}</span>`, ''));
   tabs.style.right = '14px'; tabs.style.top = '14px';
   const s = Grandeur.data.scenes[sceneName];
   const bottom = el('div', 'abs', `<div class="toggle ${q.get('protect') ? 'on' : ''}"><i></i>차광 미리보기</div>
     ${q.get('protect') ? `<div class="care">${(s.actions.join(' · ') || '추가 차광 권고 없음') + ' · 실제 차량 제어 아님'}</div>` : ''}`);
   bottom.style.left = '14px'; bottom.style.bottom = '14px'; bottom.style.maxWidth = (w - 2 * m - miniW - 40) + 'px';
+  big.append(info, tabs, bottom);
   requestAnimationFrame(() => {
-    // MainActivity.updateCabinSafeArea 와 같은 식
-    const inset = q.get('inset') ? q.get('inset').split(',').map(Number) : [(14 + 380) * 0.42, 40, 0, Math.max(64, miniH - playH - gap)];
-    view3d(big, sceneName, { overlay: true, pins: cam !== 'EXTERIOR', inset });
+    // MainActivity.updateCabinSafeArea 와 같은 식: 접힌 정보 판 아래부터 차를 둔다
+    const headerBottom = info.offsetTop + info.offsetHeight;
+    const inset = q.get('inset') ? q.get('inset').split(',').map(Number) : [0, Math.max(40, headerBottom + 8), 0, Math.max(64, miniH - playH - gap)];
+    // 실내 절개: 좌석 라벨 자리로 오른쪽 128dp 를 비운다(GrandeurCabinView.frame). 라벨 배치는 원래 여백 기준.
+    const frame = cam === 'CABIN' && (w - 2 * m) - inset[0] - inset[2] > 560 ? [inset[0], inset[1], inset[2] + 128, inset[3]] : inset;
+    const v3 = view3d(big, sceneName, { overlay: true, pins: cam !== 'EXTERIOR', inset: frame, labelInset: inset });
     big.append(info, tabs, bottom);
   });
   const mini = el('div', 'abs card mapcard'); place(mini, w - m - miniW, playBottom - miniH, miniW, miniH); stage.appendChild(mini);
   mini.innerHTML = mapSvg(miniW, miniH) + '<div class="abs chip" style="left:10px;top:10px;padding:5px 10px;font-size:12px;font-weight:500">지도</div>';
+  placeCar(mini, miniW, miniH);
   const swap = el('div', 'abs swap', ICON.expand); place(swap, w - m - 44 - 10, playBottom - miniH + 10, 44, 44); stage.appendChild(swap);
   const play = el('div', 'abs play', `<div class="playbtn">${ICON.play}</div><div class="playbar">
     <div class="track"><div style="height:6px;border-radius:3px;background:#B8C4D6"></div><div style="height:4px;margin-top:3px;border-radius:2px;background:linear-gradient(90deg,#F2F3F5 0 30%,#E5484D 30% 60%,#F2F3F5 60%)"></div><span class="knob"></span></div>
@@ -162,6 +186,25 @@ function main() {
     <span class="t2" style="font-size:13px;margin-right:12px">08:01 도착</span><span class="textbtn">지금</span><span style="margin-left:6px;width:40px;display:flex;justify-content:center">${ICON.up}</span>`));
 }
 
+// 지도 위 내 차: CarSprite.kt 와 같은 카메라(바로 위, 앞이 화면 위)로 그린 그랜저 그림. 한 번만 그린다.
+let carTop = null;
+function carSprite() {
+  if (carTop) return carTop;
+  const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;left:-9999px;width:120px;height:240px'; document.body.appendChild(c);
+  const C = [-0.05, 0, 0.62], fov = 2 * Math.atan(2.75 / 60) * 180 / Math.PI;
+  const v = new Grandeur.View(c, { scene: 'ref', lens: false, rig: { eye: [C[0], 0, C[2] + 60], target: C, up: [1, 0, 0], fov, near: 40, far: 90 } });
+  v.draw(); carTop = c.toDataURL(); c.remove();
+  return carTop;
+}
+function placeCar(box, w, h) {
+  // 경로 시작점에서 진행 방향으로 돌린다(mapSvg 의 첫 곡선 접선)
+  const x = w * .18, y = h * .78, a = Math.atan2(w * .35 - x, -(h * .55 - y)) * 180 / Math.PI;
+  const img = el('img', 'abs'); img.src = carSprite();
+  Object.assign(img.style, { left: (x - 11) + 'px', top: (y - 22) + 'px', width: '22px', height: '44px', transform: `rotate(${a}deg)`, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.25))' });
+  const halo = el('div', 'abs'); Object.assign(halo.style, { left: (x - 26) + 'px', top: (y - 26) + 'px', width: '52px', height: '52px', borderRadius: '50%', background: 'rgba(62,106,225,.14)' });
+  box.append(halo, img);
+}
+
 function mapSvg(w, h) {
   let grid = '';
   for (let x = -40; x < w; x += 46) grid += `<path d="M${x} 0L${x + 60} ${h}" stroke="#fff" stroke-width="5"/>`;
@@ -169,7 +212,7 @@ function mapSvg(w, h) {
   return `<svg width="${w}" height="${h}" style="position:absolute;inset:0"><rect width="${w}" height="${h}" fill="#ECEEF1"/>${grid}
     <path d="M${w * .18} ${h * .78} C ${w * .35} ${h * .55}, ${w * .5} ${h * .6}, ${w * .62} ${h * .42} S ${w * .8} ${h * .25}, ${w * .86} ${h * .2}" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
     <path d="M${w * .18} ${h * .78} C ${w * .35} ${h * .55}, ${w * .5} ${h * .6}, ${w * .62} ${h * .42} S ${w * .8} ${h * .25}, ${w * .86} ${h * .2}" fill="none" stroke="#3E6AE1" stroke-width="6" stroke-linecap="round"/>
-    <circle cx="${w * .18}" cy="${h * .78}" r="8" fill="#3E6AE1" stroke="#fff" stroke-width="3"/><circle cx="${w * .86}" cy="${h * .2}" r="7" fill="#E5484D" stroke="#fff" stroke-width="3"/></svg>`;
+    <circle cx="${w * .86}" cy="${h * .2}" r="7" fill="#E5484D" stroke="#fff" stroke-width="3"/></svg>`;
 }
 
 // ---------- 주행
@@ -191,7 +234,7 @@ function drive() {
     <div class="dchip" style="position:static;display:flex;align-items:center;padding:0 18px;font-size:15px;font-weight:500">차량 시각 모드</div>`;
   scene.appendChild(lb);
   const mm = el('div', 'dchip'); mm.style.right = mm.style.bottom = '16px'; mm.style.width = '208px'; mm.style.height = '140px'; mm.style.overflow = 'hidden';
-  mm.innerHTML = mapSvg(208, 140); scene.appendChild(mm);
+  mm.innerHTML = mapSvg(208, 140); placeCar(mm, 208, 140); scene.appendChild(mm);
   const navCar = el('div', 'abs'); navCar.style.left = 'calc(50% - 90px)'; navCar.style.bottom = '8px'; navCar.style.width = '180px'; navCar.style.height = '130px'; scene.appendChild(navCar);
   const col = el('div', 'col'); scr.appendChild(col);
   col.innerHTML = `
@@ -271,22 +314,24 @@ function visual() {
     Object.assign(settings.style, { right: '24px', top: '96px', width: '320px', maxHeight: Math.max(120, H - 96 - 104) + 'px', display: q.has('settings') ? 'block' : 'none' });
     settings.innerHTML = `<div class="sheet-title">실내</div>
       <div class="sect-head"><span>스마트 비전 루프</span><span class="t3 roof-count"></span></div>
-      <div class="autorow"><span class="t3">햇빛이 드는 구역만 자동으로 불투명</span><div class="toggle flat auto on"><i></i>자동</div></div>
-      <div class="roofmap"><div class="rowlab"><span>앞</span><span>가운데</span><span>뒤</span></div><div class="roof-controls"></div></div>
-      <div class="quick"><span class="all-clear">모두 투명</span><span class="all-dim">모두 불투명</span></div>
-      <div class="sect-head"><span>후석 블라인드</span></div><div class="blind-controls chips"></div>
-      <div class="sect-head"><span>앰비언트</span><span class="t3 amb-name"></span></div><div class="ambient-controls dots"></div>
+      <div class="roofmap"><div class="roof-glass"><i class="front"></i><div class="roof-controls"></div></div>
+        <div class="roof-side"><span class="all-clear">모두 투명하게</span><span class="all-dim">모두 불투명하게</span>
+          <div class="autorow"><span class="t3">빛에 따라<br>자동</span><div class="toggle flat auto on"><i></i>자동</div></div></div></div>
+      <div class="t3 roof-hint">줄을 눌러 하나씩 바꿀 수 있어요</div>
+      <div class="sect-head"><span>전동 커튼</span></div><div class="blind-controls chips"></div>
+      <div class="sect-head"><span>앰비언트 무드램프</span><span class="t3 amb-name"></span></div><div class="ambient-controls dots"></div>
       <div class="foot">터널에서 햇빛이 들기 10초 전, 그 방향 조명이 앰버로 먼저 밝아집니다 · 화면 미리보기</div>`;
     const linear = rgb => [16, 8, 0].map(b => Math.pow((rgb >> b & 255) / 255, 2.2));
-    const zoneNames = ['FRONT_LEFT', 'FRONT_RIGHT', 'MID_LEFT', 'MID_RIGHT', 'REAR_LEFT', 'REAR_RIGHT'];
+    // 실차 스마트 비전 루프: 앞에서 뒤로 가로 띠 6줄(RoofZone.ROW_1..6). 1~3줄 uRoofA, 4~6줄 uRoofB.
+    const zoneNames = ['ROW_1', 'ROW_2', 'ROW_3', 'ROW_4', 'ROW_5', 'ROW_6'];
     const roofSet = []; let auto = true;
     const autoBtn = settings.querySelector('.auto');
-    const roofCount = () => { settings.querySelector('.roof-count').textContent = `${auto ? '자동' : '수동'} · 투명 ${roofSet.filter(f => f.get()).length} / 6`; autoBtn.classList.toggle('on', auto); };
+    const roofCount = () => { settings.querySelector('.roof-count').textContent = `${auto ? '자동' : '수동'} · 투명 ${roofSet.filter(f => f.get()).length} / 6줄`; autoBtn.classList.toggle('on', auto); };
     zoneNames.forEach((zone, i) => {
       const cell = el('div', 'roofcell', '');
-      const side = zone.endsWith('LEFT') ? 'uRoofL' : 'uRoofR', row = Math.floor(i / 2);
+      const side = i < 3 ? 'uRoofA' : 'uRoofB', row = i % 3;
       let clear = scene.globals[side][row] > .5;
-      const refresh = () => { cell.className = 'roofcell' + (clear ? ' clear' : ''); cell.textContent = clear ? '투명' : ''; roofCount(); };
+      const refresh = () => { cell.className = 'roofcell' + (clear ? ' clear' : ''); roofCount(); };
       const set = c => { clear = c; scene.globals[side][row] = clear ? 1 : 0; const p = scene.parts.find(p => Grandeur.data.index.parts[p.i].name === 'roof:' + zone); p.alpha = p.u.uAlpha = clear ? .16 : .97; p.u.uInsideKind = clear ? 1 : 10; p.u.uInside = linear(clear ? 0xB6CAD4 : 0xD8D5CF); refresh(); };
       const autoValue = clear;
       roofSet.push({ get: () => clear, set, auto: () => set(autoValue) });
@@ -297,7 +342,7 @@ function visual() {
     settings.querySelector('.all-dim').onclick = () => { auto = false; roofSet.forEach(f => f.set(false)); v.draw(); };
     autoBtn.onclick = () => { auto = !auto; if (auto) roofSet.forEach(f => f.auto()); roofCount(); v.draw(); };
     ['REAR_LEFT_DOOR', 'REAR_RIGHT_DOOR', 'REAR_GLASS'].forEach((name, i) => {
-      const label = ['왼쪽 문', '오른쪽 문', '뒤 유리'][i];
+      const label = ['왼쪽 도어', '오른쪽 도어', '후면'][i];
       const b = el('span', 'bchip', label); let closed = scene.globals.uCurtain[i] > .5;
       const refresh = () => b.className = 'bchip' + (closed ? ' on' : ''); refresh();
       b.onclick = () => { closed = !closed; scene.globals.uCurtain[i] = closed ? 1 : 0; scene.parts.filter(p => Grandeur.data.index.parts[p.i].name.startsWith('curtain:' + name)).forEach(p => p.visible = closed); refresh(); v.draw(); };

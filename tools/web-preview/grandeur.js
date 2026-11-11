@@ -8,14 +8,15 @@
   async function load(base) {
     if (data.ready) return data.ready;
     data.ready = (async () => {
-      const [index, scenes, vert, frag, bin] = await Promise.all([
+      const [index, scenes, vert, frag, bin, post] = await Promise.all([
         fetch(base + 'data/model.json').then(r => r.json()),
         fetch(base + 'data/scenes.json').then(r => r.json()),
         fetch(base + 'data/grandeur.vert').then(r => r.text()),
         fetch(base + 'data/grandeur.frag').then(r => r.text()),
         fetch(base + 'data/model.bin').then(r => r.arrayBuffer()),
+        fetch(base + 'data/post.json').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
-      data.index = index; data.scenes = scenes; data.vert = vert; data.frag = frag;
+      data.index = index; data.scenes = scenes; data.vert = vert; data.frag = frag; data.post = post;
       data.floats = new Float32Array(bin);
       return data;
     })();
@@ -126,6 +127,8 @@
       this.gl = gl;
       this.stencil = (gl.getContextAttributes().stencil === true);
       this.program = link(gl, data.vert, data.frag);
+      this.post = data.post && this.opts.lens !== false ? new Post(gl, data.post) : null;
+      if (this.post && !this.post.ok) this.post = null;
       this.loc = {};
       this.attr = {};
       for (const a of ['aPosition', 'aNormal', 'aUv', 'aAo']) this.attr[a] = gl.getAttribLocation(this.program, a);
@@ -160,8 +163,12 @@
         if(!pointers.has(e.pointerId))return; pointers.set(e.pointerId,[e.clientX,e.clientY]);
         if(pointers.size===2){const p=[...pointers.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch)this.opts.zoom=Math.max(.7,Math.min(1.9,(this.opts.zoom||1)*d/pinch));pinch=d;move();}
         else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE';if(camera!=='TOP'){
-          let yaw=this.opts.orbit-(e.clientX-x)*.25;this.opts.orbit=inside?Math.max(-110,Math.min(110,yaw)):((yaw+540)%360)-180;
-          this.opts.pitch=Math.max(inside?-45:-28,Math.min(inside?65:35,(this.opts.pitch||0)+(e.clientY-y)*.2));move();}}
+          // CameraMotion.kt 와 같다: 실내는 잡아 끌기(화각/화면높이), 외관은 차를 잡고 돌리기.
+          const dx=e.clientX-x,dy=e.clientY-y;
+          if(inside){const k=((camera==='LOUNGE'?84:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
+            this.opts.orbit=Math.max(-110,Math.min(110,(this.opts.orbit||0)+dx*k));this.opts.pitch=Math.max(-45,Math.min(65,(this.opts.pitch||0)+dy*k));}
+          else{const yaw=(this.opts.orbit||0)-dx*.25;this.opts.orbit=((yaw+540)%360)-180;this.opts.pitch=Math.max(-28,Math.min(35,(this.opts.pitch||0)+dy*.2));}
+          move();}}
         x=e.clientX;y=e.clientY;
       });
       for(const event of ['pointerup','pointercancel'])c.addEventListener(event,e=>{pointers.delete(e.pointerId);pinch=0;});
@@ -211,6 +218,7 @@
     draw() {
       const gl = this.gl, s = data.scenes[this.opts.scene], parts = data.index.parts;
       const [w, h] = this.resize();
+      const toPost = !!this.post;
       gl.viewport(0, 0, w, h);
       if (s.transparent) gl.clearColor(0, 0, 0, 0); else gl.clearColor(s.backdrop[0], s.backdrop[1], s.backdrop[2], 1);
       gl.clearStencil(0);
@@ -221,7 +229,7 @@
       const [L, T, R, B] = this.insetFractions();
       const free = aspect * (1 - L - R) / (1 - T - B);
       const r = this.opts.rig || rig(s.camera, this.opts.orbit, s.road, free, this.opts.pitch || 0, this.opts.zoom || 1);
-      this.eye = r.eye;
+      this.eye = r.eye; this.rigNow = r;
       this.vp = multiply(frame(L, T, R, B), multiply(perspective(r.fov, free, r.near, r.far), lookAt(r.eye, r.target, r.up)));
       gl.uniformMatrix4fv(this.u('uVp'), false, this.vp);
       this.set('uEye', r.eye);
@@ -263,8 +271,23 @@
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
       const d2 = p => { const c = parts[p.i].center; return (c[0] - r.eye[0]) ** 2 + (c[1] - r.eye[1]) ** 2 + (c[2] - r.eye[2]) ** 2; };
-      clear.sort((a, b) => d2(b) - d2(a)).forEach(p => this.drawPart(p));
+      // 거의 불투명한 부품은 깊이를 남긴다(GrandeurView 와 같다): 해 눈부심·심도가 그 뒤를 보지 않게
+      clear.sort((a, b) => d2(b) - d2(a)).forEach(p => { gl.depthMask(p.alpha >= 0.9); this.drawPart(p); });
       gl.depthMask(true); gl.disable(gl.BLEND);
+      if (toPost) {
+        const pp = s.post, on = pp.strength > 0 ? sunScreen(this.vp, pp.sun, r.far) : null;
+        const focus = pp.focus > 0 ? pp.focus : Math.hypot(r.target[0] - r.eye[0], r.target[1] - r.eye[1], r.target[2] - r.eye[2]);
+        const stride = data.index.stride * 4;
+        this.post.finish(w, h, r.far, D => {
+          gl.uniformMatrix4fv(D.u('uVp'), false, this.vp);
+          const one = (i, m) => { gl.uniformMatrix4fv(D.u('uModel'), false, m); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[i]); gl.vertexAttribPointer(D.aPos, 3, gl.FLOAT, false, stride, 0); gl.drawArrays(gl.TRIANGLES, 0, parts[i].count); };
+          if (!s.transparent) one(data.index.floor, id);
+          if (!s.transparent && s.road && s.tunnel) one(data.index.tunnel, id);
+          for (const p of s.parts) if (p.visible !== false && p.alpha >= 0.9) one(p.i, this.wheel(p.i));
+        }, pp, on, focus, !s.transparent);
+        // 다시 장면 프로그램을 쓰도록(다음 draw 에서 uniform 캐시가 맞게)
+        gl.useProgram(this.program);
+      }
       const err = gl.getError();
       if (err) console.warn('GL error', err);
     }
@@ -284,6 +307,98 @@
       const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15];
       if (cw <= 0) return null;
       return [(cx / cw * 0.5 + 0.5) * this.canvas.clientWidth, (0.5 - cy / cw * 0.5) * this.canvas.clientHeight];
+    }
+  }
+
+  /** PostFx.sunScreen 과 같다. */
+  function sunScreen(m, p, far) {
+    const c = [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] * p[3]);
+    if (c[3] <= 1e-4) return null;
+    return [c[0] / c[3] * .5 + .5, c[1] / c[3] * .5 + .5, p[3] === 0 ? 1 : Math.max(0, Math.min(1, c[3] / far))];
+  }
+
+  /** ui/PostPipeline.kt 와 같은 순서: 장면(MSAA 캔버스) 색 복사 → 1/2 깊이 패스 → 밝은 부분 1/4 → 빛줄기 → 블룸 2회 → 합성. */
+  class Post {
+    constructor(gl, src) {
+      this.gl = gl; this.src = src; this.ok = true;
+      this.progs = {};
+      for (const k of ['bright', 'blur', 'rays', 'composite']) {
+        const p = link(gl, src.quad, src[k]);
+        this.progs[k] = { p, loc: {}, aPos: gl.getAttribLocation(p, 'aPos') };
+      }
+      const dp = link(gl, src.depthVert, src.depthFrag), dl = {};
+      this.depth = { p: dp, aPos: gl.getAttribLocation(dp, 'aPosition'), u: n => (n in dl) ? dl[n] : (dl[n] = gl.getUniformLocation(dp, n)) };
+      this.quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      this.w = 0; this.h = 0;
+    }
+    alloc(w, h) {
+      const gl = this.gl;
+      if (this.tex) { this.tex.forEach(t => gl.deleteTexture(t)); this.fbo.forEach(f => gl.deleteFramebuffer(f)); gl.deleteRenderbuffer(this.rb); }
+      this.w = w; this.h = h;
+      const dw = Math.max(1, w >> 1), dh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+      const mk = (tw, th, filter) => {
+        const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        return t;
+      };
+      this.tex = [mk(w, h, gl.LINEAR), mk(dw, dh, gl.NEAREST), mk(qw, qh, gl.LINEAR), mk(qw, qh, gl.LINEAR), mk(qw, qh, gl.LINEAR)];
+      this.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, dw, dh);
+      this.fbo = [0, 1, 2, 3].map(() => gl.createFramebuffer());
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[0]);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex[1], 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.rb);
+      [[1, 2], [2, 3], [3, 4]].forEach(([f, t]) => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[f]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex[t], 0); });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    run(name, fb, w, h, setup) {
+      const gl = this.gl, P = this.progs[name];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h);
+      gl.useProgram(P.p);
+      let unit = 0;
+      const u = n => (n in P.loc) ? P.loc[n] : (P.loc[n] = gl.getUniformLocation(P.p, n));
+      const api = {
+        tex: (n, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u(n), unit); unit++; },
+        f: (n, ...v) => { const l = u(n); if (l === null) return; [, gl.uniform1f, gl.uniform2f, gl.uniform3f, gl.uniform4f][v.length].call(gl, l, ...v); },
+      };
+      setup(api);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+      gl.enableVertexAttribArray(P.aPos);
+      gl.vertexAttribPointer(P.aPos, 2, gl.FLOAT, false, 8, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disableVertexAttribArray(P.aPos);
+    }
+    finish(width, height, far, drawDepth, p, sunPos, focus, opaque) {
+      const gl = this.gl;
+      if (width !== this.w || height !== this.h) this.alloc(width, height);
+      const w = this.w, h = this.h, dw = Math.max(1, w >> 1), dh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2), T = this.tex, F = this.fbo;
+      for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+      // 장면 색 복사(WebGL 은 안티앨리어싱 캔버스를 풀어서 복사한다)
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T[0]); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+      // 깊이 패스
+      gl.bindFramebuffer(gl.FRAMEBUFFER, F[0]); gl.viewport(0, 0, dw, dh);
+      gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+      const D = this.depth; gl.useProgram(D.p); gl.uniform1f(D.u('uFar'), far);
+      gl.enableVertexAttribArray(D.aPos); drawDepth(D); gl.disableVertexAttribArray(D.aPos);
+      const sun = sunPos || [-10, -10, 1], on = sunPos ? p.strength : 0, aspect = w / h;
+      gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      this.run('bright', F[1], qw, qh, a => { a.tex('uColor', T[0]); a.tex('uDepth', T[1]); a.f('uTexel', 1 / w, 1 / h); a.f('uSunPos', ...sun); a.f('uSunOn', on); a.f('uAspect', aspect); });
+      this.run('rays', F[3], qw, qh, a => { a.tex('uSrc', T[2]); a.f('uSunPos', ...sun); });
+      for (let k = 0; k < 2; k++) {
+        this.run('blur', F[2], qw, qh, a => { a.tex('uSrc', T[2]); a.f('uStep', (1.6 + k) / qw, 0); });
+        this.run('blur', F[1], qw, qh, a => { a.tex('uSrc', T[3]); a.f('uStep', 0, (1.6 + k) / qh); });
+      }
+      this.run('composite', null, w, h, a => {
+        a.tex('uColor', T[0]); a.tex('uDepth', T[1]); a.tex('uBloom', T[2]); a.tex('uRays', T[4]);
+        a.f('uTexel', 1 / w, 1 / h); a.f('uAspect', aspect); a.f('uClip', 0, far); a.f('uFocus', focus);
+        a.f('uDof', p.tol, p.aperture, this.src.maxBlur, p.near); a.f('uSunPos', ...sun); a.f('uSunOn', on);
+        a.f('uBloomK', p.bloom); a.f('uVignette', p.vignette); a.f('uOpaque', opaque ? 1 : 0); a.f('uWarm', p.warm || 0);
+      });
+      gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
     }
   }
 

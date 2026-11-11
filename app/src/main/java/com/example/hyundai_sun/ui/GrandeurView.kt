@@ -22,6 +22,10 @@ import com.example.hyundai_sun.model3d.ModelCache
 import com.example.hyundai_sun.BuildConfig
 import java.util.zip.GZIPInputStream
 import com.example.hyundai_sun.model3d.Part
+import com.example.hyundai_sun.model3d.length
+import com.example.hyundai_sun.model3d.minus
+import com.example.hyundai_sun.model3d.PostFx
+import com.example.hyundai_sun.model3d.Rig
 import com.example.hyundai_sun.model3d.SceneLook
 import com.example.hyundai_sun.model3d.VehicleScene
 import java.nio.ByteBuffer
@@ -47,6 +51,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     /** 3D 화면을 덮는 UI 영역(픽셀). 차는 나머지 빈 곳에 맞춰 그린다. */
     @Volatile var inset: Inset = Inset.NONE
+        set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
+
+    /** 렌즈 후처리(해 광원·빛줄기·블룸·심도). 지원하지 않는 GPU 에서는 저절로 꺼진다. */
+    @Volatile var lens: Boolean = true
         set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
 
     var onRenderError: (() -> Unit)? = null
@@ -139,9 +147,11 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 acquired = true
                 val configs = arrayOfNulls<EGLConfig>(1)
                 val count = IntArray(1)
+                // ES3 를 함께 지원하는 설정을 먼저 찾는다(EGL_OPENGL_ES3_BIT_KHR = 0x40)
+                var renderable = EGL14.EGL_OPENGL_ES2_BIT or 0x40
                 fun choose(samples: Int, stencil: Int): Boolean {
                     val attributes = intArrayOf(
-                        EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                        EGL14.EGL_RENDERABLE_TYPE, renderable,
                         EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
                         EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
                         EGL14.EGL_DEPTH_SIZE, 24, EGL14.EGL_STENCIL_SIZE, stencil,
@@ -150,19 +160,25 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                     )
                     return EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0
                 }
-                val stencil = when {
+                fun pick(): Boolean? = when {
                     choose(4, 8) -> true
                     choose(0, 8) -> true
                     choose(4, 0) -> false
                     choose(0, 0) -> false
-                    else -> error("No EGL config")
+                    else -> null
                 }
-                context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+                var stencilOrNull = pick()
+                if (stencilOrNull == null) { renderable = EGL14.EGL_OPENGL_ES2_BIT; stencilOrNull = pick() }
+                val stencil = stencilOrNull ?: error("No EGL config")
+                // ES3 이면 렌즈 후처리(MSAA 해석)를 쓴다. 안 되면 ES2 로 예전처럼.
+                if (renderable and 0x40 != 0) context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
+                val es3 = context != EGL14.EGL_NO_CONTEXT
+                if (!es3) context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
                 check(context != EGL14.EGL_NO_CONTEXT) { "EGL context failed" }
                 window = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
                 check(window != EGL14.EGL_NO_SURFACE) { "EGL surface failed" }
                 check(EGL14.eglMakeCurrent(display, window, window, context)) { "EGL make current failed" }
-                val renderer = Renderer(stencil)
+                val renderer = Renderer(stencil, es3)
                 try {
                     while (alive) {
                         synchronized(lock) {
@@ -182,7 +198,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         } finally {
                             gauge?.recycle()
                         }
-                        renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset)
+                        renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens)
                         if (!EGL14.eglSwapBuffers(display, window)) {
                             // 화면이 사라지는 중이면 정상 종료
                             if (!alive) break
@@ -235,7 +251,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     /** GL 스레드 전용. */
-    private class Renderer(private val stencil: Boolean) {
+    private class Renderer(private val stencil: Boolean, private val es3: Boolean = false) {
         private val program = link(GrandeurShader.VERTEX, GrandeurShader.FRAGMENT)
         private val uniforms = HashMap<String, Int>()
         private fun u(name: String) = uniforms.getOrPut(name) { GLES20.glGetUniformLocation(program, name) }
@@ -256,6 +272,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private var hasScreen = false
         private var hasCluster = false
         private val identity = Mat4.identity()
+        private val post = PostPipeline(es3)
 
         init {
             GLES20.glGenBuffers(buffers.size, buffers, 0)
@@ -286,8 +303,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (cluster) hasCluster = true else hasScreen = true
         }
 
-        fun draw(s: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset) {
+        fun draw(s: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false) {
             val look = SceneLook(s, backdrop)
+            val toPost = lens && post.begin(w, h)
+            if (!toPost) GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, w, h)
             val transparent = look.transparent
             if (transparent) GLES20.glClearColor(0f, 0f, 0f, 0f)
@@ -299,7 +318,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glDisable(GLES20.GL_CULL_FACE)
             GLES20.glUseProgram(program)
 
-            val (rig, vp) = CameraRig.viewProjection(s, w, h, inset)
+            val (rig, vp) = camera ?: CameraRig.viewProjection(s, w, h, inset)
             GLES20.glUniformMatrix4fv(u("uVp"), 1, false, vp, 0)
             GLES20.glUniform3f(u("uEye"), rig.eye.x.toFloat(), rig.eye.y.toFloat(), rig.eye.z.toFloat())
             val sun = look.sun
@@ -321,8 +340,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform1f(u("uRoad"), if (s.road) 1f else 0f)
             GLES20.glUniform1f(u("uTravel"), (s.distanceM % 11000.0).toFloat())
             GLES20.glUniform3f(u("uBg"), look.floorLinear[0], look.floorLinear[1], look.floorLinear[2])
-            GLES20.glUniform3f(u("uRoofL"), look.roofLeft[0], look.roofLeft[1], look.roofLeft[2])
-            GLES20.glUniform3f(u("uRoofR"), look.roofRight[0], look.roofRight[1], look.roofRight[2])
+            GLES20.glUniform3f(u("uRoofA"), look.roofFront[0], look.roofFront[1], look.roofFront[2])
+            GLES20.glUniform3f(u("uRoofB"), look.roofRear[0], look.roofRear[1], look.roofRear[2])
             GLES20.glUniform3f(u("uCurtain"), look.curtains[0], look.curtains[1], look.curtains[2])
             GLES20.glUniform4f(u("uVisor"), look.visors[0], look.visors[1], look.visors[2], look.visors[3])
             GLES20.glUniform1i(u("uScreen"), 0)
@@ -388,9 +407,49 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             model.parts.indices
                 .filter { styles[it].visible && styles[it].alpha < 0.99f }
                 .sortedByDescending { centres[it].distanceSquared(rig.eye) }
-                .forEach { drawPart(it, styles[it], s, look) }
+                .forEach {
+                    // 거의 불투명한 부품(불투명 루프·닫힌 블라인드)은 깊이를 남겨 해 눈부심·심도가 그 뒤를 보지 않게 한다
+                    GLES20.glDepthMask(styles[it].alpha >= 0.9f)
+                    drawPart(it, styles[it], s, look)
+                }
             GLES20.glDepthMask(true)
             GLES20.glDisable(GLES20.GL_BLEND)
+            if (toPost) {
+                GLES20.glDisableVertexAttribArray(aPosition); GLES20.glDisableVertexAttribArray(aNormal)
+                GLES20.glDisableVertexAttribArray(aUv); GLES20.glDisableVertexAttribArray(aAo)
+                val p = PostFx.params(s)
+                val far = rig.far.toFloat()
+                val sunPos = if (p.sunStrength > 0f) PostFx.sunScreen(vp, p.sun, far) else null
+                val focus = if (p.focusM > 0f) p.focusM else (rig.target - rig.eye).length().toFloat()
+                post.apply(far, {
+                    // 깊이: 바닥·터널과 보이는 불투명/거의 불투명 부품(유리는 빼서 창밖이 보인다)
+                    GLES20.glUniformMatrix4fv(post.depthUniform("uVp"), 1, false, vp, 0)
+                    fun depth(index: Int, transform: FloatArray, count: Int) {
+                        GLES20.glUniformMatrix4fv(post.depthUniform("uModel"), 1, false, transform, 0)
+                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[index])
+                        GLES20.glVertexAttribPointer(post.depthPosition, 3, GLES20.GL_FLOAT, false, Part.STRIDE * 4, 0)
+                        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+                    }
+                    if (!transparent) depth(floorIndex, identity, floor.vertexCount)
+                    if (!transparent && s.road && s.inTunnel) depth(tunnelIndex, identity, GrandeurModel.tunnel.vertexCount)
+                    for (i in model.parts.indices) {
+                        val st = styles[i]
+                        if (st.visible && st.alpha >= 0.9f) depth(i, transformFor(model.parts[i], s), model.parts[i].vertexCount)
+                    }
+                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+                }, p, sunPos, focus, opaque = !transparent)
+            }
+        }
+
+        /** 화면에 그린 결과를 비트맵으로(위아래 뒤집어 맞춘다). 작은 오프스크린 그림용. */
+        fun read(w: Int, h: Int): Bitmap {
+            val buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
+            GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
+            buf.position(0)
+            val raw = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            raw.copyPixelsFromBuffer(buf)
+            val flip = android.graphics.Matrix().apply { preScale(1f, -1f) }
+            return Bitmap.createBitmap(raw, 0, 0, w, h, flip, false).also { if (it !== raw) raw.recycle() }
         }
 
         private fun Vec3.distanceSquared(o: Vec3) = (x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) + (z - o.z) * (z - o.z)
@@ -431,39 +490,98 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
 
         fun release() {
+            post.destroy()
             GLES20.glDeleteBuffers(buffers.size, buffers, 0)
             GLES20.glDeleteTextures(2, texture, 0)
             GLES20.glDeleteProgram(program)
         }
 
-        companion object {
-            private fun link(vertex: String, fragment: String): Int {
-                fun compile(type: Int, source: String): Int {
-                    val shader = GLES20.glCreateShader(type)
-                    GLES20.glShaderSource(shader, source)
-                    GLES20.glCompileShader(shader)
-                    val result = IntArray(1)
-                    GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, result, 0)
-                    if (result[0] == 0) {
-                        val log = GLES20.glGetShaderInfoLog(shader)
-                        GLES20.glDeleteShader(shader)
-                        error("Shader compile failed: $log")
-                    }
-                    return shader
-                }
-                val v = compile(GLES20.GL_VERTEX_SHADER, vertex)
-                val f = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
-                val p = GLES20.glCreateProgram()
-                GLES20.glAttachShader(p, v)
-                GLES20.glAttachShader(p, f)
-                GLES20.glLinkProgram(p)
-                GLES20.glDeleteShader(v)
-                GLES20.glDeleteShader(f)
+    }
+
+    companion object {
+        internal fun link(vertex: String, fragment: String): Int {
+            fun compile(type: Int, source: String): Int {
+                val shader = GLES20.glCreateShader(type)
+                GLES20.glShaderSource(shader, source)
+                GLES20.glCompileShader(shader)
                 val result = IntArray(1)
-                GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, result, 0)
-                check(result[0] != 0) { GLES20.glGetProgramInfoLog(p) }
-                return p
+                GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, result, 0)
+                if (result[0] == 0) {
+                    val log = GLES20.glGetShaderInfoLog(shader)
+                    GLES20.glDeleteShader(shader)
+                    error("Shader compile failed: $log")
+                }
+                return shader
+            }
+            val v = compile(GLES20.GL_VERTEX_SHADER, vertex)
+            val f = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
+            val p = GLES20.glCreateProgram()
+            GLES20.glAttachShader(p, v)
+            GLES20.glAttachShader(p, f)
+            GLES20.glLinkProgram(p)
+            GLES20.glDeleteShader(v)
+            GLES20.glDeleteShader(f)
+            val result = IntArray(1)
+            GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, result, 0)
+            check(result[0] != 0) { GLES20.glGetProgramInfoLog(p) }
+            return p
+        }
+
+        /**
+         * 오프스크린으로 여러 장 그려 비트맵(premultiplied, 배경 투명)으로 돌려준다. 지도 위 차 그림처럼 각도가 고정된 작은 그림용.
+         * GL 문맥 하나에서 모델을 한 번만 올리고, 2배로 그려 줄여(계단 현상 제거) 결과를 메인 스레드로 넘긴다. 실패하면 빈 목록.
+         */
+        fun snapshot(scene: VehicleScene, shots: List<Shot>, done: (List<Bitmap>) -> Unit) {
+            Thread({
+                val bitmaps = runCatching { offscreen(scene, shots) }
+                    .onFailure { Log.e("GrandeurGL", "Snapshot failed", it) }.getOrDefault(emptyList())
+                android.os.Handler(android.os.Looper.getMainLooper()).post { done(bitmaps) }
+            }, "Grandeur-snapshot").start()
+        }
+
+        private fun offscreen(scene: VehicleScene, shots: List<Shot>): List<Bitmap> {
+            GrandeurModel.model // 준비될 때까지 이 스레드에서 기다린다
+            val pw = shots.maxOf { it.width } * 2
+            val ph = shots.maxOf { it.height } * 2
+            val display = DisplayPool.acquire()
+            var context = EGL14.EGL_NO_CONTEXT
+            var surface = EGL14.EGL_NO_SURFACE
+            try {
+                val configs = arrayOfNulls<EGLConfig>(1)
+                val count = IntArray(1)
+                val attributes = intArrayOf(
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+                    EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+                    EGL14.EGL_DEPTH_SIZE, 24, EGL14.EGL_STENCIL_SIZE, 8, EGL14.EGL_NONE,
+                )
+                check(EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0) { "No pbuffer config" }
+                context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+                surface = EGL14.eglCreatePbufferSurface(display, configs[0], intArrayOf(EGL14.EGL_WIDTH, pw, EGL14.EGL_HEIGHT, ph, EGL14.EGL_NONE), 0)
+                check(context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE) { "Pbuffer failed" }
+                check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "make current failed" }
+                val renderer = Renderer(stencil = true)
+                try {
+                    return shots.map { shot ->
+                        val w = shot.width * 2
+                        val h = shot.height * 2
+                        val vp = Mat4.multiply(shot.rig.projection(w.toDouble() / h), shot.rig.view())
+                        renderer.draw(scene, w, h, 0, Inset.NONE, camera = shot.rig to vp, lens = false)
+                        val big = renderer.read(w, h)
+                        Bitmap.createScaledBitmap(big, shot.width, shot.height, true).also { if (it !== big) big.recycle() }
+                    }
+                } finally {
+                    renderer.release()
+                }
+            } finally {
+                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+                if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+                EGL14.eglReleaseThread()
+                DisplayPool.release()
             }
         }
     }
+
+    /** 오프스크린 한 장: 카메라와 크기(px). */
+    data class Shot(val rig: Rig, val width: Int, val height: Int)
 }

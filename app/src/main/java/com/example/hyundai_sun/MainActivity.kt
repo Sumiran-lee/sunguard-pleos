@@ -169,7 +169,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cabinInfo: View
     private var swatchPaint: com.example.hyundai_sun.model3d.Paint? = null
     private lateinit var cabinTips: View
-    private lateinit var cabinTipList: LinearLayout
     private lateinit var mapTips: View
     private lateinit var mapTipList: LinearLayout
     private lateinit var legendText: TextView
@@ -259,8 +258,8 @@ class MainActivity : AppCompatActivity() {
             if (r - l != or - ol || b - t != ob - ot) stage.post { layoutStage(animate = false) }
         }
         // 정보 판 폭이 바뀌면(할 일이 생기거나 없어지면) 3D 차 자리도 다시 잡는다
-        cabinInfo.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ ->
-            if (r - l != or - ol) updateCabinSafeArea()
+        cabinInfo.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) updateCabinSafeArea()
         }
     }
 
@@ -277,10 +276,20 @@ class MainActivity : AppCompatActivity() {
         val gap = dp(if (phone) 8f else 12f)
         val playH = dp(if (phone) 54f else 76f)
         val overlap = if (phone) 0f else mapCard.layoutParams.height - playH - gap
-        val infoRight = if (cabinInfo.width > 0) cabinInfo.left + cabinInfo.width else 0
+        // 머리글(시각·요약·할 일 칩) 아래부터 차를 둔다. 할 일은 생략 없이 모두(칩 줄은 시점 탭 아래라 카드 폭 전체를 쓴다).
+        // 시각·요약 줄만 오른쪽 시점 탭 앞까지.
+        val headerWidth = (cabinCard.width - dp(if (phone) 16f else 28f)).toInt().coerceAtLeast(dp(160f).toInt())
+        val textWidth = (cabinCard.width - dp(if (phone) 200f else 300f)).toInt().coerceAtLeast(dp(120f).toInt())
+        stateText.maxWidth = textWidth - dp(80f).toInt()
+        cabinBrief.maxWidth = textWidth
+        if (cabinCard.width > 0 && cabinInfo.layoutParams.width != headerWidth) {
+            cabinInfo.layoutParams = cabinInfo.layoutParams.apply { width = headerWidth }
+            return // 다시 배치된 뒤 리스너가 다시 부른다
+        }
+        val infoBottom = if (cabinInfo.height > 0 && cabinInfo.visibility == View.VISIBLE) cabinInfo.top + cabinInfo.height else 0
         cabinView.safeArea = com.example.hyundai_sun.model3d.Inset(
-            left = infoRight * 0.42f,
-            top = dp(40f),
+            left = 0f,
+            top = maxOf(dp(40f), infoBottom + dp(if (phone) 4f else 8f)),
             right = 0f,
             bottom = maxOf(dp(64f), overlap),
         )
@@ -301,7 +310,6 @@ class MainActivity : AppCompatActivity() {
         cabinView = findViewById(R.id.cabinView)
         cabinInfo = findViewById(R.id.cabinInfo)
         cabinTips = findViewById(R.id.cabinTips)
-        cabinTipList = findViewById(R.id.cabinTipList)
         mapTips = findViewById(R.id.mapTips)
         mapTipList = findViewById(R.id.mapTipList)
         legendText = findViewById(R.id.legendText)
@@ -567,6 +575,7 @@ class MainActivity : AppCompatActivity() {
         val blocker = if (shade == Route.Shade.BUILDING) drive.buildings?.blockerAt(position.distanceM, position.headingDeg, sun.azimuthDeg, sun.elevationDeg) else null
         cabinView.setRoad(drive, position.distanceM, shade, blocker)
         cabinView.appearance(paint, interior)
+        com.example.hyundai_sun.ui.CarSprite.prepare(paint, interior)
         cabinView.bind(geometry, sun, dayPath(sunTimes, position), moment.cabin, occupied, position.headingDeg, editable = false)
 
         // 지도와 재생 막대
@@ -977,19 +986,52 @@ class MainActivity : AppCompatActivity() {
         adviceKey = key
         val advice = com.example.hyundai_sun.route.TripAdvisor.advise(summary, departure, occupied)
         val tips = advice.tips
-        fillTips(cabinTipList, tips, R.dimen.tip_text, fixedWidth = true)
+        fillTipChips(cabinTips as ViewGroup, tips)
         fillTips(mapTipList, tips, R.dimen.small_text, fixedWidth = false)
         listOf(cabinBrief, mapBrief).forEach {
             it.text = advice.briefing
             it.visibility = if (advice.briefing == null) View.GONE else View.VISIBLE
         }
         val empty = tips.isEmpty() && advice.briefing == null
-        val visibility = if (empty) View.GONE else View.VISIBLE
-        cabinTips.visibility = visibility
-        mapTips.visibility = visibility
-        // 판 폭은 할 일이 있을 때 고정 (재생 중 상태 글자가 바뀌어도 그대로), 없으면 시각만 든 작은 칩
-        cabinInfo.layoutParams = cabinInfo.layoutParams.apply {
-            width = if (empty) ViewGroup.LayoutParams.WRAP_CONTENT else resources.getDimensionPixelSize(R.dimen.cabin_info_width)
+        mapTips.visibility = if (empty) View.GONE else View.VISIBLE
+        cabinTips.visibility = if (tips.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** 머리글의 할 일: 아이콘 + 한 줄 글을 흰 알약에 담아 가로로 늘어놓는다(폭이 차면 다음 줄). */
+    private fun fillTipChips(container: ViewGroup, tips: List<com.example.hyundai_sun.route.TripTip>) {
+        container.removeAllViews()
+        val px = resources.getDimension(R.dimen.tip_text)
+        tips.forEach { tip ->
+            val chip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding((px * 0.85f).toInt(), (px * 0.5f).toInt(), (px * 1.05f).toInt(), (px * 0.5f).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xF2FFFFFF.toInt()); cornerRadius = px * 2f }
+                elevation = dp(1f)
+            }
+            val size = (px * 1.3f).toInt()
+            chip.addView(android.widget.ImageView(this).apply {
+                setImageResource(when (tip.kind) {
+                    com.example.hyundai_sun.route.TripTip.Kind.VISOR -> R.drawable.ic_tip_visor
+                    com.example.hyundai_sun.route.TripTip.Kind.SUNGLASSES -> R.drawable.ic_tip_sunglasses
+                    com.example.hyundai_sun.route.TripTip.Kind.REAR_SEAT -> R.drawable.ic_tip_seat
+                })
+                imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ivi_text_primary))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(size, size).apply { marginEnd = (px * 0.5f).toInt() })
+            chip.addView(TextView(this).apply {
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+                setTextColor(color(R.color.ivi_text_primary))
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                text = SpannableStringBuilder(tip.action).apply {
+                    tip.emphasis.forEach { word ->
+                        val at = indexOf(word)
+                        if (at >= 0) setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + word.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+            })
+            container.addView(chip)
         }
     }
 

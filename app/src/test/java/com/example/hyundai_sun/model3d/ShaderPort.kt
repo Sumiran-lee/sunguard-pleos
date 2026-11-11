@@ -189,9 +189,10 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
         }
         if (face < 0.5) {
             if (h.x > roof.frontX || h.x < roof.rearX || abs(h.y) > roof.halfWidth) return 0.0
-            val row = clamp(floor((roof.frontX - h.x) / (roof.frontX - roof.rearX) * 3), 0.0, 2.0)
-            val zones = if (h.y >= 0) look.roofLeft else look.roofRight
-            return (if (row < 0.5) zones[0] else if (row < 1.5) zones[1] else zones[2]).toDouble()
+            val row = clamp(floor((roof.frontX - h.x) / (roof.frontX - roof.rearX) * 6), 0.0, 5.0)
+            val zones = if (row < 2.5) look.roofFront else look.roofRear
+            val r3 = if (row < 2.5) row else row - 3
+            return (if (r3 < 0.5) zones[0] else if (r3 < 1.5) zones[1] else zones[2]).toDouble()
         }
         if (face > 2.5 && face < 3.5) {
             if (h.z < wb.z) return 0.0

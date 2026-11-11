@@ -117,6 +117,10 @@ class RouteMapView @JvmOverloads constructor(
         map.invalidate()
     }
 
+    private val spriteReady: () -> Unit = { map.invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); CarSprite.listen(spriteReady) }
+    override fun onDetachedFromWindow() { CarSprite.unlisten(spriteReady); super.onDetachedFromWindow() }
+
     fun onResume() = map.onResume()
     fun onPause() = map.onPause()
 
@@ -251,6 +255,9 @@ class RouteMapView @JvmOverloads constructor(
             return listOf(project(route, from / route.lengthM)) + inner + project(route, to / route.lengthM)
         }
 
+        private val carPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val carRect = android.graphics.RectF()
+
         private fun puck(canvas: Canvas, route: Route) {
             val here = project(route, progress)
             val ahead = project(route, (progress + 0.003).coerceAtMost(1.0))
@@ -265,6 +272,19 @@ class RouteMapView @JvmOverloads constructor(
                 line.pathEffect = null
                 fill.color = Color.WHITE; canvas.drawCircle(sx, sy, dp(8f), fill)
                 fill.color = color(R.color.ivi_sun); canvas.drawCircle(sx, sy, dp(5.5f), fill)
+            }
+            val car = CarSprite.get(CarSprite.Kind.TOP)
+            if (car != null && !car.isRecycled) {
+                // 우리가 만든 그랜저를 위에서 본 그림. 진행 방향으로 돌리고 아래에 옅은 위치 원.
+                fill.color = withAlpha(color(R.color.ivi_accent), 34); canvas.drawCircle(here.x, here.y, dp(26f), fill)
+                val h = dp(44f)
+                val w = h * car.width / car.height
+                canvas.save()
+                canvas.rotate(Math.toDegrees(angle).toFloat(), here.x, here.y)
+                carRect.set(here.x - w / 2, here.y - h / 2, here.x + w / 2, here.y + h / 2)
+                canvas.drawBitmap(car, null, carRect, carPaint)
+                canvas.restore()
+                return
             }
             fill.color = withAlpha(color(R.color.ivi_accent), 40); canvas.drawCircle(here.x, here.y, dp(20f), fill)
             fill.color = Color.WHITE; canvas.drawCircle(here.x, here.y, dp(13f), fill)

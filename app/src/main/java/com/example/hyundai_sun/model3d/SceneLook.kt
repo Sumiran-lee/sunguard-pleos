@@ -53,8 +53,9 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     fun ambient(zone: AmbientZone): FloatArray = linear(scene.ambientColor(zone)).let { floatArrayOf(it[0], it[1], it[2], scene.ambientLevel(zone)) }
 
     private val clear = scene.shades.clearRoof
-    val roofLeft = floatArrayOf(roof(RoofZone.FRONT_LEFT), roof(RoofZone.MID_LEFT), roof(RoofZone.REAR_LEFT))
-    val roofRight = floatArrayOf(roof(RoofZone.FRONT_RIGHT), roof(RoofZone.MID_RIGHT), roof(RoofZone.REAR_RIGHT))
+    /** 루프 1~3줄, 4~6줄의 투명(1)/불투명(0). 셰이더 uRoofA/uRoofB. */
+    val roofFront = floatArrayOf(roof(RoofZone.ROW_1), roof(RoofZone.ROW_2), roof(RoofZone.ROW_3))
+    val roofRear = floatArrayOf(roof(RoofZone.ROW_4), roof(RoofZone.ROW_5), roof(RoofZone.ROW_6))
     val curtains = floatArrayOf(
         closed(Curtain.REAR_LEFT_DOOR), closed(Curtain.REAR_RIGHT_DOOR), closed(Curtain.REAR_GLASS),
     )

@@ -154,8 +154,11 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         // 위 가운데 알림이 왼쪽 속도 판(약 300dp)·오른쪽 버튼과 겹치지 않게
         adviceText.maxWidth = (w - 2 * dp(340) - dp(62)).coerceIn(dp(160), dp(520))
         // Short automotive displays keep every control reachable by scrolling.
-        cabinPanel.layoutParams = (cabinPanel.layoutParams as LayoutParams).apply {
-            height = (h - dp(96 + 112)).coerceIn(dp(120), dp(600))
+        // 레이아웃 중에 바꾸면 무시될 수 있어 다음 프레임에 적용한다. 아래 독(24+64)과 16dp 띄운다.
+        post {
+            cabinPanel.layoutParams = (cabinPanel.layoutParams as LayoutParams).apply {
+                height = (h - dp(96 + 24 + 64 + 16)).coerceIn(dp(120), dp(640))
+            }
         }
     }
 

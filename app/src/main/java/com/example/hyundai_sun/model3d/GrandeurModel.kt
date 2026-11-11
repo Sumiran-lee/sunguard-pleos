@@ -429,7 +429,7 @@ object GrandeurModel {
                         !inRoof || j < 9 -> PILLAR
                         else -> {
                             val row = roofRows.indexOfLast { it < n }.coerceIn(0, RoofGlass.ROWS - 1)
-                            roof(RoofZone.entries.first { it.row == row && it.left == left })
+                            roof(RoofZone.entries[row])
                         }
                     }
                 },

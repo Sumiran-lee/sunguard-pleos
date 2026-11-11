@@ -24,26 +24,29 @@ data class SideGlass(
     val quarter: Boolean = false,
 )
 
-/** 스마트 비전 루프의 한 구역. 앞에서 뒤로 3줄, 좌우 2칸. */
-enum class RoofZone(val row: Int, val left: Boolean, val label: String) {
-    FRONT_LEFT(0, true, "앞 왼쪽"),
-    FRONT_RIGHT(0, false, "앞 오른쪽"),
-    MID_LEFT(1, true, "가운데 왼쪽"),
-    MID_RIGHT(1, false, "가운데 오른쪽"),
-    REAR_LEFT(2, true, "뒤 왼쪽"),
-    REAR_RIGHT(2, false, "뒤 오른쪽"),
+/**
+ * 스마트 비전 루프의 한 구역. 실제 차처럼 앞에서 뒤로 6줄, 줄마다 차 폭 전체.
+ * (더 뉴 그랜저 설정 화면의 루프 그림도 가로 띠 6개다.)
+ */
+enum class RoofZone(val row: Int, val label: String) {
+    ROW_1(0, "1번째 줄"),
+    ROW_2(1, "2번째 줄"),
+    ROW_3(2, "3번째 줄"),
+    ROW_4(3, "4번째 줄"),
+    ROW_5(4, "5번째 줄"),
+    ROW_6(5, "6번째 줄"),
 }
 
 /**
  * 구역별로 투명/불투명을 바꿀 수 있는 지붕 유리.
- * 구역 배치(3줄 x 2칸)는 공개 자료에 "6개 구역"이라고만 나와 있어 가정한 값이다.
+ * 구역 배치는 공개 시연 영상·설정 화면의 가로 띠 6줄을 따른다. 띠 너비는 같다고 가정한다.
  */
 data class RoofGlass(val frontX: Double, val rearX: Double, val halfWidth: Double) {
     /** 지붕면의 (x, y)가 속한 구역. 유리 밖(지붕 테두리)이면 null. */
     fun zoneAt(x: Double, y: Double): RoofZone? {
         if (x > frontX || x < rearX || kotlin.math.abs(y) > halfWidth) return null
         val row = (((frontX - x) / (frontX - rearX)) * ROWS).toInt().coerceIn(0, ROWS - 1)
-        return RoofZone.entries.first { it.row == row && it.left == (y >= 0) }
+        return RoofZone.entries[row]
     }
 
     /** 구역의 앞뒤 범위 (rearX, frontX). */
@@ -53,7 +56,7 @@ data class RoofGlass(val frontX: Double, val rearX: Double, val halfWidth: Doubl
     }
 
     companion object {
-        const val ROWS = 3
+        const val ROWS = 6
     }
 }
 

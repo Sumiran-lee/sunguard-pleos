@@ -71,6 +71,9 @@ class WebPreviewExportTest {
         File(out, "model.json").writeText(index.toString())
         File(out, "grandeur.vert").writeText(GrandeurShader.VERTEX)
         File(out, "grandeur.frag").writeText(GrandeurShader.FRAGMENT)
+        // 렌즈 후처리(PostFx) 셰이더: 앱과 같은 소스
+        fun q(t: String) = "\"" + t.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+        File(out, "post.json").writeText("{\"quad\":${q(PostFx.QUAD_VERTEX)},\"bright\":${q(PostFx.BRIGHT)},\"blur\":${q(PostFx.BLUR)},\"rays\":${q(PostFx.RAYS)},\"composite\":${q(PostFx.COMPOSITE)},\"depthVert\":${q(PostFx.DEPTH_VERTEX)},\"depthFrag\":${q(PostFx.DEPTH_FRAGMENT)},\"maxBlur\":${PostFx.MAX_BLUR}}")
 
         // 2) 장면: 앱이 실제로 쓰는 카메라·배경 조합
         val card = 0xFFF2F3F5.toInt()
@@ -110,6 +113,8 @@ class WebPreviewExportTest {
             json.append("\"sun\":{\"elevation\":${s.sunElevationDeg},\"relative\":${s.sunRelativeDeg},\"visible\":${s.sunVisible},")
             val d = s.sunDirection
             json.append("\"direction\":${vec(d.x, d.y, d.z)}},")
+            val post = PostFx.params(s)
+            json.append("\"post\":{\"sun\":${arr(post.sun)},\"strength\":${f(post.sunStrength)},\"tol\":${f(post.focusTolerance)},\"aperture\":${f(post.aperture)},\"bloom\":${f(post.bloom)},\"vignette\":${f(post.vignette)},\"focus\":${f(post.focusM)},\"near\":${f(post.nearBlur)},\"warm\":${f(post.warm)}},")
             json.append("\"seats\":[")
             json.append(listOf(Seat.DRIVER, Seat.PASSENGER, Seat.REAR_LEFT, Seat.REAR_CENTER, Seat.REAR_RIGHT).joinToString(",") { seat ->
                 "{\"name\":\"${seat.name}\",\"label\":\"${seat.label}\",\"occupied\":${seat in s.occupied},\"exposure\":\"${s.cabin?.seats?.get(seat)?.exposure ?: "NONE"}\"}"
@@ -131,7 +136,7 @@ class WebPreviewExportTest {
             json.append("\"uSun\":${arr(look.sun)},\"uSunI\":${f(look.sunIntensity)},\"uShadowFade\":${f(look.shadowFade)},")
             json.append("\"uShadowDir\":${arr(look.shadowDirection)},\"uOutdoor\":${if (s.road) 1 else 0},\"uRoad\":${if (s.road) 1 else 0},")
             json.append("\"uTravel\":${f((s.distanceM % 11000.0).toFloat())},\"uBg\":${arr(look.floorLinear)},")
-            json.append("\"uRoofL\":${arr(look.roofLeft)},\"uRoofR\":${arr(look.roofRight)},\"uCurtain\":${arr(look.curtains)},\"uVisor\":${arr(look.visors)}},")
+            json.append("\"uRoofA\":${arr(look.roofFront)},\"uRoofB\":${arr(look.roofRear)},\"uCurtain\":${arr(look.curtains)},\"uVisor\":${arr(look.visors)}},")
             json.append("\"shadow\":[${model.parts.indices.filter { look.castsShadow(model.parts[it]) }.joinToString(",")}],")
             json.append("\"parts\":[")
             var first = true

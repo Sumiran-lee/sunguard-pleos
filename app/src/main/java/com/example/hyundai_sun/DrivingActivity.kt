@@ -225,10 +225,12 @@ class DrivingActivity : AppCompatActivity() {
         scene.showVehicle = false
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
+        navigationCar.lens = false // 주행 장면이 해를 따로 그린다: 차 그림 위에 두 번째 해를 얹지 않는다
         navigationCar.onRenderError = { scene.showVehicle = true; scene.invalidate() }
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
         cabinTop.appearance(paint, interior)
+        com.example.hyundai_sun.ui.CarSprite.prepare(paint, interior)
         findViewById<View>(R.id.visualModeButton).setOnClickListener { openVisualMode() }
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)

@@ -294,3 +294,11 @@
 - 기기 테스트 `GrandeurExperienceTest`: 아이콘 버튼은 설명으로 누름("시각 모드 닫기"), 탭 "실내 전체" -> "전체"
 - 웹 캡처용 node: `/usr/local/Cellar/node@22/22.23.2_1/bin/node tools/web-preview/review.mjs` (PATH 에 node 없음)
 - 추가 요청(같은 날): 루프 자동 `VehicleScene.autoRoof`(기본 true) + 시트 '자동' 스위치, 알림을 위 가운데로, 앰비언트 대비 강화(터널 기본 0.06, 예고 +0.94, 발광 0.8+1.6x)
+
+## 2026-11-12 피드백 4건 (터치 방향·지도 차·루프 6줄·렌즈)
+
+상세·캡처: `design-previews/grandeur-upgrade/lens/RESULTS.md`. 시안 없이 바로 구현(사용자 지시).
+- 실내 드래그는 잡아 끌기(화각/화면 높이 비례). `CameraMotion.drag(..., viewHeightDp)` 와 `grandeur.js` 같은 식
+- `RoofZone` 은 앞→뒤 가로 띠 6줄(ROW_1..6). 셰이더 `uRoofA`(1~3줄)/`uRoofB`(4~6줄). 실차 설정 화면을 따른 시트
+- `PostFx`(GLSL, 웹 data/post.json 로 내보냄) + `ui/PostPipeline`(ES3 MSAA FBO blit). `GrandeurView.lens`, 주행 차 그림은 끔
+- `CarSprite` + `GrandeurView.snapshot`: 지도 위 내 차를 그랜저 모델로

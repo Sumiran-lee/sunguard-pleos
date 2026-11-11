@@ -40,7 +40,7 @@ class VehicleSceneTest {
 
     @Test fun cutawayRevealsSeatsWithoutRemovingDashboard() {
         val scene=VehicleScene(camera=Camera.CABIN)
-        assertFalse(scene.visible("roof:FRONT_LEFT"))
+        assertFalse(scene.visible("roof:ROW_1"))
         assertFalse(scene.visible("glass:WINDSHIELD"))
         assertFalse(scene.visible("body:top"))
         assertTrue(scene.visible("seat:DRIVER"))

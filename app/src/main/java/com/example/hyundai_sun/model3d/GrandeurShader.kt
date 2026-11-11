@@ -136,8 +136,8 @@ uniform float uTex;
 uniform float uQuilt;
 uniform vec3 uCenter;
 uniform vec3 uBg;
-uniform vec3 uRoofL;
-uniform vec3 uRoofR;
+uniform vec3 uRoofA;
+uniform vec3 uRoofB;
 uniform vec3 uCurtain;
 uniform vec4 uVisor;
 uniform sampler2D uScreen;
@@ -262,9 +262,10 @@ float cabinSun(vec3 p, vec3 l) {
 
     if (face < 0.5) {
         if (h.x > ROOF_G.x || h.x < ROOF_G.y || abs(h.y) > ROOF_G.z) return 0.0;
-        float row = clamp(floor((ROOF_G.x - h.x) / (ROOF_G.x - ROOF_G.y) * 3.0), 0.0, 2.0);
-        vec3 zones = h.y >= 0.0 ? uRoofL : uRoofR;
-        float clear = row < 0.5 ? zones.x : (row < 1.5 ? zones.y : zones.z);
+        float row = clamp(floor((ROOF_G.x - h.x) / (ROOF_G.x - ROOF_G.y) * 6.0), 0.0, 5.0);
+        vec3 zones = row < 2.5 ? uRoofA : uRoofB;
+        float r3 = row < 2.5 ? row : row - 3.0;
+        float clear = r3 < 0.5 ? zones.x : (r3 < 1.5 ? zones.y : zones.z);
         return clear;
     }
     if (face > 2.5 && face < 3.5) {

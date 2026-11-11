@@ -24,9 +24,8 @@ internal object GrandeurCabinDetails {
         fun along(y: Double, tag: Tag, width: Double) {
             b.grid(56, 1, hint = { _, _, _ -> Vec3(0.0, 0.0, -1.0) }, tag = { _, _ -> tag }) { i, j -> at(front + (rear - front) * i / 56, y + (j - 0.5) * width) }
         }
-        // Six switchable panes with a fine satin grid and a concealed perimeter light.
-        for (row in 0..3) across(front + (rear - front) * row / 3, 0.51, frame, 0.012)
-        along(0.0, frame, 0.010)
+        // 가로 띠 6줄: 앞뒤 끝은 프레임, 띠 사이는 가는 이음선만(실차처럼 한 장의 유리로 보이게).
+        for (row in 0..RoofGlass.ROWS) across(front + (rear - front) * row / RoofGlass.ROWS, 0.51, frame, if (row == 0 || row == RoofGlass.ROWS) 0.014 else 0.007)
         for (side in listOf(-1, 1)) {
             along(side * 0.51, frame, 0.018)
             along(side * 0.497, roofLight, 0.004)

@@ -69,7 +69,12 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
 
     /** 카드 위를 덮는 UI(정보 판, 미니 지도). 차는 나머지 빈 곳에 그린다. */
     var safeArea: Inset = Inset.NONE
-        set(value) { if (field != value) { field = value; renderer.inset = value; overlay.invalidate() } }
+        set(value) { if (field != value) { field = value; renderer.inset = frame; overlay.invalidate() } }
+
+    /** 좌석 라벨을 차 바깥 오른쪽에 둘 자리(실내 절개 시점, 빈 곳이 넉넉할 때만). 탑뷰는 좌우에 이미 자리가 있다. */
+    private val frame: Inset get() =
+        if (scene.cutaway && scene.camera != Camera.TOP && !compact && width - safeArea.left - safeArea.right > dp(560))
+            safeArea.copy(right = safeArea.right + dp(128)) else safeArea
 
     init {
         clipChildren = true
@@ -124,12 +129,14 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         val applied = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR }.joinToString(" · ") { it.text }
         care.text = if (applied.isBlank()) "추가 차광 권고 없음 · 실제 차량 제어 아님" else "$applied · 실제 차량 제어 아님"
         care.visibility = if (scene.previewProtection && !compact) VISIBLE else GONE
+        renderer.inset = frame
         renderer.bind(scene); overlay.invalidate()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         compact = w < dp(330) || h < dp(260)
+        renderer.inset = frame
         tabs.visibility = if (compact) GONE else VISIBLE
         controls.visibility = if (compact) GONE else VISIBLE
         care.maxWidth = (w - safeArea.right - dp(28)).toInt().coerceAtLeast(dp(120))
@@ -163,59 +170,85 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
 
         override fun onDraw(c: Canvas) {
             if (compact || width == 0 || height == 0) return
-            val vp = CameraRig.viewProjection(scene, width, height, safeArea).second
+            val vp = CameraRig.viewProjection(scene, width, height, frame).second
             val cx = -0.07
             val radius = if (scene.camera == Camera.TOP) 2.9 else 3.2
-            // 지면 원
-            path.reset()
-            var started = false
+            // 지면 원: 가까운 쪽은 또렷하게, 먼 쪽은 옅고 굵게(초점 밖처럼) 그려 깊이를 준다
+            val eye = CameraRig.rig(scene, width.toDouble() / height).eye
+            p.style = Paint.Style.STROKE
+            p.strokeCap = Paint.Cap.ROUND
+            var prev: android.graphics.PointF? = null
             for (k in 0..96) {
                 val a = 2 * PI * k / 96
-                val q = project(vp, cx + radius * cos(a), radius * sin(a), 0.01) ?: continue
-                if (!started) { path.moveTo(q.x, q.y); started = true } else path.lineTo(q.x, q.y)
+                val x = cx + radius * cos(a)
+                val y = radius * sin(a)
+                val q = project(vp, x, y, 0.01)
+                if (q != null && prev != null) {
+                    val far = (hypot(x - eye.x, y - eye.y) - hypot(cx - eye.x, eye.y)) / radius // -1 가까움 .. 1 멂
+                    val t = ((far + 1) / 2).coerceIn(0.0, 1.0).toFloat()
+                    p.strokeWidth = dp(1).toFloat() * (1f + 1.6f * t)
+                    p.color = android.graphics.Color.argb((0x3A * (1f - 0.65f * t)).roundToInt(), 0x8E, 0x9A, 0xAA)
+                    c.drawLine(prev.x, prev.y, q.x, q.y, p)
+                }
+                prev = q
             }
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = dp(1).toFloat()
-            p.color = 0x1F9AA6B5
-            c.drawPath(path, p)
-            if (scene.sunVisible && scene.sunElevationDeg > 0) {
-                val d = scene.sunDirection
-                val sky = project(vp, cx + d.x * radius, d.y * radius, d.z * radius)
-                val horizontal = hypot(d.x, d.y).coerceAtLeast(1e-6)
-                val ground = radius * cos(Math.toRadians(scene.sunElevationDeg))
-                val foot = project(vp, cx + d.x / horizontal * ground, d.y / horizontal * ground, 0.01)
-                val car = project(vp, cx, 0.0, 0.9)
+            p.strokeCap = Paint.Cap.BUTT
+            // 해 자체(원반·헤일로·빛줄기)는 GL 렌즈 후처리가 그린다. 여기서는 땅까지 내린 점선과 고도 라벨만.
+            val sunAt = com.example.hyundai_sun.model3d.PostFx.studioSun(scene)
+            if (sunAt != null) {
+                val sky = project(vp, sunAt.x, sunAt.y, sunAt.z)
+                val foot = project(vp, sunAt.x, sunAt.y, 0.01)
                 if (sky != null) {
                     if (foot != null) {
-                        p.color = 0x55E2A037
-                        p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(dp(3).toFloat(), dp(3).toFloat()), 0f)
-                        c.drawLine(sky.x, sky.y, foot.x, foot.y, p)
+                        p.strokeWidth = dp(1).toFloat()
+                        p.color = 0x66E2A037
+                        p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(dp(2).toFloat(), dp(4).toFloat()), 0f)
+                        c.drawLine(sky.x, sky.y + dp(26), foot.x, foot.y, p)
                         p.pathEffect = null
-                    }
-                    if (car != null) {
-                        p.color = 0x66E7B65A
-                        c.drawLine(sky.x, sky.y, car.x, car.y, p)
+                        p.style = Paint.Style.FILL
+                        p.color = 0x40E2A037
+                        rect.set(foot.x - dp(9), foot.y - dp(3), foot.x + dp(9), foot.y + dp(3))
+                        c.drawOval(rect, p)
                     }
                     p.style = Paint.Style.FILL
-                    p.color = 0x55FFE7B0
-                    c.drawCircle(sky.x, sky.y, dp(18).toFloat(), p)
-                    p.color = 0xFFE2A037.toInt()
-                    c.drawCircle(sky.x, sky.y, dp(7).toFloat(), p)
                     p.textSize = dp(12).toFloat()
                     p.textAlign = Paint.Align.CENTER
-                    p.typeface = Typeface.DEFAULT
+                    p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    val label = "해 ${scene.sunElevationDeg.roundToInt()}°"
+                    val tw = p.measureText(label)
+                    val top = sky.y + dp(34)
+                    rect.set(sky.x - tw / 2 - dp(9), top, sky.x + tw / 2 + dp(9), top + dp(22))
+                    p.color = 0xE6FFFFFF.toInt()
+                    c.drawRoundRect(rect, dp(11).toFloat(), dp(11).toFloat(), p)
                     p.color = 0xFF8A6A2E.toInt()
-                    c.drawText("해 ${scene.sunElevationDeg.roundToInt()}°", sky.x, sky.y - dp(24), p)
+                    c.drawText(label, sky.x, top + dp(15), p)
                 }
             }
             if (scene.cutaway && GrandeurModel.isReady) drawPins(c, vp)
         }
 
-        /** 좌석마다 머리받침 위에 '좌석 · 상태' 알약. 빈 가운데 좌석은 생략. */
+        /**
+         * 좌석 라벨은 차를 가리지 않게 차 실루엣 바깥 좌우에 세로로 줄 세우고, 좌석 점에서 가는 꺾은선으로 잇는다.
+         * 화면에서 왼쪽에 있는 좌석은 왼쪽, 오른쪽 좌석은 오른쪽(자리가 모자라면 반대쪽). 웹 app.html drawPins 와 같다.
+         */
         private fun drawPins(c: Canvas, vp: FloatArray) {
             val pad = dp(8).toFloat()
             val dot = dp(4).toFloat()
-            val h = dp(22).toFloat()
+            val h = dp(24).toFloat()
+            val gap = dp(6).toFloat()
+            // 차 실루엣의 화면 범위(차체 상자 8꼭짓점)
+            var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE
+            for (x in doubleArrayOf(-2.62, 2.48)) for (y in doubleArrayOf(-0.96, 0.96)) for (z in doubleArrayOf(0.0, 1.48)) {
+                val q = project(vp, x, y, z) ?: continue
+                minX = minOf(minX, q.x); maxX = maxOf(maxX, q.x)
+            }
+            if (minX > maxX) return
+            val midX = (minX + maxX) / 2
+            class Pin(val seat: Seat, val at: android.graphics.PointF, val state: String, val tint: Int, val occupied: Boolean, val w: Float, val whoW: Float) {
+                var right = true
+                var y = 0f
+            }
+            val pins = ArrayList<Pin>()
             for (seat in listOf(Seat.DRIVER, Seat.PASSENGER, Seat.REAR_LEFT, Seat.REAR_CENTER, Seat.REAR_RIGHT)) {
                 val occupied = seat in scene.occupied
                 if (seat == Seat.REAR_CENTER && !occupied) continue
@@ -229,53 +262,75 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
                     else -> "그늘" to R.color.ivi_sun_shade
                 }
                 p.textSize = dp(12).toFloat()
-                p.textAlign = Paint.Align.LEFT
                 p.typeface = Typeface.DEFAULT
                 val whoW = p.measureText(seat.label)
                 p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                val stateW = p.measureText(state)
-                val w = pad + dot * 2 + dp(6) + whoW + dp(5) + stateW + pad
-                // 탑뷰는 좌석이 촘촘해 알약이 겹친다: 차체 바깥 옆으로 빼고 가는 선으로 잇는다
-                val side = if (scene.camera == Camera.TOP && seat != Seat.REAR_CENTER) {
-                    val edge = project(vp, centre.x - 0.12, if (centre.y > 0) 1.0 else -1.0, 1.02)
-                    edge?.let { e -> if (e.x >= at.x) 1 else -1 } to edge
-                } else null to null
-                val left: Float
-                val bottom: Float
-                p.style = Paint.Style.FILL
-                if (side.first != null && side.second != null) {
-                    val dir = side.first!!
-                    val edgeX = side.second!!.x + dir * dp(10)
-                    left = if (dir > 0) edgeX else edgeX - w
-                    bottom = at.y + h / 2
-                    p.color = 0x6615181D
-                    c.drawRect(minOf(at.x, edgeX), at.y - dp(1) / 2f, maxOf(at.x, edgeX), at.y + dp(1) / 2f, p)
-                    c.drawCircle(at.x, at.y, dp(3).toFloat(), p)
-                    p.color = 0xF5FFFFFF.toInt()
-                } else {
-                    left = at.x - w / 2
-                    bottom = at.y - dp(6)
-                    p.color = 0xF5FFFFFF.toInt()
-                    c.drawRect(at.x - dp(1), bottom, at.x + dp(1), bottom + dp(5), p)
+                val w = pad + dot * 2 + dp(6) + whoW + dp(5) + p.measureText(state) + pad
+                pins += Pin(seat, at, state, tint, occupied, w, whoW)
+            }
+            if (pins.isEmpty()) return
+            val off = dp(28).toFloat()
+            val widest = pins.maxOf { it.w }
+            val roomRight = width - safeArea.right - dp(8) - (maxX + off) >= widest
+            val roomLeft = (minX - off) - (safeArea.left + dp(8)) >= widest
+            for (pin in pins) {
+                val wantRight = pin.at.x >= midX
+                pin.right = when {
+                    wantRight && roomRight -> true
+                    !wantRight && roomLeft -> false
+                    // 둘 다 모자라면 오른쪽: 왼쪽 위에는 메인 정보 카드가 있다
+                    else -> true
                 }
-                rect.set(left, bottom - h, left + w, bottom)
+            }
+            // 한쪽마다 위에서 아래로, 겹치지 않게 내려 쌓고 화면 안으로 끌어올린다
+            val top = safeArea.top + dp(8)
+            val bottom = height - safeArea.bottom - dp(8)
+            for (side in listOf(true, false)) {
+                val list = pins.filter { it.right == side }.sortedBy { it.at.y }
+                var next = top + h / 2
+                for (pin in list) { pin.y = maxOf(pin.at.y, next); next = pin.y + h + gap }
+                var limit = bottom - h / 2
+                for (pin in list.asReversed()) { pin.y = minOf(pin.y, limit); limit = pin.y - h - gap }
+            }
+            for (pin in pins) {
+                val dir = if (pin.right) 1f else -1f
+                // 자리가 모자라면 화면 안으로 당긴다(차 가장자리에 조금 걸칠 수 있다)
+                val edge = if (pin.right) minOf(maxX + off, width - safeArea.right - dp(8) - pin.w) else maxOf(minX - off, safeArea.left + dp(8) + pin.w)
+                val left = if (pin.right) edge else edge - pin.w
+                // 연결선: 좌석 점 → 라벨 앞 꺾임 → 라벨
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = dp(1).toFloat()
+                p.color = 0x5915181D
+                path.reset()
+                path.moveTo(pin.at.x, pin.at.y)
+                path.lineTo(edge - dir * dp(12), pin.y)
+                path.lineTo(edge, pin.y)
+                c.drawPath(path, p)
+                p.style = Paint.Style.FILL
+                p.color = 0xFFFFFFFF.toInt()
+                c.drawCircle(pin.at.x, pin.at.y, dp(4).toFloat(), p)
+                p.color = color(pin.tint)
+                c.drawCircle(pin.at.x, pin.at.y, dp(5) / 2f, p)
+                rect.set(left, pin.y - h / 2, left + pin.w, pin.y + h / 2)
+                p.color = 0xF5FFFFFF.toInt()
                 c.drawRoundRect(rect, h / 2, h / 2, p)
                 p.style = Paint.Style.STROKE
                 p.strokeWidth = dp(1).toFloat() / 2
                 p.color = 0x1A15181D
                 c.drawRoundRect(rect, h / 2, h / 2, p)
                 p.style = Paint.Style.FILL
-                p.color = color(tint)
-                c.drawCircle(left + pad + dot, bottom - h / 2, dot, p)
-                val base = bottom - h / 2 + dp(4)
+                p.color = color(pin.tint)
+                c.drawCircle(left + pad + dot, pin.y, dot, p)
+                val base = pin.y + dp(4)
                 var x = left + pad + dot * 2 + dp(6)
+                p.textAlign = Paint.Align.LEFT
                 p.typeface = Typeface.DEFAULT
                 p.color = color(R.color.ivi_text_secondary)
-                c.drawText(seat.label, x, base, p)
-                x += whoW + dp(5)
+                c.drawText(pin.seat.label, x, base, p)
+                x += pin.whoW + dp(5)
                 p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                p.color = color(if (occupied) R.color.ivi_text_primary else R.color.ivi_text_tertiary)
-                c.drawText(state, x, base, p)
+                p.color = color(if (pin.occupied) R.color.ivi_text_primary else R.color.ivi_text_tertiary)
+                c.drawText(pin.state, x, base, p)
             }
         }
     }

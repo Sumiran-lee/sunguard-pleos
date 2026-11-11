@@ -1,14 +1,30 @@
 package com.example.hyundai_sun.model3d
 
-/** Bounds keep cockpit gestures inside the cabin; zoom changes the lens, not the eye point. */
+/**
+ * 터치는 "장면을 잡아 끈다". 손가락 밑의 점이 손가락을 따라오게 한다.
+ * - 실내(운전석·LOUNGE): 눈은 고정, 시선이 돈다. 오른쪽으로 끌면 장면이 오른쪽으로 오도록 시선은 왼쪽으로.
+ *   회전량은 렌즈 화각/화면 높이라서 손가락 밑 점이 그대로 붙어 다닌다.
+ * - 외관 궤도: 차를 잡고 돌리듯 오른쪽으로 끌면 차의 가까운 면이 오른쪽으로 간다.
+ */
 object CameraMotion {
     data class Pose(val yaw: Float = 0f, val pitch: Float = 0f, val zoom: Float = 1f)
-    fun drag(camera: Camera, pose: Pose, dxDp: Float, dyDp: Float): Pose {
+
+    /** CameraRig 의 실내 기본 화각과 같아야 한다. */
+    fun baseFov(camera: Camera): Float = when (camera) { Camera.LOUNGE -> 84f; Camera.DRIVER -> 74f; else -> 30f }
+
+    fun drag(camera: Camera, pose: Pose, dxDp: Float, dyDp: Float, viewHeightDp: Float = 0f): Pose {
         val inside = camera == Camera.DRIVER || camera == Camera.LOUNGE
+        if (inside) {
+            val k = if (viewHeightDp > 1f) (baseFov(camera) / pose.zoom.coerceIn(0.70f, 1.90f)) / viewHeightDp else 0.15f
+            return pose.copy(
+                yaw = (pose.yaw + dxDp * k).coerceIn(-110f, 110f),
+                pitch = (pose.pitch + dyDp * k).coerceIn(-45f, 65f),
+            )
+        }
         val yaw = pose.yaw - dxDp * 0.25f
         return pose.copy(
-            yaw = if (inside) yaw.coerceIn(-110f, 110f) else (yaw + 540f).mod(360f) - 180f,
-            pitch = (pose.pitch + dyDp * 0.20f).coerceIn(if (inside) -45f else -28f, if (inside) 65f else 35f),
+            yaw = (yaw + 540f).mod(360f) - 180f,
+            pitch = (pose.pitch + dyDp * 0.20f).coerceIn(-28f, 35f),
         )
     }
     fun scale(pose: Pose, factor: Float): Pose = if (!factor.isFinite() || factor <= 0f) pose else pose.copy(zoom = (pose.zoom * factor).coerceIn(0.70f, 1.90f))

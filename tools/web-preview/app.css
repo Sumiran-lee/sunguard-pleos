@@ -59,12 +59,19 @@ canvas.gl { position: absolute; inset: 0; width: 100%; height: 100%; display: bl
 .card { border-radius: 20px; background: var(--bg); overflow: hidden; }
 .card3d { background: var(--card3d); }
 .chip { background: rgba(255,255,255,.95); border-radius: 12px; box-shadow: var(--elev-2); }
-.info { left: 14px; top: 14px; width: 380px; padding: 12px 16px; }
+.info { left: 14px; top: 14px; padding: 6px 0 0 14px; }
+.info .tipchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tipchip { display: inline-flex; align-items: center; height: 32px; padding: 0 14px 0 11px; border-radius: 16px; background: rgba(255,255,255,.95); box-shadow: var(--elev-2); font-size: 14px; white-space: nowrap; }
+.tipchip { min-width: 0; }
+.tipchip > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tipchip.more { color: var(--t2); font-weight: 500; padding: 0 12px; }
+.tipchip svg { width: 18px; height: 18px; margin-right: 7px; flex: none; }
 .info .clock { font-size: 26px; font-weight: 300; }
 .info .state { font-size: 16px; font-weight: 500; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.info hr { border: 0; height: 1px; background: var(--divider); margin: 12px 0 0; }
+.info hr { border: 0; height: 1px; background: var(--divider); margin: 12px 0 8px; }
 .info .sect { font-size: 13px; color: var(--t3); font-weight: 500; letter-spacing: .03em; margin: 10px 0 6px; }
-.info .brief { font-size: 14px; font-weight: 500; color: var(--direct); margin-bottom: 8px; }
+.info .brief { font-size: 14px; font-weight: 500; color: var(--direct); margin-top: 4px; max-width: var(--text-w); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info > div:first-child { max-width: var(--text-w); }
 .tip { display: flex; align-items: center; font-size: 14px; margin: 5px 0; }
 .tip svg { width: 18px; height: 18px; margin-right: 10px; flex: none; }
 
@@ -134,14 +141,18 @@ svg.overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-e
 .sheet-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
 .sect-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 500; margin: 18px 0 10px; }
 .sect-head .t3 { font-size: 13px; font-weight: 400; }
-.roofmap { display: flex; gap: 10px; align-items: stretch; }
-.rowlab { display: flex; flex-direction: column; justify-content: space-around; font-size: 12px; color: var(--t3); width: 34px; text-align: right; }
-.roof-controls { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; border-radius: 22px 22px 16px 16px; background: #15181D; }
-.roofcell { height: 46px; border-radius: 10px; background: #2A2F37; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: #3E6AE1; cursor: pointer; }
-.roofcell:first-child { border-top-left-radius: 17px; } .roofcell:nth-child(2) { border-top-right-radius: 17px; }
-.roofcell.clear { background: linear-gradient(180deg, #CFE4F6, #A9CBEA); color: #1E3C6E; }
-.quick { display: flex; gap: 8px; margin: 10px 0 0 44px; }
-.quick span { flex: 1; height: 36px; border-radius: 18px; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; cursor: pointer; }
+.roofmap { display: flex; gap: 16px; align-items: center; }
+/* 실차 설정 화면의 세로 루프 그림: 검은 테두리 안 한 장의 유리, 앞→뒤 가로 띠 6줄 */
+.roof-glass { position: relative; width: 124px; height: 196px; flex: none; padding: 7px; border-radius: 30px 30px 14px 14px; background: #1B1E23; }
+.roof-glass .front { position: absolute; left: 50%; top: 1px; margin-left: -5px; border: 5px solid transparent; border-bottom-color: #8E949C; border-top: 0; }
+.roof-controls { height: 100%; display: flex; flex-direction: column; border-radius: 24px 24px 9px 9px; overflow: hidden; }
+.roofcell { flex: 1; cursor: pointer; background: linear-gradient(180deg, #F7F8FA, #E2E5EA); box-shadow: inset 0 -1px 0 rgba(0,0,0,.2); }
+.roofcell:last-child { box-shadow: none; }
+.roofcell.clear { background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.22) 45%, rgba(255,255,255,0) 60%), linear-gradient(135deg, #55606E, #262B33); }
+.roof-side { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.roof-side > span { height: 44px; border-radius: 22px; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; cursor: pointer; }
+.roof-side .autorow { margin: 6px 0 0; }
+.roof-hint { font-size: 12px; margin-top: 8px; }
 .chips { display: flex; gap: 8px; }
 .bchip { flex: 1; height: 44px; border-radius: 22px; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; cursor: pointer; }
 .bchip.on { background: #15181D; color: #fff; }

@@ -25,7 +25,7 @@ class CameraGestures(
             MotionEvent.ACTION_MOVE -> {
                 if (!scale.isInProgress && event.pointerCount == 1 && !scaled && camera() != Camera.TOP) {
                     val density = view.resources.displayMetrics.density
-                    apply(CameraMotion.drag(camera(), pose(), (event.x - x) / density, (event.y - y) / density))
+                    apply(CameraMotion.drag(camera(), pose(), (event.x - x) / density, (event.y - y) / density, view.height / density))
                 }
                 x = event.x; y = event.y
             }

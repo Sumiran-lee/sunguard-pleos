@@ -43,10 +43,11 @@ class GrandeurSunCareTest {
     fun roofZonesAreSixAndCoverTheGlass() {
         val roof = car.roofGlass!!
         assertEquals(6, RoofZone.entries.size)
-        assertEquals(RoofZone.FRONT_LEFT, roof.zoneAt(roof.frontX - 0.01, 0.2))
-        assertEquals(RoofZone.FRONT_RIGHT, roof.zoneAt(roof.frontX - 0.01, -0.2))
-        assertEquals(RoofZone.REAR_LEFT, roof.zoneAt(roof.rearX + 0.01, 0.2))
-        assertEquals(RoofZone.MID_RIGHT, roof.zoneAt((roof.frontX + roof.rearX) / 2, -0.3))
+        // 실차처럼 앞에서 뒤로 가로 띠 6줄, 줄마다 좌우 전체
+        assertEquals(RoofZone.ROW_1, roof.zoneAt(roof.frontX - 0.01, 0.2))
+        assertEquals(RoofZone.ROW_1, roof.zoneAt(roof.frontX - 0.01, -0.2))
+        assertEquals(RoofZone.ROW_6, roof.zoneAt(roof.rearX + 0.01, 0.2))
+        assertEquals(RoofZone.ROW_4, roof.zoneAt((roof.frontX + roof.rearX) / 2 - 0.01, -0.3))
         assertNull(roof.zoneAt(roof.frontX + 0.05, 0.0))
         assertNull(roof.zoneAt(0.0, roof.halfWidth + 0.05))
     }
@@ -64,11 +65,12 @@ class GrandeurSunCareTest {
     fun onlyTheZoneAboveTheOccupantNeedsToBeOpaque() {
         // 운전자만 탔을 때 머리 위 해: 운전석 위(앞 왼쪽) 구역만 막으면 된다.
         val p = plan(80.0, 180.0, setOf(Seat.DRIVER))
-        assertEquals(setOf(RoofZone.FRONT_LEFT), p.roofBlock)
+        // 6줄 중 운전석 머리 위의 한두 줄만 막는다
+        assertTrue(p.roofBlock.size in 1..2 && p.roofBlock.all { it.row <= 2 })
         val after = CabinSunModel.evaluate(car, SunPosition(80.0, 180.0), 0.0, setOf(Seat.DRIVER), shades = p.shades).seats
         assertEquals(SunExposure.SHADE, after[Seat.DRIVER]!!.exposure)
         // 막지 않은 구역은 투명하게 남는다.
-        assertEquals(RoofZone.entries.toSet() - RoofZone.FRONT_LEFT, p.shades.clearRoof)
+        assertEquals(RoofZone.entries.toSet() - p.roofBlock, p.shades.clearRoof)
     }
 
     @Test
@@ -79,7 +81,7 @@ class GrandeurSunCareTest {
         assertTrue(p.actions.any { it.kind == SunCareAction.Kind.CLEAR })
         // 고도 20°면 반대쪽에 앉은 사람 얼굴로 지붕 유리를 지난 빛이 닿는다. 그 구역만 막는다.
         val higher = plan(20.0, 270.0, setOf(Seat.PASSENGER))
-        assertEquals(setOf(RoofZone.FRONT_LEFT), higher.roofBlock)
+        assertTrue(higher.roofBlock.size in 1..2 && higher.roofBlock.all { it.row <= 2 })
     }
 
     @Test

@@ -21,7 +21,8 @@ import kotlin.math.roundToInt
 
 /**
  * 시각 모드의 실내 설정 시트(화면에 그린 실내만 바뀐다. 실제 차량 제어 아님).
- * 스마트 비전 루프는 위에서 본 지붕 도식(2열 × 3행)을 눌러 구역마다 투명/불투명, 후석 블라인드는 알약 칩, 앰비언트는 색 점.
+ * 스마트 비전 루프는 실차 설정 화면처럼 세로 루프 그림(앞→뒤 가로 띠 6줄)과 '모두 투명하게/불투명하게',
+ * 전동 커튼(후석 도어 좌우·후면)은 알약 칩, 앰비언트 무드램프는 색 점.
  * 웹 미리보기(tools/web-preview/app.html?screen=visual&settings=1)와 같은 배치다.
  */
 class CabinControlsView(context: Context, private val changed: (SunShades, Int, Boolean) -> Unit) : LinearLayout(context) {
@@ -46,26 +47,25 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
         elevation = dp(8).toFloat()
         addView(text("실내", 20f, IconButton.INK, bold = true))
 
+        // 스마트 비전 루프: 차 설정 화면처럼 왼쪽 세로 루프 그림(가로 띠 6줄), 오른쪽 '모두 투명하게 / 모두 불투명하게'
         section("스마트 비전 루프", roofCount)
-        addView(LinearLayout(context).apply {
+        val roofRow = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        roofRow.addView(roof, LayoutParams(dp(124), dp(196)).apply { marginEnd = dp(16) })
+        val side = LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        side.addView(pill("모두 투명하게") { auto = false; set(current.copy(clearRoof = RoofZone.entries.toSet())) }, LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
+        side.addView(pill("모두 불투명하게") { auto = false; set(current.copy(clearRoof = emptySet())) }, LayoutParams(-1, dp(44)).apply { bottomMargin = dp(14) })
+        side.addView(LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(caption().apply { text = "햇빛이 드는 구역만 자동으로 불투명"; }, LayoutParams(0, -2, 1f))
+            addView(caption().apply { text = "빛에 따라\n자동"; setLineSpacing(0f, 1.1f) }, LayoutParams(0, -2, 1f))
             addView(autoSwitch, LayoutParams(-2, dp(40)))
-        }, LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        val map = LinearLayout(context).apply { orientation = HORIZONTAL }
-        val rows = LinearLayout(context).apply { orientation = VERTICAL }
-        listOf("앞", "가운데", "뒤").forEach { rows.addView(caption().apply { text = it; gravity = Gravity.END or Gravity.CENTER_VERTICAL }, LayoutParams(dp(34), 0, 1f)) }
-        map.addView(rows, LayoutParams(dp(34), dp(162)).apply { marginEnd = dp(10) })
-        map.addView(roof, LayoutParams(0, dp(162), 1f))
-        addView(map)
-        val quick = LinearLayout(context).apply { orientation = HORIZONTAL }
-        quick.addView(pill("모두 투명") { auto = false; set(current.copy(clearRoof = RoofZone.entries.toSet())) }, LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(8) })
-        quick.addView(pill("모두 불투명") { auto = false; set(current.copy(clearRoof = emptySet())) }, LayoutParams(0, dp(36), 1f))
-        addView(quick, LayoutParams(-1, -2).apply { setMargins(dp(44), dp(10), 0, 0) })
+        })
+        roofRow.addView(side, LayoutParams(0, -2, 1f))
+        addView(roofRow)
+        addView(caption().apply { text = "줄을 눌러 하나씩 바꿀 수 있어요" ; textSize = 12f }, LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
-        section("후석 블라인드", null)
+        section("전동 커튼", null)
         val chips = LinearLayout(context).apply { orientation = HORIZONTAL }
-        listOf(Curtain.REAR_LEFT_DOOR to "왼쪽 문", Curtain.REAR_RIGHT_DOOR to "오른쪽 문", Curtain.REAR_GLASS to "뒤 유리").forEachIndexed { i, (curtain, name) ->
+        listOf(Curtain.REAR_LEFT_DOOR to "왼쪽 도어", Curtain.REAR_RIGHT_DOOR to "오른쪽 도어", Curtain.REAR_GLASS to "후면").forEachIndexed { i, (curtain, name) ->
             val chip = pill(name) {
                 val closed = current.closedCurtains.toMutableSet()
                 if (!closed.add(curtain)) closed.remove(curtain)
@@ -76,7 +76,7 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
         }
         addView(chips)
 
-        section("앰비언트", ambientName)
+        section("앰비언트 무드램프", ambientName)
         val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         AMBIENT.forEachIndexed { i, (name, rgb) ->
             val dot = Dot(rgb).apply {
@@ -106,75 +106,82 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
 
     private fun refresh() {
         rendered = true
-        roofCount.text = (if (auto) "자동 · " else "수동 · ") + "투명 ${current.clearRoof.size} / 6"
+        roofCount.text = (if (auto) "자동 · " else "수동 · ") + "투명 ${current.clearRoof.size} / 6줄"
         autoSwitch.on = auto
         roof.invalidate()
-        roof.contentDescription = "스마트 비전 루프, 투명 ${current.clearRoof.size}구역"
+        roof.contentDescription = "스마트 비전 루프, 6줄 중 투명 ${current.clearRoof.size}줄"
         for ((curtain, chip) in blindChips) {
             val closed = curtain in current.closedCurtains
             chip.background = round(if (closed) IconButton.INK else SURFACE, 22)
             chip.setTextColor(if (closed) 0xFFFFFFFF.toInt() else IconButton.INK)
             chip.isSelected = closed
-            chip.contentDescription = "${curtain.label} 블라인드 ${if (closed) "닫힘" else "열림"}"
+            chip.contentDescription = "${curtain.label} ${if (closed) "닫힘" else "열림"}"
         }
         ambientName.text = AMBIENT.firstOrNull { it.second == ambient }?.first ?: ""
         dots.forEach { (rgb, v) -> v.isSelected = rgb == ambient; v.invalidate() }
     }
 
-    /** 위에서 본 지붕: 검은 틀 안에 2열 × 3행 유리. 투명 구역은 하늘색, 불투명은 짙은 회색. */
+    /**
+     * 위에서 본 루프(위가 앞). 실차 설정 화면 그림처럼 한 장의 유리에 가로 띠 6줄.
+     * 불투명 = 우윳빛 무광 유리, 투명 = 하늘이 비치는 짙은 유리. 줄을 누르면 그 줄만 바뀐다.
+     */
     private inner class RoofMap : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER; textSize = sp(13f); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
         private val rect = RectF()
-        private val cells = Array(6) { RectF() }
+        private val glass = android.graphics.Path()
+        private val bands = Array(RoofZone.entries.size) { RectF() }
 
         init {
             isClickable = true; isFocusable = true
         }
 
-        private fun zone(row: Int, left: Boolean) = RoofZone.entries.first { it.row == row && it.left == left }
-
         override fun onDraw(c: Canvas) {
             val w = width.toFloat()
             val h = height.toFloat()
-            p.shader = null; p.color = IconButton.INK
+            val frame = dp(7).toFloat()
+            // 차 지붕 테두리(검은 프레임): 앞이 더 둥근 모서리
+            p.shader = null; p.style = Paint.Style.FILL; p.color = 0xFF1B1E23.toInt()
             rect.set(0f, 0f, w, h)
-            c.drawRoundRect(rect, dp(22).toFloat(), dp(22).toFloat(), p)
-            val pad = dp(6).toFloat()
-            val gap = dp(4).toFloat()
-            val cw = (w - 2 * pad - gap) / 2
-            val ch = (h - 2 * pad - 2 * gap) / 3
-            for (row in 0..2) for (col in 0..1) {
-                // 화면 왼쪽 열 = 차 왼쪽(운전석) 구역
-                val z = zone(row, col == 0)
-                val clear = z in current.clearRoof
-                val cell = cells[row * 2 + col]
-                cell.set(pad + col * (cw + gap), pad + row * (ch + gap), pad + col * (cw + gap) + cw, pad + row * (ch + gap) + ch)
-                p.shader = if (clear) LinearGradient(0f, cell.top, 0f, cell.bottom, 0xFFCFE4F6.toInt(), 0xFFA9CBEA.toInt(), Shader.TileMode.CLAMP) else null
-                p.color = if (clear) 0xFFFFFFFF.toInt() else 0xFF2A2F37.toInt()
-                val rr = dp(if (row == 0) 14 else 10).toFloat()
-                c.drawRoundRect(cell, rr, rr, p)
-                if (row == 0) {
-                    // 앞줄 바깥 위 모서리만 더 둥글게(지붕 앞 끝): 아래쪽 모서리를 덮어 보통 반지름으로
-                    val small = dp(10).toFloat()
-                    rect.set(cell.left, cell.centerY(), cell.right, cell.bottom)
-                    c.drawRoundRect(rect, small, small, p)
-                }
-                if (clear) {
-                    t.color = 0xFF1E3C6E.toInt()
-                    c.drawText("투명", cell.centerX(), cell.centerY() - (t.ascent() + t.descent()) / 2, t)
-                }
+            val outer = floatArrayOf(dp(30).toFloat(), dp(30).toFloat(), dp(30).toFloat(), dp(30).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat(), dp(14).toFloat())
+            glass.reset(); glass.addRoundRect(rect, outer, android.graphics.Path.Direction.CW)
+            c.drawPath(glass, p)
+            rect.set(frame, frame, w - frame, h - frame)
+            val inner = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(9).toFloat(), dp(9).toFloat(), dp(9).toFloat(), dp(9).toFloat())
+            glass.reset(); glass.addRoundRect(rect, inner, android.graphics.Path.Direction.CW)
+            c.save()
+            c.clipPath(glass)
+            val n = RoofZone.entries.size
+            val bh = (h - 2 * frame) / n
+            for (zone in RoofZone.entries) {
+                val i = zone.row
+                val b = bands[i]
+                b.set(frame, frame + i * bh, w - frame, frame + (i + 1) * bh)
+                val clear = zone in current.clearRoof
+                p.shader = if (clear) LinearGradient(b.left, b.top, b.right, b.bottom, 0xFF55606E.toInt(), 0xFF262B33.toInt(), Shader.TileMode.CLAMP)
+                else LinearGradient(b.left, b.top, b.left, b.bottom, 0xFFF7F8FA.toInt(), 0xFFE2E5EA.toInt(), Shader.TileMode.CLAMP)
+                c.drawRect(b, p)
             }
             p.shader = null
+            // 투명한 줄에만 비치는 하늘 반사(대각선 하이라이트)
+            p.shader = LinearGradient(0f, 0f, w, h, intArrayOf(0x00FFFFFF, 0x38FFFFFF, 0x00FFFFFF), floatArrayOf(0.25f, 0.42f, 0.6f), Shader.TileMode.CLAMP)
+            for (zone in RoofZone.entries) if (zone in current.clearRoof) c.drawRect(bands[zone.row], p)
+            p.shader = null
+            // 띠 사이 이음선
+            p.color = 0x33000000
+            for (i in 1 until n) c.drawRect(frame, frame + i * bh - dp(1) / 2f, w - frame, frame + i * bh + dp(1) / 2f, p)
+            c.restore()
+            // 앞 표시
+            p.color = 0xFF8E949C.toInt()
+            val cx = w / 2
+            val path = android.graphics.Path().apply { moveTo(cx, frame * 0.25f); lineTo(cx - dp(5), frame * 0.25f + dp(5)); lineTo(cx + dp(5), frame * 0.25f + dp(5)); close() }
+            c.drawPath(path, p)
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             if (e.actionMasked == MotionEvent.ACTION_UP) {
-                val i = cells.indexOfFirst { it.contains(e.x, e.y) }
+                val i = bands.indexOfFirst { e.y >= it.top && e.y < it.bottom && e.x >= 0 && e.x <= width }
                 if (i >= 0) {
-                    val z = zone(i / 2, i % 2 == 0)
+                    val z = RoofZone.entries[i]
                     auto = false
                     val clear = current.clearRoof.toMutableSet()
                     if (!clear.add(z)) clear.remove(z)
