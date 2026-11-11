@@ -1,0 +1,92 @@
+[
+  {
+    "name": "main-exterior",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "main-cabin",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "main-seats",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-chase",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-driver",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-lounge-settings",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-tunnel",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-cabin",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-hu",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  },
+  {
+    "name": "visual-short",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 846225
+  }
+]

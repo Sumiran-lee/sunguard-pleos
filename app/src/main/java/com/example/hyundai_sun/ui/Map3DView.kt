@@ -362,7 +362,41 @@ class Map3DView @JvmOverloads constructor(
     }
 
     /** 차: 실제보다 크게(보이도록) 그린 흰 차체 + 파란 진행 표시. */
+    private val spriteReady: () -> Unit = { invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); CarSprite.listen(spriteReady) }
+    override fun onDetachedFromWindow() { CarSprite.unlisten(spriteReady); super.onDetachedFromWindow() }
+    private val spritePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val spriteRect = android.graphics.RectF()
+
+    /**
+     * 내 차: 우리가 만든 그랜저 모델을 지도 카메라와 같은 각도로 그린 그림. 아직 준비 전이면 예전 상자.
+     * 지도 축척으로는 점보다 작아 [CAR_LENGTH_M] 처럼 키워서 그린다.
+     */
     private fun drawCar(canvas: Canvas) {
+        val sprite = CarSprite.get(if (drivingMode) CarSprite.Kind.DRIVE else CarSprite.Kind.PLAN)
+        if (sprite != null && !sprite.isRecycled) {
+            val length = if (drivingMode) 22.0 else CAR_LENGTH_M
+            val k = length / 5.035 // 실제 차 길이 대비 키운 배율
+            val a = FloatArray(3)
+            val b = FloatArray(3)
+            val c = FloatArray(3)
+            if (!project(-k * 0.95, 0.0, 0.0, a) || !project(k * 0.95, 0.0, 0.0, b) || !project(0.0, CarSprite.CENTRE.x * k, CarSprite.CENTRE.z * k, c)) return
+            // 지도에서 차 폭 1.9 m 가 차지하는 화면 px → 그림 배율
+            val perMeter = kotlin.math.hypot((b[0] - a[0]).toDouble(), (b[1] - a[1]).toDouble()).toFloat() / 1.9f
+            val scale = perMeter / CarSprite.pixelsPerMeter(if (drivingMode) CarSprite.Kind.DRIVE else CarSprite.Kind.PLAN)
+            val w = sprite.width * scale
+            val h = sprite.height * scale
+            // 바닥 접지 그림자
+            val shadow = FloatArray(3)
+            project(0.0, 0.0, 0.0, shadow)
+            fill.shader = RadialGradient(shadow[0], shadow[1], w * 0.42f, Color.argb(0x30, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            canvas.drawCircle(shadow[0], shadow[1], w * 0.42f, fill)
+            fill.shader = null
+            spriteRect.set(c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2)
+            spritePaint.alpha = if (inTunnel) 0xC8 else 0xFF
+            canvas.drawBitmap(sprite, null, spriteRect, spritePaint)
+            return
+        }
         val l = (if (drivingMode) 22.0 else CAR_LENGTH_M) / 2
         val w = (if (drivingMode) 9.0 else CAR_WIDTH_M) / 2
         val hgt = if (drivingMode) 5.0 else CAR_HEIGHT_M

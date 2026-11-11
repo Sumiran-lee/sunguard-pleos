@@ -16,7 +16,72 @@ data class SidePoint(val x: Double, val z: Double)
  * 옆창 한 장의 앞뒤 범위. 창 사이 빈 곳은 필러(기둥)라 빛이 막힌다.
  * 맨 앞 창의 앞쪽 끝은 앞유리 경사(A필러)가 정하므로 frontX를 넉넉히 둔다.
  */
-data class SideGlass(val rearX: Double, val frontX: Double, val row: Int)
+data class SideGlass(
+    val rearX: Double,
+    val frontX: Double,
+    val row: Int,
+    /** 문이 아니라 차체에 붙은 고정 유리(쿼터·오페라 글라스). 도어커튼이 가리지 못한다. */
+    val quarter: Boolean = false,
+)
+
+/**
+ * 스마트 비전 루프의 한 구역. 실제 차처럼 앞에서 뒤로 6줄, 줄마다 차 폭 전체.
+ * (더 뉴 그랜저 설정 화면의 루프 그림도 가로 띠 6개다.)
+ */
+enum class RoofZone(val row: Int, val label: String) {
+    ROW_1(0, "1번째 줄"),
+    ROW_2(1, "2번째 줄"),
+    ROW_3(2, "3번째 줄"),
+    ROW_4(3, "4번째 줄"),
+    ROW_5(4, "5번째 줄"),
+    ROW_6(5, "6번째 줄"),
+}
+
+/**
+ * 구역별로 투명/불투명을 바꿀 수 있는 지붕 유리.
+ * 구역 배치는 공개 시연 영상·설정 화면의 가로 띠 6줄을 따른다. 띠 너비는 같다고 가정한다.
+ */
+data class RoofGlass(val frontX: Double, val rearX: Double, val halfWidth: Double) {
+    /** 지붕면의 (x, y)가 속한 구역. 유리 밖(지붕 테두리)이면 null. */
+    fun zoneAt(x: Double, y: Double): RoofZone? {
+        if (x > frontX || x < rearX || kotlin.math.abs(y) > halfWidth) return null
+        val row = (((frontX - x) / (frontX - rearX)) * ROWS).toInt().coerceIn(0, ROWS - 1)
+        return RoofZone.entries[row]
+    }
+
+    /** 구역의 앞뒤 범위 (rearX, frontX). */
+    fun rowRange(row: Int): Pair<Double, Double> {
+        val step = (frontX - rearX) / ROWS
+        return (frontX - step * (row + 1)) to (frontX - step * row)
+    }
+
+    companion object {
+        const val ROWS = 6
+    }
+}
+
+/** 전동 커튼. */
+enum class Curtain(val label: String) {
+    REAR_LEFT_DOOR("2열 왼쪽 도어커튼"),
+    REAR_RIGHT_DOOR("2열 오른쪽 도어커튼"),
+    REAR_GLASS("뒷면 커튼"),
+}
+
+/**
+ * 햇빛 가리개 상태. 기본값은 지붕 전체 불투명, 커튼 모두 열림.
+ * (스마트 비전 루프는 시동을 끄면 불투명으로 돌아간다.)
+ */
+data class SunShades(
+    /** 투명하게 둔 지붕 구역. */
+    val clearRoof: Set<RoofZone> = emptySet(),
+    /** 닫은(올린) 커튼. */
+    val closedCurtains: Set<Curtain> = emptySet(),
+) {
+    companion object {
+        val NONE = SunShades()
+        val ROOF_CLEAR = SunShades(clearRoof = RoofZone.entries.toSet())
+    }
+}
 
 /**
  * 햇빛 판정에 필요한 실내 형상.
@@ -58,6 +123,11 @@ data class VehicleGeometry(
     val glassRoof: Boolean = false,
     /** 전기차면 고속도로 통행료 감면 대상. */
     val electric: Boolean = false,
+    /** 구역별 투명도 조절 지붕 유리(스마트 비전 루프). 없으면 null. */
+    val roofGlass: RoofGlass? = null,
+    /** 2열 전동식 도어커튼, 뒷면 전동식 커튼 유무. */
+    val rearDoorCurtains: Boolean = false,
+    val rearCurtain: Boolean = false,
 ) {
     val seats: List<Seat> get() = Seat.entries.filter { it in eyes }
 
@@ -234,8 +304,50 @@ object VehicleGeometries {
     // 공식 제원 (국내 판매 2025~26년형 기준, mm)
     val AVANTE = estimate("아반떼", Body.SEDAN, 4710, 1825, 1420, 2720)
     val SONATA = estimate("쏘나타", Body.SEDAN, 4910, 1860, 1445, 2840)
-    /** 그랜저 (2026 더 뉴 그랜저): 스마트 비전 루프(앞뒤 6칸 PDLC 유리 지붕), 뒷좌석 양쪽 전동 도어 커튼. 우리 앱 기본 차종. */
-    val GRANDEUR = estimate("그랜저", Body.SEDAN, 5035, 1880, 1460, 2895).copy(glassRoof = true)
+
+    /**
+     * 현대 더 뉴 그랜저 (GN11, 27FL). 이 앱의 기준 차량.
+     * 제원: 전장 5,035 / 전폭 1,880 / 전고 1,460 / 축거 2,895 mm.
+     * 창 경계는 공식 360도 외관 사진의 측면 프레임에서 잰 값이다
+     * (앞범퍼 기준: 카울 1.40m, 앞유리 위 끝 2.18m, B필러 2.70~2.81m, 뒷문 유리 끝 3.55m,
+     *  오페라 글라스 끝 4.17m, 뒷유리 3.75~4.55m). 눈 위치는 일반적인 대형 세단 비율로 잡았다.
+     * 스마트 비전 루프(6구역), 2열 전동식 도어커튼, 뒷면 전동식 커튼이 있다.
+     */
+    val GRANDEUR = VehicleGeometry(
+        name = "그랜저",
+        overallHeight = 1.460,
+        overallLength = 5.035,
+        overallWidth = 1.880,
+        frontBumperX = 2.45,
+        eyes = mapOf(
+            Seat.DRIVER to Vec3(0.0, 0.37, 1.15),
+            Seat.PASSENGER to Vec3(0.0, -0.37, 1.15),
+            Seat.REAR_LEFT to Vec3(-0.93, 0.39, 1.13),
+            Seat.REAR_CENTER to Vec3(-0.93, 0.0, 1.11),
+            Seat.REAR_RIGHT to Vec3(-0.93, -0.39, 1.13),
+        ),
+        glassHalfWidth = 0.735,
+        beltlineZ = 1.04,
+        roofZ = 1.37,
+        windshieldBottom = SidePoint(1.05, 1.03),
+        windshieldTop = SidePoint(0.27, 1.37),
+        rearGlassTop = SidePoint(-1.30, 1.35),
+        rearGlassBottom = SidePoint(-2.10, 1.08),
+        aPillarWidthOnWindshield = 0.08,
+        aPillarWidthOnSide = 0.10,
+        sideGlass = listOf(
+            SideGlass(rearX = -0.25, frontX = 9.0, row = 1), // 앞문 유리 (B필러 -0.25 ~ -0.36)
+            SideGlass(rearX = -1.10, frontX = -0.36, row = 2), // 뒷문 유리
+            SideGlass(rearX = -1.72, frontX = -1.14, row = 2, quarter = true), // 오페라 글라스
+        ),
+        rearPillarWidthOnRearGlass = 0.12,
+        roofGlass = RoofGlass(frontX = 0.12, rearX = -1.14, halfWidth = 0.50),
+        rearDoorCurtains = true,
+        rearCurtain = true,
+    )
+
+    /** 사용자 차량. 이 앱은 더 뉴 그랜저 전용으로 동작한다. */
+    val DEFAULT: VehicleGeometry get() = GRANDEUR
     val TUCSON = estimate("투싼", Body.SUV, 4630, 1865, 1665, 2755)
     val SANTA_FE = estimate("싼타페", Body.SUV, 4830, 1900, 1720, 2815)
     val PALISADE = estimate("팰리세이드", Body.SUV, 5060, 1980, 1805, 2970, second = TWO_SEATS, third = THREE_SEATS_3RD)

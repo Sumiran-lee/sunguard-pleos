@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,6 +10,13 @@ plugins {
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+
+// A baked mesh is used only when its source fingerprint matches this APK.
+val modelSources = (fileTree("src/main/java/com/example/hyundai_sun/model3d") { include("*.kt") }.files +
+    file("src/main/java/com/example/hyundai_sun/cabin/VehicleGeometry.kt")).sortedBy { it.name }
+val modelDigest = MessageDigest.getInstance("SHA-256")
+modelSources.forEach { modelDigest.update(it.readBytes()) }
+val modelRevision = modelDigest.digest().joinToString("") { "%02x".format(it) }
 
 android {
     namespace = "com.example.hyundai_sun"
@@ -24,6 +32,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "GRANDEUR_MODEL_REVISION", "\"$modelRevision\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "MAP_TILE_URL", "\"${localProperties.getProperty("mapTileUrl", "")}\"")
@@ -64,4 +73,16 @@ dependencies {
     implementation("ai.pleos.playground:TextToSpeech:3.3.1")
     implementation("ai.pleos.playground:NaviHelper:3.0.5")
     implementation("org.osmdroid:osmdroid-android:6.1.20") // 지도 표시 (타일 주소는 local.properties의 mapTileUrl)
+}
+
+// These opt-in tests produce review files/assets even when source inputs are unchanged.
+tasks.withType<Test>().configureEach {
+    val bake = providers.environmentVariable("GRANDEUR_BAKE").orElse("")
+    val web = providers.environmentVariable("GRANDEUR_WEB").orElse("")
+    val preview = providers.environmentVariable("GRANDEUR_PREVIEW").orElse("")
+    inputs.property("grandeurBake", bake)
+    inputs.property("grandeurWeb", web)
+    inputs.property("grandeurPreview", preview)
+    inputs.property("grandeurPreviewOnly", providers.environmentVariable("GRANDEUR_PREVIEW_ONLY").orElse(""))
+    outputs.upToDateWhen { bake.get().isEmpty() && web.get().isEmpty() && preview.get().isEmpty() }
 }

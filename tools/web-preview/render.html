@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>3D 단독</title>
+<style>html,body{margin:0;background:#fff}canvas{display:block}#log{position:fixed;left:8px;bottom:8px;font:12px monospace;color:#c00}</style></head>
+<body><canvas id="c"></canvas><div id="log"></div>
+<script src="grandeur.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const c = document.getElementById('c');
+c.style.width = (q.get('w') || 900) + 'px'; c.style.height = (q.get('h') || 520) + 'px';
+document.body.style.background = q.get('bg') || '#fff';
+Grandeur.load('').then(() => {
+  const bad = Grandeur.check();
+  if (q.has('hide')) {
+    const hidden = q.get('hide').split(',');
+    const scene = Grandeur.data.scenes[q.get('scene') || 'exterior'];
+    scene.parts = scene.parts.filter(p => !hidden.some(n => Grandeur.data.index.parts[p.i].name.startsWith(n)));
+  }
+  if (q.has('flat')) {
+    const colors = {body:[1,0.2,0.4], 'body:top':[0.3,1,0.3], trim:[0,1,1], pillar:[0,0,1], gap:[1,0,0], under:[0.1,0.1,0.1]};
+    for (const p of Grandeur.data.scenes[q.get('scene') || 'exterior'].parts) {
+      const name = Grandeur.data.index.parts[p.i].name;
+      p.u.uKind = 3; p.u.uColor = colors[name] || [0.6,0.6,0.6]; p.u.uInside = p.u.uColor; p.u.uInsideKind = 3;
+    }
+  }
+  if (q.has('ids')) {
+    const inverse = target => { let lo=0,hi=60; for(let i=0;i<40;i++){ const mid=(lo+hi)/2,x=mid*.62,m=Math.pow(Math.min(1,(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14)),1/2.2); if(m<target)lo=mid;else hi=mid;}return (lo+hi)/2/2.6; };
+    for (const p of Grandeur.data.scenes[q.get('scene') || 'exterior'].parts) {
+      p.u.uKind=5; p.u.uEmit=1; p.alpha=1; p.u.uAlpha=1;
+      p.u.uColor=[inverse((p.i+1)/128),inverse(.4),inverse(.8)]; p.u.uInside=p.u.uColor; p.u.uInsideKind=5;
+    }
+  }
+  const v = new Grandeur.View(c, { scene: q.get('scene') || 'exterior', orbit: +(q.get('orbit') || 0), pitch: +(q.get('pitch') || 0), zoom: +(q.get('zoom') || 1) });
+  if (q.has('sun')) {
+    const [el, rel] = q.get('sun').split(',').map(Number), r = Math.PI / 180;
+    const dir = e => [Math.cos(e*r)*Math.cos(rel*r), -Math.cos(e*r)*Math.sin(rel*r), Math.sin(e*r)];
+    const g = Grandeur.data.scenes[v.opts.scene].globals; g.uSun = dir(el); g.uShadowDir = dir(Math.max(el, 0.2));
+  }
+  v.draw();
+  v.interactive();
+  document.getElementById('log').textContent = (bad.length ? 'RIG MISMATCH ' + bad.join(' ') : '') + (v.stencil ? '' : ' no-stencil') + ' depth=' + v.gl.getParameter(v.gl.DEPTH_BITS) + ' stencil=' + v.gl.getParameter(v.gl.STENCIL_BITS);
+  document.title = 'done';
+}).catch(e => { document.getElementById('log').textContent = e.message; });
+</script></body></html>

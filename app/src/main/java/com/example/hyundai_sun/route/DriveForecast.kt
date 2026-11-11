@@ -58,6 +58,9 @@ class DriveForecast(
     occupied: Set<Seat>,
 ) {
     private val occupied = occupied + Seat.DRIVER
+    private val tunnelLight by lazy { TunnelLightPredictor.forVehicle(route, geometry, this.occupied) }
+    fun ambientCue(distanceM: Double, clock: ZonedDateTime, speedMps: Float?, shades: com.example.hyundai_sun.cabin.SunShades = com.example.hyundai_sun.cabin.SunShades.NONE) =
+        tunnelLight.at(distanceM, clock, speedMps, shades)
 
     /** speedMps: 지금 차 속도. "N초 뒤" 안내는 계획 속도가 아니라 이 속도로 센다. */
     fun at(distanceM: Double, clock: ZonedDateTime, speedMps: Double? = null): DriveSnapshot {

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>참고 사진 카메라</title>
+<style>html,body{margin:0;background:transparent}canvas{display:block}#log{position:fixed;left:8px;bottom:8px;font:12px monospace;color:#c00}</style></head>
+<body><canvas id="c"></canvas><div id="log"></div>
+<script src="grandeur.js"></script>
+<script>
+// 공식 360° 사진(940x515, 60장)과 같은 카메라로 그린다: ref.html?frame=11[&scene=top][&k=2][&bg=%23eceef0]
+// 보정값: 턴테이블 중심 = 차 길이 중앙, 높이 0.729 m, 거리 20.5 m, 내려본 각 0.0286 rad, 축 거리에서 156.7 px/m. 프레임 56 이 정면, 6°씩.
+const q = new URLSearchParams(location.search);
+const c = document.getElementById('c');
+const k = +(q.get('k') || 1);
+c.style.width = 940 * k + 'px'; c.style.height = 515 * k + 'px';
+if (q.get('bg')) document.body.style.background = q.get('bg');
+Grandeur.load('').then(() => {
+  const frame = +(q.get('frame') || 11);
+  const az = q.has('az') ? +q.get('az') * Math.PI / 180 : (frame - 56) * 6 * Math.PI / 180, e = q.has('el') ? +q.get('el') * Math.PI / 180 : 0.0286, D = +(q.get('d') || 20.5);
+  const target = [2.45 - 2.5175, 0, 0.729];
+  const eye = [target[0] + D * Math.cos(e) * Math.cos(az), D * Math.cos(e) * Math.sin(az), target[2] + D * Math.sin(e)];
+  const fov = 2 * Math.atan(257.5 / (156.7 * D) * (+(q.get('zoom') || 1))) * 180 / Math.PI;
+  const v = new Grandeur.View(c, { scene: q.get('scene') || 'top', rig: { eye, target, up: [0, 0, 1], fov, near: 1, far: 80 } });
+  if (q.has('sun')) {
+    const [el, rel] = q.get('sun').split(',').map(Number), r = Math.PI / 180;
+    const dir = x => [Math.cos(x*r)*Math.cos(rel*r), -Math.cos(x*r)*Math.sin(rel*r), Math.sin(x*r)];
+    const g = Grandeur.data.scenes[v.opts.scene].globals; g.uSun = dir(el); g.uShadowDir = dir(Math.max(el, 12));
+  }
+  v.draw();
+  document.title = 'done';
+}).catch(e => { document.getElementById('log').textContent = e.message; });
+</script></body></html>

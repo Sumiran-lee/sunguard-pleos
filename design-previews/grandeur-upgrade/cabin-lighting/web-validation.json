@@ -1,0 +1,199 @@
+[
+  {
+    "name": "lounge",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "protected",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "warning",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "pre10",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "pre3",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "exit",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "interactive",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049,
+    "interaction": {
+      "before": {
+        "yaw": 0,
+        "pitch": 0,
+        "zoom": 1
+      },
+      "dragged": {
+        "yaw": -25,
+        "pitch": 12,
+        "zoom": 1
+      },
+      "pinched": {
+        "yaw": -25,
+        "pitch": 12,
+        "zoom": 1.3645833333333335
+      },
+      "reset": {
+        "yaw": 0,
+        "pitch": 0,
+        "zoom": 1
+      },
+      "roofChanged": true,
+      "blindClosed": true,
+      "blindVisible": true
+    }
+  },
+  {
+    "name": "driver-look",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "sun-left",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "sun-right",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "short-settings",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-exterior",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-rear",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-cabin",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-driver",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-main",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-main-cabin",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-main-top",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  },
+  {
+    "name": "reg-drive",
+    "rig": [],
+    "errors": [
+      0,
+      0
+    ],
+    "log": "",
+    "vertices": 845049
+  }
+]

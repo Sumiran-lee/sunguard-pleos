@@ -65,6 +65,7 @@ object CabinSunModel {
      * @param occupied 탑승한 좌석. 사람은 햇빛을 가리지 않는다고 보므로 계산에는 쓰지 않는다 (차체만 빛을 막는다).
      * @param covered 터널 안처럼 차 전체가 덮여 있는지.
      * @param terrainShaded 해가 산 뒤에 있는지.
+     * @param shades 지붕 유리 구역의 투명도와 커튼 상태. 기본값은 지붕 불투명, 커튼 열림.
      */
     fun evaluate(
         geometry: VehicleGeometry,
@@ -73,6 +74,7 @@ object CabinSunModel {
         occupied: Set<Seat> = emptySet(),
         covered: Boolean = false,
         terrainShaded: Boolean = false,
+        shades: SunShades = SunShades.NONE,
     ): CabinSun {
         val relative = relativeBearing(sun.azimuthDeg, headingDeg)
         if (covered) {
@@ -85,7 +87,7 @@ object CabinSunModel {
             return CabinSun(relative, geometry.eyes.mapValues { SeatSun(SunExposure.NO_SUN, null) })
         }
         val toSun = directionInVehicle(sun.elevationDeg, relative)
-        return CabinSun(relative, geometry.eyes.mapValues { (seat, _) -> seatSun(geometry, seat, toSun, occupied) })
+        return CabinSun(relative, geometry.eyes.mapValues { (seat, _) -> seatSun(geometry, seat, toSun, occupied, shades) })
     }
 
     /** 태양 방위와 차 진행 방향(둘 다 북 기준 시계방향)으로 차 기준 방향을 구한다. 결과 범위 (-180, 180]. */
@@ -101,20 +103,20 @@ object CabinSunModel {
         return Vec3(cos(el) * cos(r), -cos(el) * sin(r), sin(el))
     }
 
-    private fun seatSun(g: VehicleGeometry, seat: Seat, toSun: Vec3, occupied: Set<Seat>): SeatSun {
+    private fun seatSun(g: VehicleGeometry, seat: Seat, toSun: Vec3, occupied: Set<Seat>, shades: SunShades): SeatSun {
         val eye = g.eyes.getValue(seat)
-        litWindow(g, seat, eye, toSun, occupied, torso = false)?.let { window ->
+        litWindow(g, seat, eye, toSun, occupied, torso = false, shades)?.let { window ->
             val glare = toSun.x >= cos(Math.toRadians(GLARE_CONE_DEG))
             return SeatSun(if (glare) SunExposure.GLARE else SunExposure.DIRECT, window)
         }
         val torso = eye + Vec3(0.0, 0.0, -TORSO_DROP_M)
-        litWindow(g, seat, torso, toSun, occupied, torso = true)?.let { return SeatSun(SunExposure.DIRECT, it) }
+        litWindow(g, seat, torso, toSun, occupied, torso = true, shades)?.let { return SeatSun(SunExposure.DIRECT, it) }
         return SeatSun(SunExposure.SHADE, null)
     }
 
     /** 차체를 통과한 빛이 실내 물체(좌석 등받이, 다른 탑승자)에 막히지 않고 닿는 경우에만 그 창을 돌려준다. */
-    private fun litWindow(g: VehicleGeometry, seat: Seat, point: Vec3, toSun: Vec3, occupied: Set<Seat>, torso: Boolean): Window? {
-        val window = exitWindow(g, point, toSun) ?: return null
+    private fun litWindow(g: VehicleGeometry, seat: Seat, point: Vec3, toSun: Vec3, occupied: Set<Seat>, torso: Boolean, shades: SunShades): Window? {
+        val window = exitWindow(g, point, toSun, shades) ?: return null
         val eye = g.eyes.getValue(seat)
         val blocked = when {
             // 뒤에서 오는 빛: 몸통은 자기 등받이가, 맨 뒷줄이 아니면 뒷줄 등받이·헤드레스트가 가린다.
@@ -150,7 +152,43 @@ object CabinSunModel {
      * from 에서 태양 방향으로 나간 직선이 실내를 빠져나가는 곳의 유리. 차체에 막히면 null.
      * 실내가 볼록한 상자라서, 바깥으로 향하는 면 중 가장 먼저 만나는 면이 빠져나가는 면이다.
      */
-    internal fun exitWindow(g: VehicleGeometry, from: Vec3, toSun: Vec3): Window? {
+    internal fun exitWindow(g: VehicleGeometry, from: Vec3, toSun: Vec3, shades: SunShades = SunShades.NONE): Window? {
+        val exit = exitFace(g, from, toSun) ?: return null
+        val hit = exit.second
+        return when (exit.first) {
+            Face.ROOF -> when {
+                g.glassRoof -> Window.ROOF
+                g.roofGlass?.zoneAt(hit.x, hit.y)?.let { it in shades.clearRoof } == true -> Window.ROOF
+                else -> null
+            }
+            Face.WINDSHIELD -> when {
+                hit.z < g.windshieldBottom.z -> null // 대시보드·보닛
+                abs(hit.y) > g.glassHalfWidth - g.aPillarWidthOnWindshield -> null // A필러
+                else -> Window.WINDSHIELD
+            }
+            Face.REAR -> when {
+                hit.z < g.rearGlassBottom.z -> null
+                abs(hit.y) > g.glassHalfWidth - g.rearPillarWidthOnRearGlass -> null // 뒷유리 옆 필러
+                Curtain.REAR_GLASS in shades.closedCurtains -> null
+                else -> Window.REAR_GLASS
+            }
+            Face.LEFT -> sideWindow(g, hit, left = true, shades)
+            Face.RIGHT -> sideWindow(g, hit, left = false, shades)
+        }
+    }
+
+    /**
+     * 이 점에서 해 쪽으로 나간 빛이 지나는 지붕 유리 구역. 지붕 유리가 아니면 null.
+     * 구역이 투명한지는 따지지 않는다 (투명하게 두면 빛이 닿는지 알아볼 때 쓴다).
+     */
+    fun roofZoneToward(g: VehicleGeometry, from: Vec3, toSun: Vec3): RoofZone? {
+        val exit = exitFace(g, from, toSun) ?: return null
+        if (exit.first != Face.ROOF) return null
+        return g.roofGlass?.zoneAt(exit.second.x, exit.second.y)
+    }
+
+    /** from 에서 해 쪽으로 나간 직선이 실내 상자를 빠져나가는 면과 그 지점. */
+    private fun exitFace(g: VehicleGeometry, from: Vec3, toSun: Vec3): Pair<Face, Vec3>? {
         var exit: Plane? = null
         var exitT = Double.MAX_VALUE
         for (plane in planes(g)) {
@@ -162,29 +200,18 @@ object CabinSunModel {
                 exitT = t
             }
         }
-        val hit = from + toSun * exitT
-        return when (exit?.face) {
-            null -> null
-            Face.ROOF -> if (g.glassRoof) Window.ROOF else null
-            Face.WINDSHIELD -> when {
-                hit.z < g.windshieldBottom.z -> null // 대시보드·보닛
-                abs(hit.y) > g.glassHalfWidth - g.aPillarWidthOnWindshield -> null // A필러
-                else -> Window.WINDSHIELD
-            }
-            Face.REAR -> when {
-                hit.z < g.rearGlassBottom.z -> null
-                abs(hit.y) > g.glassHalfWidth - g.rearPillarWidthOnRearGlass -> null // 뒷유리 옆 필러
-                else -> Window.REAR_GLASS
-            }
-            Face.LEFT -> sideWindow(g, hit, left = true)
-            Face.RIGHT -> sideWindow(g, hit, left = false)
-        }
+        val face = exit?.face ?: return null
+        return face to (from + toSun * exitT)
     }
 
-    private fun sideWindow(g: VehicleGeometry, hit: Vec3, left: Boolean): Window? {
+    private fun sideWindow(g: VehicleGeometry, hit: Vec3, left: Boolean, shades: SunShades): Window? {
         if (hit.z < g.beltlineZ) return null // 도어
         if (hit.x > windshieldXAt(g, hit.z) - g.aPillarWidthOnSide) return null // A필러
         val glass = g.sideGlass.firstOrNull { hit.x in it.rearX..it.frontX } ?: return null // 창 사이는 필러
+        if (glass.row == 2 && !glass.quarter) {
+            val curtain = if (left) Curtain.REAR_LEFT_DOOR else Curtain.REAR_RIGHT_DOOR
+            if (curtain in shades.closedCurtains) return null
+        }
         return Window.side(left, glass.row)
     }
     private fun windshieldXAt(g: VehicleGeometry, z: Double): Double {
