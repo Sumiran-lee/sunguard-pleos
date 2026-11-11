@@ -113,21 +113,33 @@ class Verts(val sheet: Sheet) {
     var v = DoubleArray(4096)
     val p = ArrayList<Vec3>()
     val n = ArrayList<Vec3?>()
+    val base = ArrayList<Vec3?>()
 
     fun add(pu: Double, pv: Double, point: Vec3, normal: Vec3? = null): Int {
         val i = p.size
         if (i == u.size) { u = u.copyOf(i * 2); v = v.copyOf(i * 2) }
         u[i] = pu; v[i] = pv
-        p.add(point); n.add(normal)
+        p.add(point); n.add(normal); base.add(normal)
         return i
     }
 
-    fun normal(i: Int): Vec3 = n[i] ?: sheet.normal(p[i]).also { n[i] = it }
+    fun baseNormal(i: Int): Vec3 = base[i] ?: sheet.normal(p[i]).also { base[i] = it }
+    fun normal(i: Int): Vec3 = n[i] ?: baseNormal(i).also { n[i] = it }
 }
 
 /** 삼각형 목록(꼭짓점 번호 3개씩). */
 class Patch(val verts: Verts, val tris: IntArray) {
     val triangleCount get() = tris.size / 3
+
+    /** Each side owns its bevel normals; finishing one side must not deform the other. */
+    fun copy(): Patch {
+        val fresh = Verts(verts.sheet)
+        for (i in verts.p.indices) {
+            fresh.add(verts.u[i], verts.v[i], verts.p[i], verts.base[i])
+            fresh.n[i] = verts.n[i]
+        }
+        return Patch(fresh, tris.copyOf())
+    }
 
     /**
      * [keep] 은 g ≥ 0 인 쪽, [drop] 은 나머지. [edges] 는 자른 선의 선분(자른 꼭짓점 a, b, 그리고 keep 쪽 꼭짓점 k)을 3개씩.
@@ -151,8 +163,8 @@ class Patch(val verts: Verts, val tris: IntArray) {
                 val o = out(i, j, edges[t + 2])
                 val a = vs.p[i]
                 val c = vs.p[j]
-                val a2 = a - vs.normal(i) * depth + o * lean
-                val c2 = c - vs.normal(j) * depth + o * lean
+                val a2 = a - vs.baseNormal(i) * depth + o * lean
+                val c2 = c - vs.baseNormal(j) * depth + o * lean
                 val n = xf.normal(o)
                 b.tri(tag, xf.point(a), xf.point(c), xf.point(c2), n, n, n)
                 b.tri(tag, xf.point(a), xf.point(c2), xf.point(a2), n, n, n)
@@ -174,14 +186,14 @@ class Patch(val verts: Verts, val tris: IntArray) {
             }
             val a = Math.toRadians(deg)
             for ((i, o) in acc) {
-                val n = vs.normal(i)
+                val n = vs.baseNormal(i)
                 val d = (o - n * (o dot n)).normalized()
                 vs.n[i] = (n * cos(a) + d * sin(a)).normalized()
             }
         }
     }
 
-    /** g(점) 의 부호로 나눈다. 경계는 매개변수 공간에서 이분법으로 찾아 곡면 위에 정확히 놓인다. */
+    /** g(점) 의 부호로 나눈다. 경계는 실제 삼각형의 변 위에서 찾아 이웃 면과 틈이 벌어지지 않는다. */
     fun split(g: (Vec3) -> Double): Cut {
         val vs = verts
         val value = HashMap<Int, Double>()
@@ -191,20 +203,22 @@ class Patch(val verts: Verts, val tris: IntArray) {
             // i 는 g ≥ 0, j 는 g < 0
             val key = if (i < j) i.toLong() shl 32 or j.toLong() else j.toLong() shl 32 or i.toLong()
             return crossing.getOrPut(key) {
-                var lo = 0.0 // i 쪽
+                // Clip the rendered triangle, not the underlying analytic surface. Recasting
+                // an already clipped edge can jump between shell branches and open cracks.
+                var lo = 0.0
                 var hi = 1.0
-                var best: Vec3? = null
-                var bu = 0.0
-                var bv = 0.0
-                repeat(14) {
+                repeat(24) {
                     val mid = (lo + hi) / 2
-                    val pu = vs.u[i] + (vs.u[j] - vs.u[i]) * mid
-                    val pv = vs.v[i] + (vs.v[j] - vs.v[i]) * mid
-                    val q = vs.sheet.point(pu, pv) ?: (vs.p[i] + (vs.p[j] - vs.p[i]) * mid)
+                    val q = vs.p[i] + (vs.p[j] - vs.p[i]) * mid
                     if (g(q) >= 0) lo = mid else hi = mid
-                    best = q; bu = pu; bv = pv
                 }
-                vs.add(bu, bv, best!!)
+                val t = (lo + hi) / 2
+                vs.add(
+                    vs.u[i] + (vs.u[j] - vs.u[i]) * t,
+                    vs.v[i] + (vs.v[j] - vs.v[i]) * t,
+                    vs.p[i] + (vs.p[j] - vs.p[i]) * t,
+                    (vs.baseNormal(i) * (1 - t) + vs.baseNormal(j) * t).normalized(),
+                )
             }
         }
         val keep = IntList()
@@ -293,7 +307,7 @@ class Patch(val verts: Verts, val tris: IntArray) {
             val nk = vs.normal(k)
             b.tri(
                 tag,
-                xf.point(vs.p[i] - ni * offset), xf.point(vs.p[j] - nj * offset), xf.point(vs.p[k] - nk * offset),
+                xf.point(vs.p[i] - vs.baseNormal(i) * offset), xf.point(vs.p[j] - vs.baseNormal(j) * offset), xf.point(vs.p[k] - vs.baseNormal(k) * offset),
                 xf.normal(ni), xf.normal(nj), xf.normal(nk),
             )
         }

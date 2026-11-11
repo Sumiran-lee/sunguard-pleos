@@ -1,5 +1,9 @@
 package com.example.hyundai_sun.model3d
 
+import com.example.hyundai_sun.cabin.AmbientCue
+import com.example.hyundai_sun.cabin.AmbientZone
+import com.example.hyundai_sun.cabin.SunShades
+import com.example.hyundai_sun.cabin.Curtain
 import com.example.hyundai_sun.cabin.CabinSunModel
 import com.example.hyundai_sun.cabin.SunCareAdvisor
 import com.example.hyundai_sun.cabin.VehicleGeometries
@@ -45,11 +49,11 @@ class WebPreviewExportTest {
         assumeTrue(System.getenv("GRANDEUR_WEB") != null)
         out.mkdirs()
         val model = GrandeurModel.model
-        val parts = model.parts + GrandeurModel.floor + GrandeurModel.sky
+        val parts = model.parts + GrandeurModel.floor + GrandeurModel.sky + GrandeurModel.tunnel
         // 1) 메시: 파트를 이어 붙인 Float32 LE 하나 + 목록
         val total = parts.sumOf { it.vertices.size }
         val buffer = ByteBuffer.allocate(total * 4).order(ByteOrder.LITTLE_ENDIAN)
-        val index = StringBuilder("{\"stride\":${Part.STRIDE},\"ao\":${Part.AO},\"floor\":${model.parts.size},\"sky\":${model.parts.size + 1},\"parts\":[")
+        val index = StringBuilder("{\"stride\":${Part.STRIDE},\"ao\":${Part.AO},\"floor\":${model.parts.size},\"sky\":${model.parts.size + 1},\"tunnel\":${model.parts.size + 2},\"parts\":[")
         var offset = 0
         parts.forEachIndexed { i, p ->
             val fb = buffer.asFloatBuffer()
@@ -81,8 +85,16 @@ class WebPreviewExportTest {
             "nav" to (scene(Camera.NAVIGATION, elevation = 30.0, relative = 60.0) to 0),
             "chase" to (scene(Camera.CHASE, elevation = 14.0, relative = -12.0, road = true) to road),
             "driver" to (scene(Camera.DRIVER, elevation = 14.0, relative = -12.0, road = true) to road),
+            "lounge" to (scene(Camera.LOUNGE, elevation = 60.0, relative = -65.0, road = true).copy(shadeOverride = SunShades.ROOF_CLEAR) to card),
+            "lounge-protect" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -75.0, road = true).copy(shadeOverride = SunShades(closedCurtains = Curtain.entries.toSet())) to card),
+            "tunnel-cue" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -70.0, road = true).copy(sunVisible = false, inTunnel = true, tunnelExitDistanceM = 120.0, ambientCue = AmbientCue(8.0, -70.0, 24.0, 120.0), shadeOverride = SunShades.ROOF_CLEAR) to road),
+            "tunnel-idle" to (scene(Camera.LOUNGE, road = true).copy(sunVisible = false, inTunnel = true, tunnelExitDistanceM = 240.0) to road),
             "road-cabin" to (scene(Camera.CABIN, elevation = 14.0, relative = -12.0, road = true) to road),
         )
+        val tunnelCue = scenes.getValue("tunnel-cue").first
+        scenes["tunnel-cue-10"] = tunnelCue.copy(ambientCue = AmbientCue(10.0, -70.0, 24.0, 150.0)) to road
+        scenes["tunnel-cue-3"] = tunnelCue.copy(ambientCue = AmbientCue(3.0, -70.0, 24.0, 45.0)) to road
+        scenes["tunnel-exit"] = tunnelCue.copy(inTunnel = false, sunVisible = true, ambientCue = null) to road
         Paint.entries.forEach { scenes["paint-${it.code}"] = scene(Camera.EXTERIOR, paint = it) to card }
         Interior.entries.forEach { scenes["interior-${it.name}"] = scene(Camera.CABIN, interior = it) to card }
 
@@ -93,6 +105,7 @@ class WebPreviewExportTest {
             if (k > 0) json.append(',')
             json.append("\"$name\":{")
             json.append("\"camera\":\"${s.camera}\",\"road\":${s.road},\"transparent\":${look.transparent},\"groundShadow\":${look.groundShadow},")
+            json.append("\"tunnel\":${s.inTunnel},\"cue\":\"${s.ambientCue?.label ?: ""}\",")
             json.append("\"backdrop\":${arr(look.backdropRgb)},")
             json.append("\"sun\":{\"elevation\":${s.sunElevationDeg},\"relative\":${s.sunRelativeDeg},\"visible\":${s.sunVisible},")
             val d = s.sunDirection
@@ -113,6 +126,8 @@ class WebPreviewExportTest {
                 json.append("\"up\":${vec(r.up.x, r.up.y, r.up.z)},\"fov\":${r.fovDeg},\"near\":${r.near},\"far\":${r.far}}")
             }
             json.append("},\"globals\":{")
+            json.append("\"uCabinDim\":${look.cabinDim},\"uShadowAlpha\":${look.shadowOpacity},\"uTunnel\":${if (s.inTunnel) 1 else 0},\"uTunnelExit\":${s.tunnelExitDistanceM},")
+            for (zone in AmbientZone.entries) json.append("\"uAmbient${zone.name.lowercase().replaceFirstChar { it.uppercase() }}\":${arr(look.ambient(zone))},")
             json.append("\"uSun\":${arr(look.sun)},\"uSunI\":${f(look.sunIntensity)},\"uShadowFade\":${f(look.shadowFade)},")
             json.append("\"uShadowDir\":${arr(look.shadowDirection)},\"uOutdoor\":${if (s.road) 1 else 0},\"uRoad\":${if (s.road) 1 else 0},")
             json.append("\"uTravel\":${f((s.distanceM % 11000.0).toFloat())},\"uBg\":${arr(look.floorLinear)},")
@@ -122,11 +137,10 @@ class WebPreviewExportTest {
             var first = true
             model.parts.forEachIndexed { i, p ->
                 val st = s.style(p)
-                if (!st.visible) return@forEachIndexed
                 val m = look.material(p, st, hasScreen = true, hasCluster = true)
                 if (!first) json.append(',')
                 first = false
-                json.append("{\"i\":$i,\"alpha\":${f(st.alpha)},\"u\":{")
+                json.append("{\"i\":$i,\"alpha\":${f(st.alpha)},\"visible\":${st.visible},\"u\":{")
                 json.append("\"uColor\":${arr(m.color)},\"uInside\":${arr(m.inside)},\"uInsideKind\":${f(m.insideKind)},")
                 json.append("\"uAlpha\":${f(st.alpha)},\"uKind\":${f(m.kind)},\"uCoat\":${f(m.coat)},\"uCabin\":${st.cabinLight},")
                 json.append("\"uHi\":[${f(m.highlight[0])},${f(m.highlight[1])},${f(m.highlight[2])},${f(st.highlightAmount)}],")

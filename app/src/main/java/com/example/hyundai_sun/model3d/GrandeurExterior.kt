@@ -65,10 +65,14 @@ internal object GrandeurExterior {
 
     fun build(b: MeshBuilder) {
         val (lower, upper) = GrandeurBody.patches()
+        val capRegion = arrayOf<(Vec3) -> Double>({ it.x - 4.72 }, { 0.72 - it.y }, { it.z - 0.89 }, { 1.02 - it.z })
+        val mainBody = lower.carve(*capRegion).keep
+        val rearCap = GrandeurBody.rearCap().carve(*capRegion).drop
         for (side in intArrayOf(1, -1)) {
             val skin = Skin()
-            body(skin, lower, side)
-            greenhouse(skin, upper, side)
+            body(skin, mainBody.copy(), side)
+            body(skin, rearCap.copy(), side)
+            greenhouse(skin, upper.copy(), side)
             skin.emit(b, GrandeurBody.xf(side))
             lattice(b, side)
             headlamp(b, side)
@@ -176,7 +180,7 @@ internal object GrandeurExterior {
             when {
                 n.x > 0.75 -> MIRROR_GLASS       // 뒤를 보는 면(n 이 커지는 쪽)
                 p.z < c.z - 0.030 + 0.10 * (c.x - p.x) -> TRIM
-                else -> BODY
+                else -> Tag("mirror:paint", BODY.material)
             }
         }
         // 받침: 도어 어깨에서 하우징 아래로

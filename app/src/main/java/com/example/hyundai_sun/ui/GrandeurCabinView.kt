@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.example.hyundai_sun.R
 import com.example.hyundai_sun.cabin.*
 import com.example.hyundai_sun.model3d.Camera
+import com.example.hyundai_sun.model3d.CameraMotion
 import com.example.hyundai_sun.model3d.CameraRig
 import com.example.hyundai_sun.model3d.GrandeurModel
 import com.example.hyundai_sun.model3d.Inset
@@ -46,7 +47,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     private val tabs = SegmentedTabs(context).apply {
         fitted = false
         setItems(listOf("외관", "실내", "좌석"), dp(36), sp(14f))
-        onSelected = { scene = scene.copy(camera = cameras[it]); update() }
+        onSelected = { scene = scene.copy(camera = cameras[it], orbit = 0f, cameraPitch = 0f, zoom = 1f); update() }
         background = rounded(0xEBE9EBEF.toInt(), dp(14).toFloat())
     }
     private val protect = SwitchPill(context, "차광 미리보기").apply {
@@ -55,6 +56,14 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     private val care = TextView(context).apply {
         textSize = 13f; setTextColor(color(R.color.ivi_text_secondary)); maxLines = 2
         setPadding(dp(4), dp(8), 0, 0)
+    }
+    private val renderStatus = TextView(context).apply {
+        text = "차량을 불러오는 중"
+        textSize = 13f
+        setTextColor(color(R.color.ivi_text_secondary))
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        background = rounded(0xF5FFFFFF.toInt(), dp(18).toFloat())
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private val controls = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
@@ -78,22 +87,15 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         controls.addView(protect, LinearLayout.LayoutParams(-2, dp(44)))
         controls.addView(care, LinearLayout.LayoutParams(-2, -2))
         addView(controls, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(14), 0, dp(14), dp(14)) })
-        renderer.onRenderError = { care.visibility = VISIBLE; care.text = "3D 화면을 표시하지 못했습니다 · 햇빛 계산은 계속됩니다" }
-        var downX = 0f
-        var orbit = 0f
-        renderer.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.x; orbit = scene.orbit; true }
-                MotionEvent.ACTION_MOVE -> {
-                    if (scene.camera == Camera.EXTERIOR) {
-                        scene = scene.copy(orbit = orbit + (event.x - downX) * 0.35f); update()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> { renderer.performClick(); true }
-                else -> true
-            }
+        addView(renderStatus, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(72) })
+        renderer.onFirstFrame = { renderStatus.visibility = GONE; overlay.invalidate() }
+        renderer.onRenderError = {
+            renderStatus.visibility = VISIBLE
+            renderStatus.text = "3D 화면을 표시하지 못했습니다 · 햇빛 계산은 계속됩니다"
         }
+        renderer.setOnTouchListener(CameraGestures(renderer, { scene.camera }, { CameraMotion.Pose(scene.orbit, scene.cameraPitch, scene.zoom) }) {
+            scene = scene.copy(orbit = it.yaw, cameraPitch = it.pitch, zoom = it.zoom); update()
+        })
         update()
     }
 
@@ -163,7 +165,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             if (compact || width == 0 || height == 0) return
             val vp = CameraRig.viewProjection(scene, width, height, safeArea).second
             val cx = -0.07
-            val radius = if (scene.camera == Camera.TOP) 2.9 else 3.6
+            val radius = if (scene.camera == Camera.TOP) 2.9 else 3.2
             // 지면 원
             path.reset()
             var started = false
@@ -174,7 +176,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             }
             p.style = Paint.Style.STROKE
             p.strokeWidth = dp(1).toFloat()
-            p.color = 0x339AA6B5
+            p.color = 0x1F9AA6B5
             c.drawPath(path, p)
             if (scene.sunVisible && scene.sunElevationDeg > 0) {
                 val d = scene.sunDirection

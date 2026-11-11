@@ -9,11 +9,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.example.hyundai_sun.R
+import com.example.hyundai_sun.cabin.SunShades
 import com.example.hyundai_sun.cabin.SunCareAction
 import com.example.hyundai_sun.cabin.SunExposure
+import com.example.hyundai_sun.model3d.AMBIENT_WHITE
+import com.example.hyundai_sun.model3d.CameraMotion
 import com.example.hyundai_sun.model3d.Camera
 import com.example.hyundai_sun.model3d.VehicleScene
 import com.example.hyundai_sun.vehicle.Seat
@@ -21,7 +25,8 @@ import kotlin.math.roundToInt
 
 /**
  * 차량 시각 모드 전체 화면(대시보드 캡처 대상 밖).
- * 왼쪽 위: 속도·기어 + 차 이름·시각. 오른쪽 위: 닫기. 아래: 지금 권고 한 줄, 시점 탭 + 차광 미리보기 + 일시정지.
+ * 왼쪽 위: 속도·기어 + 차 이름·시각. 오른쪽 위: 시점 초기화(바꿨을 때만) + 닫기 아이콘.
+ * 위 가운데: 지금 알림 한 줄. 아래: 독 하나(시점 탭 | 차광 미리보기 | 실내 설정 · 일시정지). 실내 설정은 오른쪽 시트.
  * 웹 미리보기(tools/web-preview/app.html?screen=visual)와 같은 배치다.
  */
 class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> Unit) : FrameLayout(context) {
@@ -29,30 +34,48 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     var camera = Camera.CHASE
     var protection = false
     var orbit = 0f
-    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.CABIN)
+    var cameraPitch = 0f
+    var zoom = 1f
+    var manualShades: SunShades? = null
+    /** 스마트 비전 루프 자동(기본). 수동 블라인드가 있어도 루프는 햇빛을 따라간다. */
+    var autoRoof = true
+    var ambient = AMBIENT_WHITE
+    private var lastScene: VehicleScene? = null
+    private var controlsOpen = false
+    private val cabinControls = CabinControlsView(context) { shades, color, auto -> manualShades = shades; ambient = color; autoRoof = auto; refreshCamera() }
+    private val cabinPanel = ScrollView(context).apply {
+        isVerticalScrollBarEnabled = false
+        addView(cabinControls, LayoutParams(-1, -2))
+    }
+    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.LOUNGE, Camera.CABIN)
 
     private val speedText = text(44f, R.color.ivi_text_primary, "sans-serif-light").apply {
-        includeFontPadding = false; fontFeatureSettings = "tnum"
+        includeFontPadding = false; fontFeatureSettings = "tnum"; letterSpacing = -0.02f
     }
-    private val subtitle = text(13f, R.color.ivi_text_secondary).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val subtitle = text(13f, R.color.ivi_text_secondary).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum" }
     private val adviceDot = View(context)
     private val adviceText = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val tabs = SegmentedTabs(context).apply {
         fitted = false; dark = true
-        setItems(listOf("외부 추적", "운전석", "실내 전체"), dp(40), sp(15f))
-        background = panel(0xE6FFFFFF.toInt(), 14)
-        elevation = dp(2).toFloat()
-        onSelected = { camera = cameras[it]; orbit = 0f; select(it) }
+        setItems(listOf("외부", "운전석", "실내", "전체"), dp(48), sp(15f))
+        pill = true
+        onSelected = { camera = cameras[it]; resetCamera(); select(it) }
     }
-    private val protectionButton = SwitchPill(context, "차광 미리보기", 15f).apply {
-        setOnClickListener { protection = !protection; on = protection }
+    private val protectionButton = SwitchPill(context, "차광 미리보기", 15f, flat = true).apply {
+        setOnClickListener { protection = !protection; manualShades = null; on = protection; refreshCamera() }
     }
-    private val pauseButton = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply {
-        gravity = Gravity.CENTER; setPadding(dp(20), 0, dp(20), 0)
-        background = panel(0xF2FFFFFF.toInt(), 24); elevation = dp(2).toFloat()
-        isClickable = true; isFocusable = true
+    private val settingsButton = IconButton(context, IconButton.Icon.SLIDERS, glass = false).apply {
+        contentDescription = "실내 설정"
+        setOnClickListener { controlsOpen = !controlsOpen; active = controlsOpen; cabinPanel.visibility = if (controlsOpen) VISIBLE else GONE }
+    }
+    private val pauseButton = IconButton(context, IconButton.Icon.PAUSE, glass = false).apply {
+        contentDescription = "일시정지"
         setOnClickListener { pause() }
-        applyPressEffect()
+    }
+    private val resetButton = IconButton(context, IconButton.Icon.RESET, glass = true).apply {
+        contentDescription = "시점 초기화"
+        visibility = GONE
+        setOnClickListener { resetCamera() }
     }
 
     init {
@@ -61,78 +84,95 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         renderer.backdrop = 0xFFE9EEF4.toInt() // 도로 장면의 지평선 색
         addView(renderer, LayoutParams(-1, -1))
 
-        // 왼쪽 위: 속도 | 차 이름·상태
+        // 위 왼쪽: 속도 | 차 이름·상태
         val head = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(14), dp(22), dp(14))
-            background = panel(0xF0FFFFFF.toInt(), 20); elevation = dp(6).toFloat()
+            setPadding(dp(20), dp(12), dp(22), dp(12))
+            background = panel(GLASS, 20); elevation = dp(6).toFloat()
             addView(speedText)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(text(13f, R.color.ivi_text_tertiary).apply { text = "km/h" })
-                addView(text(13f, R.color.ivi_text_secondary, "sans-serif-medium").apply { text = "D" })
-            }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, dp(22), 0) })
+                addView(text(13f, R.color.ivi_text_primary).apply { text = "D"; typeface = Typeface.DEFAULT_BOLD })
+            }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, dp(20), 0) })
             addView(View(context).apply { setBackgroundColor(color(R.color.ivi_divider)) }, LinearLayout.LayoutParams(dp(1), dp(40)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(18f, R.color.ivi_text_primary).apply { text = "더 뉴 그랜저"; typeface = Typeface.DEFAULT_BOLD })
+                addView(text(17f, R.color.ivi_text_primary).apply { text = "더 뉴 그랜저"; typeface = Typeface.DEFAULT_BOLD })
                 addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(20) })
         }
         addView(head, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(24), dp(24), 0, 0) })
 
-        // 오른쪽 위: 닫기
-        val closeButton = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply {
-            text = "닫기"; gravity = Gravity.CENTER; setPadding(dp(22), 0, dp(22), 0)
+        // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기
+        val corner = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
+        corner.addView(resetButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)).apply { marginEnd = dp(12) })
+        corner.addView(IconButton(context, IconButton.Icon.CLOSE, glass = true).apply {
             contentDescription = "시각 모드 닫기"
-            background = panel(0xF2FFFFFF.toInt(), 24); elevation = dp(2).toFloat()
-            isClickable = true; isFocusable = true
             setOnClickListener { close() }
-            applyPressEffect()
-        }
-        addView(closeButton, LayoutParams(-2, dp(48), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(24), dp(24), 0) })
+        }, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
+        addView(corner, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(24), dp(24), 0) })
 
-        // 아래: 권고 한 줄 + 조작 줄
-        val footer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        // 위 가운데: 지금 알림(선바이저·블라인드 권고, 터널 햇빛 예고). 운전자 눈높이에서 가장 먼저 보이는 자리.
         val advice = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(20), dp(12))
-            background = panel(0xF0FFFFFF.toInt(), 20); elevation = dp(6).toFloat()
-            addView(adviceDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(10) })
+            setPadding(dp(18), 0, dp(22), 0)
+            background = panel(GLASS, 24); elevation = dp(6).toFloat()
+            addView(adviceDot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(12) })
             addView(adviceText)
         }
-        footer.addView(advice, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(16) })
-        val controls = LinearLayout(context).apply {
+        addView(advice, LayoutParams(-2, dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(36) })
+
+        // 아래: 독(시점 | 차광 | 설정 · 일시정지)
+        val footer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false }
+        val dock = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            clipChildren = false; clipToPadding = false
-            addView(tabs, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
-            addView(protectionButton, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(10) })
-            addView(pauseButton, LinearLayout.LayoutParams(-2, dp(48)))
+            setPadding(dp(8), 0, dp(8), 0)
+            background = panel(GLASS, 32); elevation = dp(8).toFloat()
+            addView(tabs, LinearLayout.LayoutParams(-2, -2))
+            addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { setMargins(dp(6), 0, dp(6), 0) })
+            addView(protectionButton, LinearLayout.LayoutParams(-2, dp(48)))
+            addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { setMargins(dp(6), 0, dp(6), 0) })
+            addView(settingsButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
+            addView(pauseButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
         }
-        footer.addView(controls)
-        footer.clipChildren = false
+        footer.addView(dock, LinearLayout.LayoutParams(-2, dp(64)))
         addView(footer, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(24) })
 
-        var start = 0f; var initial = 0f
-        renderer.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { start = event.x; initial = orbit }
-                MotionEvent.ACTION_MOVE -> if (camera == Camera.CHASE) orbit = initial + (event.x - start) * 0.25f
-                MotionEvent.ACTION_UP -> renderer.performClick()
-            }; true
-        }
+        // 실내 설정 시트: 오른쪽, 닫기 아래부터 독 위까지(짧은 화면은 스크롤)
+        cabinPanel.visibility = GONE
+        addView(cabinPanel, LayoutParams(dp(320), -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(96), dp(24), 0) })
+        renderer.contentDescription = "차량 시점. 드래그로 좌우 상하 이동, 두 손가락으로 확대 축소"
+        renderer.setOnTouchListener(CameraGestures(renderer, { camera }, { CameraMotion.Pose(orbit, cameraPitch, zoom) }) {
+            orbit = it.yaw; cameraPitch = it.pitch; zoom = it.zoom; refreshCamera()
+        })
         renderer.onRenderError = { adviceText.text = "3D 화면 오류 · 닫기를 눌러 주행 화면으로 돌아가세요" }
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // 위 가운데 알림이 왼쪽 속도 판(약 300dp)·오른쪽 버튼과 겹치지 않게
+        adviceText.maxWidth = (w - 2 * dp(340) - dp(62)).coerceIn(dp(160), dp(520))
+        // Short automotive displays keep every control reachable by scrolling.
+        cabinPanel.layoutParams = (cabinPanel.layoutParams as LayoutParams).apply {
+            height = (h - dp(96 + 112)).coerceIn(dp(120), dp(600))
+        }
+    }
+
     fun bind(scene: VehicleScene, speed: Float?, paused: Boolean, time: String, arrived: Boolean) {
-        renderer.bind(scene.copy(camera = camera, road = true, orbit = orbit, previewProtection = protection))
+        lastScene = scene
+        refreshCamera()
+        if (controlsOpen) cabinControls.update(scene.copy(previewProtection = protection, shadeOverride = override(scene)).shades, ambient, autoRoof)
         speedText.text = "${((speed ?: 0f) * 3.6f).roundToInt().coerceAtLeast(0)}"
-        subtitle.text = "경로 시뮬레이션 · $time${if (arrived) " · 도착" else ""}"
-        pauseButton.text = if (paused) "재생" else "일시정지"
+        subtitle.text = "${if (scene.inTunnel) "터널" else "경로 시뮬레이션"} · $time${if (arrived) " · 도착" else ""}"
+        pauseButton.icon = if (paused) IconButton.Icon.PLAY else IconButton.Icon.PAUSE
+        pauseButton.contentDescription = if (paused) "재생" else "일시정지"
         tabs.select(cameras.indexOf(camera))
         protectionButton.on = protection
-        val actions = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR }.joinToString(" · ") { it.text }
+        val actions = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR && !(autoRoof && it.kind == SunCareAction.Kind.ROOF) }.joinToString(" · ") { it.text }
         adviceText.text = when {
+            scene.ambientCue != null -> scene.ambientCue.label
+            manualShades != null && !autoRoof -> "루프·블라인드 수동 미리보기 · 실제 차량 제어 아님"
             protection -> (if (actions.isBlank()) "추가 차광 권고 없음" else actions) + " · 실제 차량 제어 아님"
             actions.isBlank() -> "추가 차광 권고 없음"
             else -> actions
@@ -141,6 +181,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         val seats = scene.cabin?.seats
         val exposures = scene.occupied.mapNotNull { seats?.get(it)?.exposure }
         val tint = when {
+            scene.ambientCue != null -> R.color.ivi_sun_direct
             !scene.sunVisible -> R.color.ivi_sun_shade
             seats?.get(Seat.DRIVER)?.exposure == SunExposure.GLARE -> R.color.ivi_sun_glare
             exposures.any { it == SunExposure.GLARE || it == SunExposure.DIRECT } -> R.color.ivi_sun_direct
@@ -149,11 +190,27 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         adviceDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(tint)) }
     }
 
+    /** 화면에 넘길 수동 상태: 루프가 자동이면 수동 블라인드에 자동 루프 값을 합친다. */
+    fun override(scene: VehicleScene): SunShades? = manualShades?.let { if (autoRoof) it.copy(clearRoof = scene.autoClearRoof) else it }
+
+    private fun resetCamera() { orbit = 0f; cameraPitch = 0f; zoom = 1f; refreshCamera() }
+    private fun refreshCamera() {
+        resetButton.visibility = if (orbit != 0f || cameraPitch != 0f || zoom != 1f) VISIBLE else GONE
+        lastScene?.let { renderer.bind(it.copy(camera = camera, road = true, orbit = orbit, cameraPitch = cameraPitch, zoom = zoom,
+            previewProtection = protection, shadeOverride = override(it), ambient = ambient)) }
+    }
+
     private fun text(sizeSp: Float, colorRes: Int, family: String = "sans-serif") = TextView(context).apply {
         textSize = sizeSp; setTextColor(color(colorRes)); typeface = Typeface.create(family, Typeface.NORMAL)
     }
+    private fun divider() = View(context).apply { setBackgroundColor(color(R.color.ivi_divider)) }
     private fun panel(c: Int, radiusDp: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(radiusDp).toFloat() }
     private fun color(res: Int) = ContextCompat.getColor(context, res)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
     private fun sp(v: Float) = v * resources.displayMetrics.scaledDensity
+
+    companion object {
+        /** 3D 위 떠 있는 판의 반투명 흰색(웹 .glass 와 같은 값). */
+        private const val GLASS = 0xE6FFFFFF.toInt()
+    }
 }

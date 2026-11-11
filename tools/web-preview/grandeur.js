@@ -2,7 +2,7 @@
 // 카메라 식(CameraRig.rig)과 행렬(Mat4)만 JS로 옮겼고, 내보낸 리그와 같은지 check() 가 확인한다.
 (function () {
   'use strict';
-  const FLOOR = 20, SHADOW = 21, SKY = 22;
+  const FLOOR = 20, SHADOW = 21, SKY = 22, TUNNEL = 23;
   const data = { ready: null };
 
   async function load(base) {
@@ -69,17 +69,28 @@
   const FIT = { EXTERIOR: 1.75, CABIN: 1.8, CHASE: 1.45, NAVIGATION: 1.45, TOP: 0.44 };
 
   // ---- CameraRig.rig
-  function rig(camera, orbit, road, aspect) {
+  function rig(camera, orbit, road, aspect, pitch = 0, zoom = 1) {
     let target = [-0.05, 0, 0.62], up = [0, 0, 1], fov = 32, eye;
     const around = (az, r, h, t) => { const a = az * Math.PI / 180; return [t[0] + r * Math.cos(a), t[1] + r * Math.sin(a), h]; };
     switch (camera) {
-      case 'EXTERIOR': fov = 25; eye = around(36 + orbit, 9.2, 2.15, target); break;
+      case 'EXTERIOR': fov = 25; eye = around(34 + orbit, 8.4, 1.95, target); break;
       case 'CHASE': target = [0.9, 0, 0.7]; eye = around(158 + orbit, 9.4, 3.3, target); break;
-      case 'CABIN': fov = 27; target = [-0.15, 0, 0.55]; eye = [-4.6, 5, 7]; break;
+      case 'CABIN': {
+        fov = 27; target = [-0.15, 0, 0.55]; const base = sub([-3.9,5.3,7.4],target), r=Math.hypot(...base);
+        const az=Math.atan2(base[1],base[0])+orbit*Math.PI/180, el=Math.max(12,Math.min(82,Math.atan2(base[2],Math.hypot(base[0],base[1]))*180/Math.PI+pitch))*Math.PI/180;
+        eye=add(target,[r*Math.cos(el)*Math.cos(az),r*Math.cos(el)*Math.sin(az),r*Math.sin(el)]);break;
+      }
+      case 'LOUNGE': target=[.65,-.12,1.19]; fov=84; eye=[-1.05,.25,1.04]; break;
       case 'TOP': up = [1, 0, 0]; fov = 36; target = [-0.1, 0, 0.6]; eye = [-0.1, 0, 8.6]; break;
       case 'NAVIGATION': target = [0.2, 0, 0.55]; eye = [-7, 0, 3.6]; break;
-      case 'DRIVER': target = [1.3, -0.12, 0.92]; fov = 74; eye = [0.02, 0.37, 1.17]; break;
+      case 'DRIVER': target = [1.3, -0.10, 1.00]; fov = 74; eye = [0.02, 0.37, 1.17]; break;
     }
+    if(camera==='DRIVER'||camera==='LOUNGE') {
+      const d=sub(target,eye), r=Math.hypot(...d), az=Math.atan2(d[1],d[0])+Math.max(-110,Math.min(110,orbit))*Math.PI/180;
+      const el=Math.max(-55,Math.min(78,Math.atan2(d[2],Math.hypot(d[0],d[1]))*180/Math.PI+pitch))*Math.PI/180;
+      target=add(eye,[r*Math.cos(el)*Math.cos(az),r*Math.cos(el)*Math.sin(az),r*Math.sin(el)]);
+    }
+    fov=Math.max(14,Math.min(100,fov/Math.max(.7,Math.min(1.9,zoom))));
     const fit = FIT[camera] || 0;
     if (aspect < fit) eye = add(target, mul(sub(eye, target), fit / aspect));
     return { eye, target, up, fov, near: 0.035, far: road ? 320 : 120 };
@@ -106,6 +117,7 @@
      */
     constructor(canvas, opts) {
       this.canvas = canvas;
+      canvas.grandeurView = this;
       this.opts = Object.assign({ orbit: 0, distance: 0 }, opts);
       const s = data.scenes[this.opts.scene];
       if (!s) throw new Error('장면 없음: ' + this.opts.scene);
@@ -138,6 +150,22 @@
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       if (this.opts.screen) this.upload(this.opts.screen, false);
       if (this.opts.cluster) this.upload(this.opts.cluster, true);
+    }
+    interactive(onChange) {
+      const c=this.canvas, pointers=new Map(); let x=0,y=0,pinch=0;
+      c.style.touchAction='none';
+      const move=()=>{this.draw();onChange?.();};
+      c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);x=e.clientX;y=e.clientY;pinch=0;if(pointers.size===2){const p=[...pointers.values()];pinch=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);}});
+      c.addEventListener('pointermove',e=>{
+        if(!pointers.has(e.pointerId))return; pointers.set(e.pointerId,[e.clientX,e.clientY]);
+        if(pointers.size===2){const p=[...pointers.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch)this.opts.zoom=Math.max(.7,Math.min(1.9,(this.opts.zoom||1)*d/pinch));pinch=d;move();}
+        else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE';if(camera!=='TOP'){
+          let yaw=this.opts.orbit-(e.clientX-x)*.25;this.opts.orbit=inside?Math.max(-110,Math.min(110,yaw)):((yaw+540)%360)-180;
+          this.opts.pitch=Math.max(inside?-45:-28,Math.min(inside?65:35,(this.opts.pitch||0)+(e.clientY-y)*.2));move();}}
+        x=e.clientX;y=e.clientY;
+      });
+      for(const event of ['pointerup','pointercancel'])c.addEventListener(event,e=>{pointers.delete(e.pointerId);pinch=0;});
+      c.addEventListener('wheel',e=>{e.preventDefault();this.opts.zoom=Math.max(.7,Math.min(1.9,(this.opts.zoom||1)*Math.exp(-e.deltaY*.002)));move();},{passive:false});
     }
     u(name) { if (!(name in this.loc)) this.loc[name] = this.gl.getUniformLocation(this.program, name); return this.loc[name]; }
     set(name, v) {
@@ -192,7 +220,7 @@
       const aspect = w / h;
       const [L, T, R, B] = this.insetFractions();
       const free = aspect * (1 - L - R) / (1 - T - B);
-      const r = this.opts.rig || rig(s.camera, this.opts.orbit, s.road, free);
+      const r = this.opts.rig || rig(s.camera, this.opts.orbit, s.road, free, this.opts.pitch || 0, this.opts.zoom || 1);
       this.eye = r.eye;
       this.vp = multiply(frame(L, T, R, B), multiply(perspective(r.fov, free, r.near, r.far), lookAt(r.eye, r.target, r.up)));
       gl.uniformMatrix4fv(this.u('uVp'), false, this.vp);
@@ -226,7 +254,10 @@
         this.set('uFlat', 0);
         gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
       }
-      const opaque = s.parts.filter(p => p.alpha >= 0.99), clear = s.parts.filter(p => p.alpha < 0.99);
+      if (!s.transparent && s.road && s.tunnel) {
+        this.set('uKind', TUNNEL); this.bind(data.index.tunnel,id); gl.drawArrays(gl.TRIANGLES,0,parts[data.index.tunnel].count);
+      }
+      const opaque = s.parts.filter(p => p.visible !== false && p.alpha >= 0.99), clear = s.parts.filter(p => p.visible !== false && p.alpha < 0.99);
       for (const p of opaque) this.drawPart(p);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

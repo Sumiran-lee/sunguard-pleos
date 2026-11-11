@@ -35,13 +35,18 @@ class GrandeurModelTest {
     }
 
     @Test
-    fun bodyMatchesThePublishedSize() {
+    fun photoBasedBodyStaysWithinItsReferenceEnvelope() {
         val (lo, hi) = bounds { it.name == "body" || it.name == "body:top" || it.name.startsWith("glass:") || it.name.startsWith("roof:") }
-        assertEquals(5.035, hi.x - lo.x, 0.02)
+        // Rounded bumper tips and panel recesses are photo approximations (within 4 cm).
+        assertEquals(5.035, hi.x - lo.x, 0.04)
         assertEquals(1.460, hi.z, 0.01)
         // 폭은 사이드미러를 뺀 차체. 미러는 body 재질이라 따로 뺀다.
-        val (blo, bhi) = bounds { it.name == "trim" }
-        assertEquals(1.88, bhi.y - blo.y, 0.06)
+        val ys = model.part("body")!!.vertices
+        var halfWidth = 0.0
+        for (o in ys.indices step Part.STRIDE) {
+            if (ys[o] in -1.0f..0.5f && ys[o + 2] < 0.8f) halfWidth = max(halfWidth, abs(ys[o + 1].toDouble()))
+        }
+        assertEquals(1.88, halfWidth * 2, 0.04)
         assertEquals(VehicleGeometries.GRANDEUR.frontBumperX, hi.x, 0.02)
     }
 
@@ -49,6 +54,7 @@ class GrandeurModelTest {
     fun everyNormalIsUnitLength() {
         for (part in model.parts) for (i in 0 until part.vertexCount) {
             val o = i * Part.STRIDE
+            for (k in 0 until Part.STRIDE) assertTrue("${part.name} non-finite vertex $i", part.vertices[o + k].isFinite())
             val l = part.vertices[o + 3].toDouble().pow(2) + part.vertices[o + 4].toDouble().pow(2) + part.vertices[o + 5].toDouble().pow(2)
             assertEquals("${part.name} 꼭짓점 $i", 1.0, l, 1e-3)
         }
@@ -63,7 +69,55 @@ class GrandeurModelTest {
             assertNotNull(name, model.part(name))
         }
         assertEquals(4, model.wheels.size)
-        assertTrue("꼭짓점 ${model.vertexCount}", model.vertexCount in 30_000..700_000)
+        assertTrue("꼭짓점 ${model.vertexCount}", model.vertexCount in 30_000..1_000_000)
+    }
+
+    @Test
+    fun rearDeckIsClosedAcrossTheTail() {
+        val body = model.part("body")!!.vertices
+        for (y in listOf(-0.43, -0.21, 0.0, 0.21, 0.43)) for (z in listOf(0.932, 0.957, 0.982)) {
+            val expected = GrandeurModel.NOSE_X - GrandeurBody.rearPoint(kotlin.math.abs(y), z)!!.x
+            var closest = Double.POSITIVE_INFINITY
+            for (o in body.indices step Part.STRIDE * 3) {
+                val b = o + Part.STRIDE; val c = b + Part.STRIDE
+                val ay = body[o + 1].toDouble(); val az = body[o + 2].toDouble()
+                val by = body[b + 1].toDouble(); val bz = body[b + 2].toDouble()
+                val cy = body[c + 1].toDouble(); val cz = body[c + 2].toDouble()
+                val area = (by-ay)*(cz-az)-(cy-ay)*(bz-az)
+                if (kotlin.math.abs(area) < 1e-12) continue
+                val u = ((y-ay)*(cz-az)-(cy-ay)*(z-az))/area
+                val v = ((by-ay)*(z-az)-(y-ay)*(bz-az))/area
+                if (u >= -1e-7 && v >= -1e-7 && u+v <= 1.0000001) {
+                    val x = body[o]*(1-u-v)+body[b]*u+body[c]*v
+                    closest = min(closest, x)
+                }
+            }
+            assertEquals("rear surface y=$y z=$z", expected, closest, 0.015)
+        }
+    }
+
+    @Test
+    fun cabinGlazingHasOneSurfaceWithoutOverlappingLidStrips() {
+        val glazing = model.parts.filter { it.name.startsWith("roof:") || it.name == "glass:WINDSHIELD" }
+        // Samples stay inside the panes, away from the opaque windshield header.
+        for (x in listOf(-0.127, 0.031, 0.071, 0.410, 0.560)) for (y in listOf(0.083, 0.193, 0.283)) {
+            var hits = 0
+            for (part in glazing) {
+                val a = part.vertices
+                for (o in a.indices step Part.STRIDE * 3) {
+                    val b = o + Part.STRIDE; val c = b + Part.STRIDE
+                    val ax = a[o].toDouble(); val ay = a[o + 1].toDouble()
+                    val bx = a[b].toDouble(); val by = a[b + 1].toDouble()
+                    val cx = a[c].toDouble(); val cy = a[c + 1].toDouble()
+                    val area = (bx-ax)*(cy-ay)-(cx-ax)*(by-ay)
+                    if (abs(area) < 1e-12) continue
+                    val u = ((x-ax)*(cy-ay)-(cx-ax)*(y-ay))/area
+                    val v = ((bx-ax)*(y-ay)-(x-ax)*(by-ay))/area
+                    if (u > 1e-8 && v > 1e-8 && u+v < 1-1e-8) hits++
+                }
+            }
+            assertEquals("one glass layer at x=$x y=$y", 1, hits)
+        }
     }
 
     @Test

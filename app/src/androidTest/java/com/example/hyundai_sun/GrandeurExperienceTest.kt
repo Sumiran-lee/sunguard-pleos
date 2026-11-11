@@ -62,6 +62,8 @@ class GrandeurExperienceTest {
             while (!target.isClickable && target.parent is View) target = target.parent as View
             return target.performClick()
         }
+        // 아이콘 버튼은 글자 대신 설명(contentDescription)으로 찾는다
+        if(root !is android.widget.TextView && root.isClickable && root.contentDescription?.toString()==label) return root.performClick()
         if(root is ViewGroup) for(i in 0 until root.childCount) if(clickText(root.getChildAt(i),label)) return true
         return false
     }
@@ -106,9 +108,9 @@ class GrandeurExperienceTest {
             scenario.onActivity { mode=descendant(it.window.decorView,VehicleModeView::class.java); assertNotNull(mode); assertEquals(Camera.DRIVER,mode!!.camera) }
             waitForScene { mode?.renderer }
             Thread.sleep(500)
-            scenario.onActivity { assertEquals(beforePause,distance(it),0.001); assertTrue(clickText(mode!!,"실내 전체")); assertTrue(clickText(mode!!,"차광 미리보기")) }
+            scenario.onActivity { assertEquals(beforePause,distance(it),0.001); assertTrue(clickText(mode!!,"전체")); assertTrue(clickText(mode!!,"차광 미리보기")) }
             Thread.sleep(800); capture("08-cabin-protection")
-            scenario.onActivity { assertTrue(clickText(mode!!,"닫기")); assertEquals(1000.0,distance(it),0.001); car=it.findViewById(R.id.navigationCar) }
+            scenario.onActivity { assertTrue(clickText(mode!!,"시각 모드 닫기")); assertEquals(1000.0,distance(it),0.001); car=it.findViewById(R.id.navigationCar) }
             waitForScene { car }; Thread.sleep(600); capture("09-restored-driving")
             scenario.onActivity { assertEquals(1000.0,distance(it),0.001) }
         }

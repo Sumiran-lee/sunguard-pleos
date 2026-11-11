@@ -15,7 +15,7 @@ import com.example.hyundai_sun.R
 import kotlin.math.roundToInt
 
 /** 켜고 끄는 알약 버튼: 왼쪽 작은 스위치 + 글자. 3D 화면 위에 떠 있는 흰 알약. */
-class SwitchPill(context: Context, label: String, textSizeSp: Float = 14f) : LinearLayout(context) {
+class SwitchPill(context: Context, label: String, textSizeSp: Float = 14f, flat: Boolean = false) : LinearLayout(context) {
     private val track = object : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
@@ -43,9 +43,11 @@ class SwitchPill(context: Context, label: String, textSizeSp: Float = 14f) : Lin
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(12), 0, dp(16), 0)
-        background = GradientDrawable().apply { setColor(0xF2FFFFFF.toInt()); cornerRadius = dp(24).toFloat() }
-        elevation = dp(2).toFloat()
+        setPadding(dp(if (flat) 14 else 12), 0, dp(if (flat) 14 else 16), 0)
+        if (!flat) {
+            background = GradientDrawable().apply { setColor(0xF2FFFFFF.toInt()); cornerRadius = dp(24).toFloat() }
+            elevation = dp(2).toFloat()
+        }
         isClickable = true; isFocusable = true
         contentDescription = label
         addView(track, LayoutParams(dp(34), dp(20)))

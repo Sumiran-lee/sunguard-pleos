@@ -23,6 +23,7 @@ object GrandeurShader {
     const val FLOOR = 20f
     const val SHADOW = 21f
     const val SKY = 22f
+    const val TUNNEL = 23f
 
     const val VERTEX = """
 attribute vec3 aPosition;
@@ -109,6 +110,15 @@ uniform vec3 uEye;
 uniform vec3 uSun;
 uniform float uSunI;
 uniform float uShadowFade;
+uniform float uShadowAlpha;
+uniform float uCabinDim;
+uniform float uTunnel;
+uniform float uTunnelExit;
+uniform vec4 uAmbientFront;
+uniform vec4 uAmbientLeft;
+uniform vec4 uAmbientRight;
+uniform vec4 uAmbientRear;
+uniform vec4 uAmbientRoof;
 uniform vec3 uColor;
 uniform vec3 uInside;
 uniform float uInsideKind;
@@ -186,7 +196,21 @@ vec3 env(vec3 r, float rough) {
         c += (vec3(3.2) * top + vec3(2.3) * strip + vec3(1.2) * fill) * soft;
         c += vec3(0.20) * rough;
     }
+    if (uTunnel > 0.5) c = mix(c, vec3(0.035, 0.035, 0.04), 0.88);
     return c;
+}
+
+// Soft local illumination from the real cabin strips. Coordinates are in vehicle metres.
+vec3 ambientLight(vec3 p) {
+    float front = exp(-pow((p.x - 0.62) / 0.36, 2.0) - pow((p.z - 0.945) / 0.34, 2.0));
+    float span = 1.0 - smoothstep(1.3, 1.8, abs(p.x + 0.25));
+    float left = exp(-pow((p.y - 0.79) / 0.33, 2.0) - pow((p.z - 0.845) / 0.36, 2.0)) * span;
+    float right = exp(-pow((p.y + 0.79) / 0.33, 2.0) - pow((p.z - 0.845) / 0.36, 2.0)) * span;
+    float rear = exp(-pow((p.x + 1.35) / 0.32, 2.0) - pow((p.z - 1.015) / 0.30, 2.0));
+    float roof = exp(-pow((p.z - 1.37) / 0.32, 2.0)) * (1.0 - smoothstep(0.7, 1.2, abs(p.x + 0.5)));
+    return (uAmbientFront.rgb * uAmbientFront.a * front + uAmbientLeft.rgb * uAmbientLeft.a * left +
+        uAmbientRight.rgb * uAmbientRight.a * right + uAmbientRear.rgb * uAmbientRear.a * rear +
+        uAmbientRoof.rgb * uAmbientRoof.a * roof) * 1.8;
 }
 
 // CabinSunModel.exitWindow 와 같은 판정. 1: 창·투명 루프를 지난 햇빛, 0: 차체·커튼·불투명 루프·선바이저에 가림.
@@ -282,6 +306,15 @@ float fresnel(float ndv, float f0) {
 
 void main() {
     vec3 v = normalize(uEye - vPos);
+    if (uKind > 22.5) {
+        if (vPos.x > uTunnelExit) discard;
+        float stripe = 1.0 - smoothstep(0.32, 0.40, abs(mod(vPos.x + uTravel + 6.0, 12.0) - 6.0));
+        float lamps = stripe * smoothstep(4.8, 5.65, vPos.z) * (1.0 - smoothstep(2.3, 2.8, abs(vPos.y)));
+        float grain = vnoise(vPos * 9.0);
+        vec3 wall = vec3(0.035, 0.038, 0.043) * (0.85 + 0.3 * grain) + vec3(0.16, 0.14, 0.10) * stripe;
+        gl_FragColor = vec4(tonemap(mix(wall, vec3(2.2, 1.8, 1.2), lamps)), 1.0);
+        return;
+    }
     if (uKind > 21.5) {
         // 하늘: 지평선은 배경색(바닥이 녹아드는 색), 위로 갈수록 맑은 하늘색. 톤매핑 없이 그대로.
         float t = smoothstep(0.0, 0.45, -v.z);
@@ -295,7 +328,7 @@ void main() {
     if (uKind > 20.5) {
         // 투명 배경(작은 뷰)에서는 그림자를 차 주변에서 흐려 뷰 가장자리에서 잘리지 않게 한다.
         float fade = uShadowFade > 0.0 ? 1.0 - smoothstep(uShadowFade * 0.45, uShadowFade, length(vPos.xy)) : 1.0;
-        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.30 * uSunI * fade);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, uShadowAlpha * uSunI * fade);
         return;
     }
     if (uKind > 19.5) {
@@ -315,6 +348,10 @@ void main() {
             float lane = (1.0 - smoothstep(0.05, 0.08, abs(abs(q.y) - 1.8))) * dash;
             float edge = 1.0 - smoothstep(0.06, 0.09, abs(abs(q.y) - 5.0));
             c = mix(c, vec3(0.86, 0.86, 0.82), max(lane, edge) * 0.9);
+            if (uTunnel > 0.5 && q.x < uTunnelExit) {
+                float lamp = 1.0 - smoothstep(0.4, 3.0, abs(mod(q.x + uTravel + 6.0, 12.0) - 6.0));
+                c *= 0.16 + 0.16 * lamp;
+            }
             c *= 1.0 - 0.55 * contact;
             c = mix(c, uBg, smoothstep(40.0, 150.0, length(q - vec2(25.0, 0.0))));
         } else {
@@ -356,7 +393,7 @@ void main() {
     float seam = 0.0;
     float perf = 0.0;
     float stitch = 0.0;
-    if (uQuilt > 0.5) {
+    if (uQuilt > 0.5 && uQuilt < 2.5) {
         float dy = abs(vPos.y - uCenter.y);
         float insert = uQuilt > 1.5 ? 0.075 : 0.125;
         float s = abs(n.z) > 0.6 ? vPos.x : vPos.z;
@@ -381,8 +418,12 @@ void main() {
     vec3 ambient = uOutdoor > 0.5 ? mix(vec3(0.15, 0.15, 0.16), vec3(0.50, 0.52, 0.56), n.z * 0.5 + 0.5)
         : mix(vec3(0.30, 0.30, 0.31), vec3(0.62, 0.63, 0.65), n.z * 0.5 + 0.5);
     if (interior) ambient = mix(vec3(0.27, 0.27, 0.275), vec3(0.40, 0.405, 0.41), n.z * 0.5 + 0.5);
+    ambient *= mix(1.0, 0.14, uCabinDim);
+    // 실내 면은 굽힌 AO(3 cm 복셀)가 넓은 패널에 얼룩처럼 보이므로 대비를 줄인다
+    if (interior) ao = 0.45 + 0.55 * ao;
     ambient *= ao;
     vec3 diffuseLight = ambient + sunColor * ndl * lit;
+    if (interior) diffuseLight += ambientLight(vPos) * ao;
     vec3 col;
     float alpha = uAlpha;
 
@@ -453,7 +494,13 @@ void main() {
         col = base * diffuseLight + sunColor * pow(ndh, 10.0) * ndl * lit * 0.025 + env(r, 0.7) * fresnel(ndv, 0.03) * 0.25 * ao;
     } else if (kind < 10.5) {
         // 직물(천장·카펫·커튼)
-        vec3 b = base * (0.92 + 0.16 * vnoise(vPos * 260.0));
+        vec3 b = base * (0.965 + 0.07 * vnoise(vPos * 420.0));
+        if (uQuilt > 2.5) {
+            vec2 cell = abs(fract(vUv * vec2(240.0, 120.0)) - 0.5);
+            float weave = smoothstep(0.12, 0.25, cell.x) * smoothstep(0.12, 0.25, cell.y);
+            b *= 0.55 + 0.45 * weave;
+            alpha *= 0.92 + 0.08 * weave;
+        }
         col = b * diffuseLight + b * pow(1.0 - ndv, 3.0) * 0.25 * ao;
     } else {
         // 헤어라인 알루미늄

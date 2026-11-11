@@ -88,8 +88,8 @@ internal object GrandeurBody {
     }
 
     /** 위에서 본 앞·뒤 얼굴의 휨: 중심에서 y 만큼 옆으로 가면 이만큼 물러난다. */
-    private fun bowFront(y: Double) = 0.50 * y.pow(2.5)
-    private fun bowRear(y: Double) = 0.36 * y.pow(2.6)
+    private fun bowFront(y: Double) = 0.50 * abs(y).pow(2.5)
+    private fun bowRear(y: Double) = 0.36 * abs(y).pow(2.6)
 
     /** 휠 아치 둘레의 넓은 띠(바깥으로 살짝 솟은 면). */
     private fun archFlare(n: Double, z: Double): Double {
@@ -199,9 +199,11 @@ internal object GrandeurBody {
     val glassShell = Shell(whole, { tau ->
         val g = glassOutline(tau)
         val k = abs(g[2]).pow(1.5)
-        val inset = 0.19 + 0.41 * k
+        // Keep the horizontal skeleton convex. A deeper front inset folds the
+        // lid strips over their neighbours and double-blends transparent glass.
+        val inset = 0.19
         Shell.Frame(
-            Vec3(g[0], g[1], 0.80 - 0.30 * k), Vec3(g[0] - g[2] * inset, g[1] - g[3] * inset, 1.28), g[2], g[3],
+            Vec3(g[0], g[1], 0.80 - 0.30 * k), Vec3(g[0] - g[2] * inset, g[1] - g[3] * inset, 1.28 - 0.12 * k), g[2], g[3],
             g[0].coerceIn(2.75, 3.35), 0.0,
         )
     })
@@ -241,6 +243,31 @@ internal object GrandeurBody {
         val f = hypot(p.x - FRONT_AXLE, p.z - AXLE_Z) - ARCH_R
         val r = hypot(p.x - REAR_AXLE, p.z - AXLE_Z) - ARCH_R
         return minOf(f, r)
+    }
+
+    /**
+     * The rear fan can fold where the deck meets the upright tail. Retessellate that
+     * small region from rear-facing rays on the same field; the design surface is unchanged.
+     */
+    fun rearCap(): Patch {
+        val sheet = Sheet({ y, z -> rearPoint(y, z) }, ::normal)
+        val vs = Verts(sheet)
+        val ny = 48
+        val nz = 20
+        val index = Array(ny + 1) { IntArray(nz + 1) { -1 } }
+        for (i in 0..ny) for (j in 0..nz) {
+            val y = 0.74 * i / ny
+            val z = 0.875 + 0.160 * j / nz
+            val p = sheet.point(y, z) ?: continue
+            index[i][j] = vs.add(y, z, p)
+        }
+        val tris = IntList()
+        for (i in 0 until ny) for (j in 0 until nz) {
+            val a = index[i][j]; val b = index[i + 1][j]
+            val c = index[i + 1][j + 1]; val d = index[i][j + 1]
+            if (minOf(a, b, c, d) >= 0) { tris.add(a, b, c); tris.add(a, c, d) }
+        }
+        return Patch(vs, tris.toArray())
     }
 
     /** 차체 쪽 격자와 온실 쪽 격자(왼쪽 절반, y ≥ 0). 합집합의 겉면을 둘로 나눈 것. */

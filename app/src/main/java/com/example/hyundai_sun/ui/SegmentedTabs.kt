@@ -23,6 +23,10 @@ class SegmentedTabs @JvmOverloads constructor(
 
     /** true 면 선택 항목을 검은 알약에 흰 글자로(3D 화면 위 큰 탭). */
     var dark = false
+
+    /** 독 안 탭: 바탕 없이 항목을 완전히 둥근 알약으로(반지름 = 높이/2). */
+    var pill = false
+        set(value) { field = value; if (value) { setPadding(0, 0, 0, 0); background = null }; refresh() }
     private var selected: Int? = null
 
     init {
@@ -45,7 +49,7 @@ class SegmentedTabs @JvmOverloads constructor(
                 gravity = Gravity.CENTER
                 minHeight = itemHeight
                 minWidth = dp(64f).toInt()
-                val side = dp(14f).toInt()
+                val side = dp(if (pill) 18f else 14f).toInt()
                 setPadding(side, 0, side, 0)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
@@ -75,10 +79,10 @@ class SegmentedTabs @JvmOverloads constructor(
             )
             item.background = when {
                 !isSelected -> null
-                dark -> GradientDrawable().apply { setColor(ContextCompat.getColor(context, R.color.ivi_text_primary)); cornerRadius = dp(11f) }
+                dark -> GradientDrawable().apply { setColor(ContextCompat.getColor(context, R.color.ivi_text_primary)); cornerRadius = if (pill) dp(24f) else dp(11f) }
                 else -> rounded(R.color.ivi_background, dp(11f))
             }
-            item.elevation = if (isSelected) dp(2f) else 0f
+            item.elevation = if (isSelected && !pill) dp(2f) else 0f
         }
     }
 

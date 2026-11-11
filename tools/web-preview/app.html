@@ -54,19 +54,20 @@ function view3d(container, sceneName, opts) {
   const v = new Grandeur.View(canvas, Object.assign({ scene: sceneName }, opts || {}));
   v.draw();
   const s = Grandeur.data.scenes[sceneName];
+  v.interactive(() => { if (opts?.overlay) drawOverlay(v,s,svg); if(opts?.pins)drawPins(v,s,pins); });
   if (opts && opts.overlay) drawOverlay(v, s, svg);
   if (opts && opts.pins) drawPins(v, s, pins);
   return v;
 }
 
 function drawOverlay(v, s, svg) {
-  const cx = -0.07, radius = s.camera === 'TOP' ? 2.9 : 3.6;
+  const cx = -0.07, radius = s.camera === 'TOP' ? 2.9 : 3.2;
   let d = '';
   for (let k = 0; k <= 96; k++) {
     const a = 2 * Math.PI * k / 96, p = v.project(cx + radius * Math.cos(a), radius * Math.sin(a), 0.01);
     if (p) d += (d ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
   }
-  let out = `<path d="${d}" fill="none" stroke="#9AA6B5" stroke-opacity=".2" stroke-width="1"/>`;
+  let out = `<path d="${d}" fill="none" stroke="#9AA6B5" stroke-opacity=".12" stroke-width="1"/>`;
   if (s.sun.visible && s.sun.elevation > 0) {
     const [dx, dy, dz] = s.sun.direction, hz = Math.max(Math.hypot(dx, dy), 1e-6), ce = Math.cos(s.sun.elevation * Math.PI / 180);
     const sky = v.project(cx + dx * radius, dy * radius, dz * radius);
@@ -223,7 +224,7 @@ function drive() {
 function visual() {
   const scr = el('div', 'screen visual'); place(scr, 0, 0, W, H); root.appendChild(scr);
   const vcam = q.get('vcam') || 'CHASE';
-  const sceneName = { CHASE: 'chase', DRIVER: 'driver', CABIN: 'road-cabin' }[vcam];
+  const sceneName = q.get('scene') || { CHASE: 'chase', DRIVER: 'driver', CABIN: 'road-cabin', LOUNGE: q.has('tunnel') ? 'tunnel-cue' : q.has('blinds') ? 'lounge-protect' : 'lounge' }[vcam];
   const cluster = document.createElement('canvas'); cluster.width = 640; cluster.height = 128;
   const g = cluster.getContext('2d');
   g.fillStyle = '#07090C'; g.fillRect(0, 0, 640, 128); g.fillStyle = '#fff'; g.textAlign = 'center';
@@ -231,19 +232,99 @@ function visual() {
   g.font = '500 30px Roboto'; g.fillStyle = '#fff'; g.fillText('D', 56, 76); g.textAlign = 'right'; g.font = '500 22px Roboto'; g.fillText('07:38', 616, 46);
   g.font = '19px "Noto Sans KR"'; g.fillStyle = '#F0A53C'; g.fillText('정면 눈부심 · 5분 더', 616, 92);
   const go = img => {
-    view3d(scr, sceneName, { screen: img, cluster, distance: 120 });
-    const head = el('div', 'vpanel', `<div style="display:flex;align-items:center;padding:14px 22px 14px 20px">
-      <div class="tnum" style="font-size:44px;font-weight:300;line-height:1">62</div><div style="margin-left:8px;margin-right:22px"><div class="t3" style="font-size:13px">km/h</div><div style="font-size:13px;font-weight:700;color:var(--t2)">D</div></div>
-      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:18px;font-weight:700">더 뉴 그랜저</div><div class="t2" style="font-size:13px;margin-top:2px">경로 시뮬레이션 · 07:38 · 잠실까지 12 km</div></div></div>`);
+    const v = view3d(scr, sceneName, { screen: img, cluster, distance: 120, orbit: +(q.get('orbit') || 0), pitch: +(q.get('pitch') || 0), zoom: +(q.get('zoom') || 1) });
+    const scene = Grandeur.data.scenes[sceneName];
+    const SVG = {
+      close: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6l12 12M18 6L6 18" stroke="#15181D" stroke-width="2" stroke-linecap="round"/></svg>',
+      reset: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="#15181D" stroke-width="2" stroke-linecap="round"/><path d="M5 4.5v4h4" fill="none" stroke="#15181D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      sliders: c => `<svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="${c}" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="${c}" stroke-width="2"/><circle cx="8" cy="17" r="2.2" fill="none" stroke="${c}" stroke-width="2"/></svg>`,
+      pause: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="#15181D"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="#15181D"/></svg>',
+    };
+    const posed = () => (v.opts.orbit || 0) !== 0 || (v.opts.pitch || 0) !== 0 || (v.opts.zoom || 1) !== 1;
+    // 위 왼쪽: 속도 | 차 이름·상태
+    const head = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;padding:12px 22px 12px 20px">
+      <div class="tnum" style="font-size:44px;font-weight:300;line-height:1;letter-spacing:-1px">62</div>
+      <div style="margin:0 20px 0 8px;line-height:1.25"><div class="t3" style="font-size:13px">km/h</div><div style="font-size:13px;font-weight:700">D</div></div>
+      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">더 뉴 그랜저</div>
+      <div class="t2 tnum" style="font-size:13px;margin-top:2px">${q.has('tunnel') ? '터널' : '경로 시뮬레이션'} · 07:38</div></div></div>`);
     head.style.left = head.style.top = '24px'; scr.appendChild(head);
-    const close = el('div', 'abs pillbtn', '닫기'); close.style.right = close.style.top = '24px'; scr.appendChild(close);
-    const advice = el('div', 'vpanel', `<div style="display:flex;align-items:center;padding:12px 20px;font-size:15px;font-weight:500"><b style="width:8px;height:8px;border-radius:50%;background:var(--glare);margin-right:10px"></b>${Grandeur.data.scenes[sceneName].actions.join('  ·  ') || '추가 차광 권고 없음'}</div>`);
-    advice.style.left = '50%'; advice.style.transform = 'translateX(-50%)'; advice.style.bottom = '96px'; advice.style.whiteSpace = 'nowrap'; scr.appendChild(advice);
-    const bar = el('div', 'abs', '');
-    bar.style.left = '50%'; bar.style.transform = 'translateX(-50%)'; bar.style.bottom = '24px'; bar.style.display = 'flex'; bar.style.gap = '10px'; bar.style.alignItems = 'center';
-    bar.innerHTML = `<div class="seg" style="background:rgba(255,255,255,.9);box-shadow:var(--elev-2)">${[['CHASE', '외부 추적'], ['DRIVER', '운전석'], ['CABIN', '실내 전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}" style="height:40px;font-size:15px;${c === vcam ? 'background:#15181D;color:#fff' : ''}">${l}</span>`).join('')}</div>
-      <div class="toggle" style="height:48px;border-radius:24px"><i></i>차광 미리보기</div><div class="pillbtn">일시정지</div>`;
-    scr.appendChild(bar);
+    // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기
+    const tr = el('div', 'abs', ''); Object.assign(tr.style, { right: '24px', top: '24px', display: 'flex', gap: '12px' });
+    const reset = el('div', 'iconbtn glass', SVG.reset); reset.title = '시점 초기화';
+    const close = el('div', 'iconbtn glass', SVG.close); close.title = '닫기';
+    tr.append(reset, close); scr.appendChild(tr);
+    const syncReset = () => reset.style.display = posed() ? 'flex' : 'none';
+    reset.onclick = () => { v.opts.orbit = 0; v.opts.pitch = 0; v.opts.zoom = 1; v.draw(); syncReset(); };
+    syncReset(); v.canvas.addEventListener('pointerup', syncReset); v.canvas.addEventListener('touchend', syncReset);
+    // 위 가운데: 지금 알림 한 줄
+    const shown = scene.actions.filter(a => !a.startsWith('스마트 비전 루프'));
+    const tone = scene.cue ? 'var(--direct)' : shown.length ? 'var(--glare)' : 'var(--shade)';
+    const advice = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;height:48px;padding:0 22px 0 18px;font-size:15px;font-weight:500"><b style="width:10px;height:10px;border-radius:50%;background:${tone};margin-right:12px;flex:none"></b><span style="overflow:hidden;text-overflow:ellipsis;max-width:${Math.max(160, Math.min(520, W - 2 * 340 - 62))}px">${scene.cue || shown.join(' · ') || '추가 차광 권고 없음'}</span></div>`);
+    Object.assign(advice.style, { left: '50%', transform: 'translateX(-50%)', top: '36px', whiteSpace: 'nowrap', borderRadius: '24px' }); scr.appendChild(advice);
+    // 아래: 독 하나(시점 | 차광 | 설정 · 일시정지)
+    const bar = el('div', 'abs dock glass', `<div class="seg dockseg">${[['CHASE', '외부'], ['DRIVER', '운전석'], ['LOUNGE', '실내'], ['CABIN', '전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}">${l}</span>`).join('')}</div>
+      <i class="dockdiv"></i><div class="toggle flat"><i></i>차광 미리보기</div><i class="dockdiv"></i>
+      <div class="iconbtn flat settings" title="실내 설정">${SVG.sliders('#15181D')}</div><div class="iconbtn flat" title="일시정지">${SVG.pause}</div>`);
+    Object.assign(bar.style, { left: '50%', transform: 'translateX(-50%)', bottom: '24px' }); scr.appendChild(bar);
+    // 실내 설정 시트
+    const settings = el('div', 'vpanel glass cabin-settings');
+    Object.assign(settings.style, { right: '24px', top: '96px', width: '320px', maxHeight: Math.max(120, H - 96 - 104) + 'px', display: q.has('settings') ? 'block' : 'none' });
+    settings.innerHTML = `<div class="sheet-title">실내</div>
+      <div class="sect-head"><span>스마트 비전 루프</span><span class="t3 roof-count"></span></div>
+      <div class="autorow"><span class="t3">햇빛이 드는 구역만 자동으로 불투명</span><div class="toggle flat auto on"><i></i>자동</div></div>
+      <div class="roofmap"><div class="rowlab"><span>앞</span><span>가운데</span><span>뒤</span></div><div class="roof-controls"></div></div>
+      <div class="quick"><span class="all-clear">모두 투명</span><span class="all-dim">모두 불투명</span></div>
+      <div class="sect-head"><span>후석 블라인드</span></div><div class="blind-controls chips"></div>
+      <div class="sect-head"><span>앰비언트</span><span class="t3 amb-name"></span></div><div class="ambient-controls dots"></div>
+      <div class="foot">터널에서 햇빛이 들기 10초 전, 그 방향 조명이 앰버로 먼저 밝아집니다 · 화면 미리보기</div>`;
+    const linear = rgb => [16, 8, 0].map(b => Math.pow((rgb >> b & 255) / 255, 2.2));
+    const zoneNames = ['FRONT_LEFT', 'FRONT_RIGHT', 'MID_LEFT', 'MID_RIGHT', 'REAR_LEFT', 'REAR_RIGHT'];
+    const roofSet = []; let auto = true;
+    const autoBtn = settings.querySelector('.auto');
+    const roofCount = () => { settings.querySelector('.roof-count').textContent = `${auto ? '자동' : '수동'} · 투명 ${roofSet.filter(f => f.get()).length} / 6`; autoBtn.classList.toggle('on', auto); };
+    zoneNames.forEach((zone, i) => {
+      const cell = el('div', 'roofcell', '');
+      const side = zone.endsWith('LEFT') ? 'uRoofL' : 'uRoofR', row = Math.floor(i / 2);
+      let clear = scene.globals[side][row] > .5;
+      const refresh = () => { cell.className = 'roofcell' + (clear ? ' clear' : ''); cell.textContent = clear ? '투명' : ''; roofCount(); };
+      const set = c => { clear = c; scene.globals[side][row] = clear ? 1 : 0; const p = scene.parts.find(p => Grandeur.data.index.parts[p.i].name === 'roof:' + zone); p.alpha = p.u.uAlpha = clear ? .16 : .97; p.u.uInsideKind = clear ? 1 : 10; p.u.uInside = linear(clear ? 0xB6CAD4 : 0xD8D5CF); refresh(); };
+      const autoValue = clear;
+      roofSet.push({ get: () => clear, set, auto: () => set(autoValue) });
+      cell.onclick = () => { auto = false; set(!clear); v.draw(); };
+      settings.querySelector('.roof-controls').appendChild(cell); refresh();
+    });
+    settings.querySelector('.all-clear').onclick = () => { auto = false; roofSet.forEach(f => f.set(true)); v.draw(); };
+    settings.querySelector('.all-dim').onclick = () => { auto = false; roofSet.forEach(f => f.set(false)); v.draw(); };
+    autoBtn.onclick = () => { auto = !auto; if (auto) roofSet.forEach(f => f.auto()); roofCount(); v.draw(); };
+    ['REAR_LEFT_DOOR', 'REAR_RIGHT_DOOR', 'REAR_GLASS'].forEach((name, i) => {
+      const label = ['왼쪽 문', '오른쪽 문', '뒤 유리'][i];
+      const b = el('span', 'bchip', label); let closed = scene.globals.uCurtain[i] > .5;
+      const refresh = () => b.className = 'bchip' + (closed ? ' on' : ''); refresh();
+      b.onclick = () => { closed = !closed; scene.globals.uCurtain[i] = closed ? 1 : 0; scene.parts.filter(p => Grandeur.data.index.parts[p.i].name.startsWith('curtain:' + name)).forEach(p => p.visible = closed); refresh(); v.draw(); };
+      settings.querySelector('.blind-controls').appendChild(b);
+    });
+    const AMB = [['화이트', 0xE5F2FA], ['베이지', 0xF4E8E8], ['스카이 블루', 0xB7E3FC], ['블루', 0x188EFC], ['민트', 0x04C7C1], ['퍼플', 0x8A25FD]];
+    const dots = settings.querySelector('.ambient-controls'), ambName = settings.querySelector('.amb-name');
+    const pick = (name, rgb, d) => {
+      [...dots.children].forEach(x => x.classList.toggle('on', x === d)); ambName.textContent = name;
+      ['Front', 'Left', 'Right', 'Rear', 'Roof'].forEach(z => {
+        const a = scene.globals['uAmbient' + z], amount = Math.max(0, Math.min(1, (a[3] - (scene.tunnel ? .06 : .18)) / .94));
+        const ch = [16, 8, 0].map(sh => { const base = rgb >> sh & 255, warn = 0xFEA912 >> sh & 255; return Math.floor(base + (warn - base) * amount); });
+        const color = linear((ch[0] << 16) | (ch[1] << 8) | ch[2]);
+        scene.globals['uAmbient' + z] = [...color, a[3]];
+        scene.parts.filter(p => Grandeur.data.index.parts[p.i].name === 'in:ambient:' + z.toUpperCase()).forEach(p => { p.u.uColor = color; p.u.uEmit = .8 + 1.6 * a[3]; });
+      });
+    };
+    AMB.forEach(([name, rgb], i) => {
+      const d = el('span', 'dot' + (i === 0 ? ' on' : ''), ''); d.style.setProperty('--c', '#' + rgb.toString(16).padStart(6, '0')); d.title = name;
+      d.onclick = () => { pick(name, rgb, d); v.draw(); }; dots.appendChild(d);
+    });
+    ambName.textContent = AMB[0][0];
+    const gear = bar.querySelector('.settings');
+    const syncGear = () => { const open = settings.style.display !== 'none'; gear.classList.toggle('active', open); gear.innerHTML = SVG.sliders(open ? '#fff' : '#15181D'); };
+    gear.onclick = () => { settings.style.display = settings.style.display === 'none' ? 'block' : 'none'; syncGear(); };
+    syncGear();
+    scr.appendChild(settings);
     document.title = 'done';
   };
   const img = new Image(); img.onload = () => go(img); img.onerror = () => go(null); img.src = 'shots/drive.png';

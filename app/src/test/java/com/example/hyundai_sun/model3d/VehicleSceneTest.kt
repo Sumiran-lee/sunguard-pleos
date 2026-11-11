@@ -5,6 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VehicleSceneTest {
+    @Test fun sunShadowAndCutawayDoNotCastHiddenRoof() {
+        val studio = SceneLook(VehicleScene(), 0xFFF2F3F5.toInt())
+        assertTrue(studio.groundShadow)
+        assertTrue(SceneLook(VehicleScene(road = true), 0xFFF2F3F5.toInt()).groundShadow)
+        val cut = SceneLook(VehicleScene(camera = Camera.CABIN), 0)
+        assertFalse(cut.castsShadow(Part("body:top", Material(Kind.PAINT, 0), floatArrayOf())))
+    }
     @Test fun defaultAndUnknownFinishUseSilver() {
         assertEquals(Paint.AERO_SILVER, Paint.DEFAULT)
         assertEquals(Paint.AERO_SILVER, Paint.byCode("invalid"))

@@ -6,6 +6,8 @@ import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -21,14 +23,21 @@ object ModelCache {
 
     fun file(dir: File, key: String) = File(dir, "$PREFIX${FORMAT}-${key.filter { it.isLetterOrDigit() }}.bin")
 
-    fun read(file: File): Model3D? = runCatching {
-        DataInputStream(BufferedInputStream(file.inputStream(), 1 shl 16)).use { input ->
+    fun read(file: File): Model3D? = runCatching { read(file.inputStream()) }.getOrNull()
+
+    fun read(stream: InputStream): Model3D? = runCatching {
+        DataInputStream(BufferedInputStream(stream, 1 shl 16)).use { input ->
             require(input.readInt() == MAGIC && input.readInt() == FORMAT && input.readInt() == Part.STRIDE)
             val parts = ArrayList<Part>()
-            repeat(input.readInt()) {
+            val partCount = input.readInt().also { require(it in 1..512) }
+            var total = 0
+            repeat(partCount) {
                 val name = input.readUTF()
                 val material = Material(Kind.entries[input.readInt()], input.readInt(), input.readFloat(), input.readInt())
                 val count = input.readInt()
+                require(count > 0 && count % (Part.STRIDE * 3) == 0 && count <= 15_000_000)
+                total += count
+                require(total <= 20_000_000)
                 val bytes = ByteArray(count * 4)
                 input.readFully(bytes)
                 val floats = FloatArray(count)
@@ -36,7 +45,8 @@ object ModelCache {
                 parts.add(Part(name, material, floats))
             }
             val wheels = LinkedHashMap<String, Vec3>()
-            repeat(input.readInt()) {
+            val wheelCount = input.readInt().also { require(it in 0..4) }
+            repeat(wheelCount) {
                 wheels[input.readUTF()] = Vec3(input.readDouble(), input.readDouble(), input.readDouble())
             }
             Model3D(parts, wheels)
@@ -48,30 +58,36 @@ object ModelCache {
         runCatching {
             file.parentFile?.mkdirs()
             val temp = File(file.parentFile, file.name + ".tmp")
-            DataOutputStream(BufferedOutputStream(temp.outputStream(), 1 shl 16)).use { out ->
-                out.writeInt(MAGIC)
-                out.writeInt(FORMAT)
-                out.writeInt(Part.STRIDE)
-                out.writeInt(model.parts.size)
-                for (p in model.parts) {
-                    out.writeUTF(p.name)
-                    out.writeInt(p.material.kind.ordinal)
-                    out.writeInt(p.material.color)
-                    out.writeFloat(p.material.alpha)
-                    out.writeInt(p.material.inside)
-                    out.writeInt(p.vertices.size)
-                    val buffer = ByteBuffer.allocate(p.vertices.size * 4).order(ByteOrder.LITTLE_ENDIAN)
-                    buffer.asFloatBuffer().put(p.vertices)
-                    out.write(buffer.array())
-                }
-                out.writeInt(model.wheels.size)
-                for ((name, c) in model.wheels) {
-                    out.writeUTF(name)
-                    out.writeDouble(c.x); out.writeDouble(c.y); out.writeDouble(c.z)
-                }
-            }
+            write(temp.outputStream(), model)
             if (!temp.renameTo(file)) temp.delete()
             file.parentFile?.listFiles { f -> f.name.startsWith(PREFIX) && f.name != file.name }?.forEach { it.delete() }
         }
     }
+
+    /** Same binary format for the app cache and the compressed APK asset. */
+    fun write(stream: OutputStream, model: Model3D) {
+        DataOutputStream(BufferedOutputStream(stream, 1 shl 16)).use { out ->
+            out.writeInt(MAGIC)
+            out.writeInt(FORMAT)
+            out.writeInt(Part.STRIDE)
+            out.writeInt(model.parts.size)
+            for (p in model.parts) {
+                out.writeUTF(p.name)
+                out.writeInt(p.material.kind.ordinal)
+                out.writeInt(p.material.color)
+                out.writeFloat(p.material.alpha)
+                out.writeInt(p.material.inside)
+                out.writeInt(p.vertices.size)
+                val buffer = ByteBuffer.allocate(p.vertices.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                buffer.asFloatBuffer().put(p.vertices)
+                out.write(buffer.array())
+            }
+            out.writeInt(model.wheels.size)
+            for ((name, c) in model.wheels) {
+                out.writeUTF(name)
+                out.writeDouble(c.x); out.writeDouble(c.y); out.writeDouble(c.z)
+            }
+        }
+    }
+
 }

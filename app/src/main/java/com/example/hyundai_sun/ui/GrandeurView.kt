@@ -11,12 +11,16 @@ import android.opengl.GLUtils
 import android.util.AttributeSet
 import android.util.Log
 import android.view.TextureView
+import com.example.hyundai_sun.cabin.AmbientZone
 import com.example.hyundai_sun.cabin.Vec3
 import com.example.hyundai_sun.model3d.CameraRig
 import com.example.hyundai_sun.model3d.GrandeurModel
 import com.example.hyundai_sun.model3d.GrandeurShader
 import com.example.hyundai_sun.model3d.Inset
 import com.example.hyundai_sun.model3d.Mat4
+import com.example.hyundai_sun.model3d.ModelCache
+import com.example.hyundai_sun.BuildConfig
+import java.util.zip.GZIPInputStream
 import com.example.hyundai_sun.model3d.Part
 import com.example.hyundai_sun.model3d.SceneLook
 import com.example.hyundai_sun.model3d.VehicleScene
@@ -46,6 +50,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
 
     var onRenderError: (() -> Unit)? = null
+    var onFirstFrame: (() -> Unit)? = null
+    private var presented = false
 
     init {
         isOpaque = false
@@ -54,6 +60,14 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         // 모델(메시+AO)은 처음 한 번 만드는 데 시간이 걸린다. 캐시 파일을 정하고 화면이 뜨기 전에 미리 만든다.
         if (!isInEditMode) {
             GrandeurModel.useCache(context.cacheDir, installKey(context))
+            val assets = context.applicationContext.assets
+            GrandeurModel.useBundled {
+                runCatching {
+                    val revision = assets.open("models/grandeur.sha256").bufferedReader().use { it.readText().trim() }
+                    if (revision == BuildConfig.GRANDEUR_MODEL_REVISION)
+                        ModelCache.read(GZIPInputStream(assets.open("models/grandeur.mesh"))) else null
+                }.getOrNull()
+            }
             GrandeurModel.prepareAsync()
         }
     }
@@ -83,6 +97,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, w: Int, h: Int) {
+        presented = false
         renderThread = RenderThread(surface, w, h).also { it.start() }
     }
 
@@ -99,7 +114,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         return false
     }
 
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        if (!presented) { presented = true; onFirstFrame?.invoke() }
+    }
 
     private inner class RenderThread(private val surface: SurfaceTexture, w: Int, h: Int) : Thread("Grandeur-EGL") {
         private val lock = Object()
@@ -229,9 +246,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private val model = GrandeurModel.model
         private val floor = GrandeurModel.floor
         private val sky = GrandeurModel.sky
-        private val parts: List<Part> = model.parts + floor + sky
+        private val parts: List<Part> = model.parts + floor + sky + GrandeurModel.tunnel
         private val floorIndex = model.parts.size
         private val skyIndex = model.parts.size + 1
+        private val tunnelIndex = model.parts.size + 2
         private val centres: List<Vec3> = parts.map { SceneLook.centroid(it) }
         private val buffers = IntArray(parts.size)
         private val texture = IntArray(2) // 0: 17인치 화면, 1: 클러스터
@@ -288,6 +306,15 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform3f(u("uSun"), sun[0], sun[1], sun[2])
             GLES20.glUniform1f(u("uSunI"), look.sunIntensity)
             GLES20.glUniform1f(u("uShadowFade"), look.shadowFade)
+            GLES20.glUniform1f(u("uShadowAlpha"), look.shadowOpacity)
+            GLES20.glUniform1f(u("uCabinDim"), look.cabinDim)
+            GLES20.glUniform1f(u("uTunnel"), if (s.inTunnel) 1f else 0f)
+            GLES20.glUniform1f(u("uTunnelExit"), s.tunnelExitDistanceM.toFloat())
+            for (zone in AmbientZone.entries) {
+                val a = look.ambient(zone)
+                val name = "uAmbient" + zone.name.lowercase().replaceFirstChar { it.uppercase() }
+                GLES20.glUniform4f(u(name), a[0], a[1], a[2], a[3])
+            }
             val shadow = look.shadowDirection
             GLES20.glUniform3f(u("uShadowDir"), shadow[0], shadow[1], shadow[2])
             GLES20.glUniform1f(u("uOutdoor"), if (s.road) 1f else 0f)
@@ -322,6 +349,11 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glUniform1f(u("uKind"), GrandeurShader.FLOOR)
                 bindPart(floorIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, floor.vertexCount)
+            }
+            if (!transparent && s.road && s.inTunnel) {
+                GLES20.glUniform1f(u("uKind"), GrandeurShader.TUNNEL)
+                bindPart(tunnelIndex, identity)
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, GrandeurModel.tunnel.vertexCount)
             }
             // 2) 해 방향 바닥 그림자: 스텐실로 픽셀마다 한 번만 어둡게
             if (stencil && look.groundShadow) {

@@ -1,5 +1,6 @@
 package com.example.hyundai_sun.model3d
 
+import com.example.hyundai_sun.cabin.AmbientZone
 import com.example.hyundai_sun.cabin.VehicleGeometries
 import kotlin.math.abs
 import kotlin.math.exp
@@ -123,17 +124,35 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
             c = mix(ground, sky, smoothstep(-w, w, r.z))
             c = c + V.all(0.25) * (1 - smoothstep(0.0, 0.12 + rough, abs(r.z - 0.02)))
         } else {
-            val sky = mix(V(0.66, 0.67, 0.69), V(0.30, 0.32, 0.36), smoothstep(0.10, 0.85, r.z))
-            val ground = V(0.07, 0.072, 0.075)
-            c = mix(ground, sky, smoothstep(-w, w, r.z - 0.02))
-            val sharp = 1 - rough * 0.8
-            val top = smoothstep(0.74 - rough * 0.5, 0.90, r.z)
-            val strip = (1 - smoothstep(0.035 + rough * 0.30, 0.07 + rough * 0.40, abs(r.z - 0.34))) * smoothstep(0.15, 0.55, abs(r.y))
-            val front = (1 - smoothstep(0.03 + rough * 0.3, 0.06 + rough * 0.4, abs(r.z - 0.16))) * smoothstep(0.35, 0.85, -r.x)
-            c = c + V.all(2.0) * (top * sharp) + V.all(1.8) * (strip * sharp) + V.all(0.9) * (front * sharp)
-            c = c + V.all(0.12) * rough
+            fun band(v: Double, lo: Double, hi: Double, edge: Double) =
+                smoothstep(lo - edge, lo + edge, v) * (1 - smoothstep(hi - edge, hi + edge, v))
+            val ground = V.all(mix(0.50, 0.12, smoothstep(0.02, 0.75, -r.z)))
+            val wall = V.all(mix(0.62, 0.34, smoothstep(0.0, 0.75, r.z)))
+            c = mix(ground, wall, smoothstep(-w, w, r.z + 0.01))
+            val edge = 0.04 + rough * 0.55
+            val up = max(r.z, 0.05)
+            val top = band(r.x / up, -2.6, 2.6, edge * 2) * band(r.y / up, -0.62, 0.62, edge) * smoothstep(0.05, 0.25, r.z)
+            val sy = max(abs(r.y), 0.05)
+            val strip = band(r.z / sy, 0.20, 0.50, edge * 0.6) * band(r.x / sy, -3.2, 3.2, edge * 2) * smoothstep(0.05, 0.30, abs(r.y))
+            val sx = max(abs(r.x), 0.05)
+            val fill = band(r.z / sx, 0.10, 0.34, edge * 0.6) * band(r.y / sx, -1.3, 1.3, edge * 2) * smoothstep(0.10, 0.40, abs(r.x))
+            val soft = 1 - rough * 0.55
+            c = c + (V.all(3.2) * top + V.all(2.3) * strip + V.all(1.2) * fill) * soft
+            c = c + V.all(0.20) * rough
         }
+        if (look.scene.inTunnel) c = mix(c, V(0.035, 0.035, 0.04), 0.88)
         return c
+    }
+
+    fun ambientLight(p: V): V {
+        val front = exp(-((p.x-0.62)/0.36).pow(2) - ((p.z-0.945)/0.34).pow(2))
+        val span = 1 - smoothstep(1.3, 1.8, abs(p.x+0.25))
+        val left = exp(-((p.y-0.79)/0.33).pow(2) - ((p.z-0.845)/0.36).pow(2)) * span
+        val right = exp(-((p.y+0.79)/0.33).pow(2) - ((p.z-0.845)/0.36).pow(2)) * span
+        val rear = exp(-((p.x+1.35)/0.32).pow(2) - ((p.z-1.015)/0.30).pow(2))
+        val roof = exp(-((p.z-1.37)/0.32).pow(2)) * (1 - smoothstep(0.7, 1.2, abs(p.x+0.5)))
+        fun light(zone: AmbientZone, weight: Double): V { val a=look.ambient(zone); return V.of(a) * (a[3] * weight) }
+        return (light(AmbientZone.FRONT, front)+light(AmbientZone.LEFT, left)+light(AmbientZone.RIGHT, right)+light(AmbientZone.REAR, rear)+light(AmbientZone.ROOF, roof))*1.8
     }
 
     fun cabinSun(p: V, l: V): Double {
@@ -199,6 +218,15 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
     /** @return (sRGB 색, 알파) */
     fun shade(u: PartUniforms?, kindOverride: Double, pos: V, normal: V, uvx: Double, uvy: Double, aoFront: Double, aoBack: Double): Pair<V, Double> {
         val v = (eye - pos).norm()
+        if (kindOverride > 22.5) {
+            if (pos.x > look.scene.tunnelExitDistanceM) return V.all(0.0) to 0.0
+            val m = (pos.x + travel + 6.0) - 12.0 * floor((pos.x + travel + 6.0) / 12.0)
+            val stripe = 1 - smoothstep(0.32, 0.40, abs(m - 6.0))
+            val lamps = stripe * smoothstep(4.8, 5.65, pos.z) * (1 - smoothstep(2.3, 2.8, abs(pos.y)))
+            val grain = vnoise(pos * 9.0)
+            val wall = V(0.035, 0.038, 0.043) * (0.85 + 0.3*grain) + V(0.16, 0.14, 0.10)*stripe
+            return tonemap(mix(wall, V(2.2, 1.8, 1.2), lamps)) to 1.0
+        }
         if (kindOverride > 21.5) {
             val t = smoothstep(0.0, 0.45, -v.z)
             var sky = mix(tonemap(bg), V(0.60, 0.73, 0.88), t)
@@ -208,12 +236,13 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
         }
         if (kindOverride > 20.5) {
             val fade = if (look.shadowFade > 0) 1 - smoothstep(look.shadowFade * 0.45, look.shadowFade.toDouble(), Math.hypot(pos.x, pos.y)) else 1.0
-            return V.all(0.0) to 0.30 * sunI * fade
+            return V.all(0.0) to look.shadowOpacity * sunI * fade
         }
         if (kindOverride > 19.5) {
             val qx = pos.x
             val qy = pos.y
-            val contact = exp(-(abs(qx + 0.07) / 2.65).pow(4) - (abs(qy) / 0.98).pow(4))
+            val sd = ((abs(qx + 0.07) / 2.50).pow(4) + (abs(qy) / 0.93).pow(4)).pow(0.25)
+            val contact = 0.72 * (1 - smoothstep(0.70, 1.06, sd)) + 0.28 * exp(-(sd / 1.22).pow(6))
             var c = bg
             if (road > 0.5) {
                 val asphaltN = vnoise(V(qx * 7, qy * 7, 0.0)) * 0.5 + vnoise(V(qx * 31, qy * 31, 1.0)) * 0.5
@@ -225,10 +254,15 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
                 val lane = (1 - smoothstep(0.05, 0.08, abs(abs(qy) - 1.8))) * dash
                 val edge = 1 - smoothstep(0.06, 0.09, abs(abs(qy) - 5.0))
                 c = mix(c, V(0.86, 0.86, 0.82), max(lane, edge) * 0.9)
+                if (look.scene.inTunnel && qx < look.scene.tunnelExitDistanceM) {
+                    val m = (qx + travel + 6.0) - 12.0 * floor((qx + travel + 6.0) / 12.0)
+                    val lamp = 1 - smoothstep(0.4, 3.0, abs(m - 6.0))
+                    c = c * (0.16 + 0.16 * lamp)
+                }
                 c = c * (1 - 0.55 * contact)
                 c = mix(c, bg, smoothstep(40.0, 150.0, Math.hypot(qx - 25.0, qy)))
             } else {
-                c = c * (1 - 0.42 * contact)
+                c = c * (1 - 0.62 * contact)
                 c = mix(c, bg, smoothstep(6.0, 14.0, Math.hypot(qx, qy)))
             }
             return tonemap(c) to 1.0
@@ -256,7 +290,7 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
         var seam = 0.0
         var perf = 0.0
         var stitch = 0.0
-        if (u.quilt > 0.5) {
+        if (u.quilt > 0.5 && u.quilt < 2.5) {
             val dy = abs(pos.y - u.center.y)
             val insert = if (u.quilt > 1.5) 0.075 else 0.125
             val s = if (abs(n.z) > 0.6) pos.x else pos.z
@@ -279,44 +313,48 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
         val ndh = max(n dot h, 0.0)
         val r = reflect(-v, n)
         val sunColor = V(1.0, 0.95, 0.86) * 1.9
-        var ambient = mix(V(0.15, 0.15, 0.16), V(0.50, 0.52, 0.56), n.z * 0.5 + 0.5)
+        var ambient = if (outdoor > 0.5) mix(V(0.15, 0.15, 0.16), V(0.50, 0.52, 0.56), n.z * 0.5 + 0.5)
+            else mix(V(0.30, 0.30, 0.31), V(0.62, 0.63, 0.65), n.z * 0.5 + 0.5)
         if (interior) ambient = mix(V(0.27, 0.27, 0.275), V(0.40, 0.405, 0.41), n.z * 0.5 + 0.5)
+        ambient = ambient * mix(1.0, 0.14, look.cabinDim.toDouble())
+        if (interior) ao = 0.45 + 0.55 * ao
         ambient = ambient * ao
-        val diffuseLight = ambient + sunColor * (ndl * lit)
+        var diffuseLight = ambient + sunColor * (ndl * lit)
+        if (interior) diffuseLight = diffuseLight + ambientLight(pos) * ao
         var col: V
         var alpha = u.alpha
 
         if (kind < 0.5) {
-            val metal = if (u.coat < 0.5) 1.0 else if (u.coat < 1.5) 0.65 else 0.35
+            val metal = if (u.coat < 0.5) 1.0 else if (u.coat < 1.5) 0.70 else 0.40
             val matte = u.coat > 1.5
-            val flop = base * mix(1.0, 0.42 + 0.78 * ndv.pow(0.6), metal)
-            col = flop * diffuseLight * mix(1.0, 0.70, metal)
-            col = col + base * env(r, 0.35) * (0.62 * metal * ao)
-            col = col + base * (ndh.pow(22.0) * ndl * lit * 1.6 * metal)
+            val flop = base * mix(1.0, 0.55 + 0.60 * ndv.pow(0.7), metal)
+            col = flop * diffuseLight * mix(1.0, 0.55, metal)
+            col = col + base * env(r, 0.42) * (0.80 * metal * ao)
+            col = col + base * (ndh.pow(24.0) * ndl * lit * 1.4 * metal)
             if (u.coat > 0.5 && u.coat < 1.5) col = col + V(0.020, 0.018, 0.030) * ((1 - ndv).pow(2.0) * ao)
             val glint = step(0.986, hash(V(floor(pos.x * 900), floor(pos.y * 900), floor(pos.z * 900)))) * ndh.pow(60.0) * ndl * lit * metal * (if (matte) 0.0 else 4.0)
             col = col + V.all(glint)
-            val f = fresnel(ndv, 0.04) * (if (matte) 0.35 else 1.0)
-            val coat = env(r, if (matte) 0.55 else 0.02) * mix(0.35, 1.0, ao)
+            val f = fresnel(ndv, 0.045) * (if (matte) 0.35 else 1.0)
+            val coat = env(r, if (matte) 0.55 else 0.0) * mix(0.35, 1.0, ao)
             col = col * (1 - f) + coat * f
-            col = col + sunColor * (ndh.pow(if (matte) 30.0 else 900.0) * ndl * lit * (if (matte) 0.05 else 3.5))
+            col = col + sunColor * (ndh.pow(if (matte) 30.0 else 900.0) * ndl * lit * (if (matte) 0.05 else 3.0))
         } else if (kind < 1.5) {
-            val f = fresnel(ndv, 0.04) * u.reflect
-            val refl = env(r, 0.01) * 0.6
-            val tint = base * (ambient * 0.25 + V.all(0.15))
+            val f = fresnel(ndv, 0.05) * u.reflect
+            val refl = env(r, 0.0) * 0.85
+            val tint = base * (ambient * 0.20 + V.all(0.10))
             val a = clamp(alpha + f * (1 - alpha), 0.0, 1.0)
             col = (tint * (alpha * (1 - f)) + refl * f) / max(a, 0.001)
             col = col + sunColor * (ndh.pow(600.0) * ndl * lit * 2.0 * u.reflect / max(a, 0.001))
             alpha = a
         } else if (kind < 2.5) {
             val f = fresnel(ndv, 0.045)
-            col = base * diffuseLight * (1 - f) + env(r, 0.05) * (f * mix(0.4, 1.0, ao))
+            col = base * diffuseLight * (1 - f) + env(r, 0.03) * (f * mix(0.4, 1.0, ao))
             col = col + sunColor * (ndh.pow(400.0) * ndl * lit * 1.2)
         } else if (kind < 3.5) {
             col = base * diffuseLight + sunColor * (ndh.pow(16.0) * ndl * lit * 0.03)
         } else if (kind < 4.5) {
             val f = fresnel(ndv, 0.6)
-            col = env(r, 0.04) * mix(base, V.all(1.0), f) * (mix(0.45, 1.0, ao) * 0.85)
+            col = env(r, 0.03) * mix(base, V.all(1.0), f) * (mix(0.45, 1.0, ao) * 0.95)
             col = col + sunColor * (ndh.pow(500.0) * ndl * lit * 3.0)
         } else if (kind < 5.5) {
             val off = base * diffuseLight * 0.25 + env(r, 0.05) * fresnel(ndv, 0.06)
@@ -342,12 +380,18 @@ class ShaderPort(private val look: SceneLook, private val eye: V, private val sc
         } else if (kind < 9.5) {
             col = base * diffuseLight + sunColor * (ndh.pow(10.0) * ndl * lit * 0.025) + env(r, 0.7) * (fresnel(ndv, 0.03) * 0.25 * ao)
         } else if (kind < 10.5) {
-            val b = base * (0.92 + 0.16 * vnoise(pos * 260.0))
+            var b = base * (0.965 + 0.07 * vnoise(pos * 420.0))
+            if (u.quilt > 2.5) {
+                val cx = abs(fract(uvx * 240.0) - 0.5); val cy = abs(fract(uvy * 120.0) - 0.5)
+                val weave = smoothstep(0.12, 0.25, cx) * smoothstep(0.12, 0.25, cy)
+                b = b * (0.55 + 0.45 * weave)
+                alpha *= 0.92 + 0.08 * weave
+            }
             col = b * diffuseLight + b * ((1 - ndv).pow(3.0) * 0.25 * ao)
         } else {
             val lines = vnoise(V(pos.x * 6, pos.y * 1400, pos.z * 6))
             val b = base * (0.88 + 0.22 * lines)
-            col = b * env(r, 0.30) * (0.75 * mix(0.5, 1.0, ao)) + b * diffuseLight * 0.25
+            col = b * env(r, 0.22) * (0.95 * mix(0.5, 1.0, ao)) + b * diffuseLight * 0.30
             col = col + sunColor * (ndh.pow(60.0) * ndl * lit * 0.6)
         }
         if (u.hiAmount > 0) {

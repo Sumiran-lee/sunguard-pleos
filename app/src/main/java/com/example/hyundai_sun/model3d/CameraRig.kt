@@ -1,6 +1,8 @@
 package com.example.hyundai_sun.model3d
 
 import com.example.hyundai_sun.cabin.Vec3
+import kotlin.math.atan2
+import kotlin.math.sqrt
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
@@ -112,7 +114,7 @@ object CameraRig {
             Camera.EXTERIOR -> {
                 // 차 사진처럼 망원으로 멀리서: 원근 왜곡(긴 보닛)을 줄인다.
                 fov = 25.0
-                orbit(36.0 + scene.orbit, 9.2, 2.15, target)
+                orbit(34.0 + scene.orbit, 8.4, 1.95, target)
             }
             Camera.CHASE -> {
                 target = Vec3(0.9, 0.0, 0.70)
@@ -121,7 +123,11 @@ object CameraRig {
             Camera.CABIN -> {
                 fov = 27.0
                 target = Vec3(-0.15, 0.0, 0.55)
-                Vec3(-4.6, 5.0, 7.0)
+                val base = Vec3(-3.9, 5.3, 7.4) - target
+                val radius = base.length()
+                val az = atan2(base.y, base.x) + Math.toRadians(scene.orbit.toDouble())
+                val el = (atan2(base.z, sqrt(base.x * base.x + base.y * base.y)) + Math.toRadians(scene.cameraPitch.toDouble())).coerceIn(Math.toRadians(12.0), Math.toRadians(82.0))
+                target + Vec3(radius * cos(el) * cos(az), radius * cos(el) * sin(az), radius * sin(el))
             }
             Camera.TOP -> {
                 up = Vec3(1.0, 0.0, 0.0)
@@ -133,12 +139,24 @@ object CameraRig {
                 target = Vec3(0.2, 0.0, 0.55)
                 Vec3(-7.0, 0.0, 3.6)
             }
+            Camera.LOUNGE -> {
+                target = Vec3(0.65, -0.12, 1.19)
+                fov = 84.0
+                Vec3(-1.05, 0.25, 1.04)
+            }
             Camera.DRIVER -> {
-                target = Vec3(1.3, -0.12, 0.92)
+                target = Vec3(1.3, -0.10, 1.00)
                 fov = 74.0
                 Vec3(0.02, 0.37, 1.17)
             }
         }
+        if (scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE) {
+            val look = target - eye
+            val az = atan2(look.y, look.x) + Math.toRadians(scene.orbit.toDouble().coerceIn(-110.0, 110.0))
+            val el = (atan2(look.z, sqrt(look.x * look.x + look.y * look.y)) + Math.toRadians(scene.cameraPitch.toDouble())).coerceIn(Math.toRadians(-55.0), Math.toRadians(78.0))
+            target = eye + Vec3(cos(el) * cos(az), cos(el) * sin(az), sin(el)) * look.length()
+        }
+        fov = (fov / scene.zoom.coerceIn(0.70f, 1.90f)).coerceIn(14.0, 100.0)
         // 좁은 카드에서도 5 m 차체가 다 들어오게 물러선다.
         val fit = FIT[scene.camera] ?: 0.0
         val fitted = if (aspect < fit) target + (eye - target) * (fit / aspect) else eye

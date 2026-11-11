@@ -54,6 +54,9 @@ class DriveForecast(
     occupied: Set<Seat>,
 ) {
     private val occupied = occupied + Seat.DRIVER
+    private val tunnelLight by lazy { TunnelLightPredictor.forVehicle(route, geometry, this.occupied) }
+    fun ambientCue(distanceM: Double, clock: ZonedDateTime, speedMps: Float?, shades: com.example.hyundai_sun.cabin.SunShades = com.example.hyundai_sun.cabin.SunShades.NONE) =
+        tunnelLight.at(distanceM, clock, speedMps, shades)
 
     fun at(distanceM: Double, clock: ZonedDateTime): DriveSnapshot {
         val here = route.positionAtDistance(distanceM)

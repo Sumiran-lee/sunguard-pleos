@@ -1,5 +1,7 @@
 package com.example.hyundai_sun.model3d
 
+import com.example.hyundai_sun.cabin.AmbientCue
+import com.example.hyundai_sun.cabin.AmbientZone
 import com.example.hyundai_sun.cabin.CabinSun
 import com.example.hyundai_sun.cabin.CabinSunModel
 import com.example.hyundai_sun.cabin.Curtain
@@ -11,7 +13,7 @@ import com.example.hyundai_sun.cabin.Vec3
 import com.example.hyundai_sun.cabin.Visor
 import com.example.hyundai_sun.vehicle.Seat
 
-enum class Camera { EXTERIOR, CABIN, TOP, DRIVER, CHASE, NAVIGATION }
+enum class Camera { EXTERIOR, CABIN, TOP, DRIVER, CHASE, NAVIGATION, LOUNGE }
 
 /**
  * 파트 하나를 어떻게 그릴지. 색은 sRGB 0xRRGGBB.
@@ -50,6 +52,19 @@ data class VehicleScene(
     /** 바닥 대신 움직이는 도로를 그린다(차량 시각 모드). */
     val road: Boolean = false,
     val ambient: Int = AMBIENT_WHITE,
+    val ambientCue: AmbientCue? = null,
+    val inTunnel: Boolean = false,
+    val tunnelExitDistanceM: Double = 120.0,
+    val cameraPitch: Float = 0f,
+    val zoom: Float = 1f,
+    /** Local cabin inspection only; never a vehicle command. */
+    val shadeOverride: SunShades? = null,
+    val showRoof: Boolean = false,
+    /**
+     * 스마트 비전 루프 자동: 햇빛이 실내로 들어오는 구역만 불투명, 나머지는 투명.
+     * 터널·밤·해가 가려졌을 때는 전부 투명. 수동 설정(shadeOverride)이 있으면 그쪽 루프 값을 쓴다.
+     */
+    val autoRoof: Boolean = true,
 ) {
     val cutaway get() = camera == Camera.CABIN || camera == Camera.TOP
 
@@ -57,7 +72,15 @@ data class VehicleScene(
     val trim: Interior get() = Interior.resolve(paint, interior)
 
     /** 화면에 적용할 가리개 상태. 미리보기가 아니면 기본 상태(루프 불투명, 커튼 열림). */
-    val shades: SunShades get() = if (previewProtection) plan.shades else SunShades.NONE
+    val shades: SunShades get() {
+        shadeOverride?.let { return it }
+        val base = if (previewProtection) plan.shades else SunShades.NONE
+        return if (autoRoof) base.copy(clearRoof = autoClearRoof) else base
+    }
+
+    /** 자동 루프에서 투명으로 둘 구역. */
+    val autoClearRoof: Set<RoofZone> get() =
+        if (!sunVisible || inTunnel || sunElevationDeg <= 0.0) RoofZone.entries.toSet() else RoofZone.entries.toSet() - plan.roofBlock
     val driverVisor: Visor get() = if (previewProtection) plan.driverVisor else Visor.NONE
     val passengerVisor: Visor get() = if (previewProtection) plan.passengerVisor else Visor.NONE
 
@@ -65,11 +88,12 @@ data class VehicleScene(
     val sunDirection: Vec3 get() = CabinSunModel.directionInVehicle(sunElevationDeg, sunRelativeDeg)
 
     fun visible(name: String): Boolean = when {
-        name.startsWith("curtain:") -> previewProtection && plan.curtains.any { name == "curtain:${it.name}" }
+        name.startsWith("curtain:") -> shades.closedCurtains.any { name == "curtain:${it.name}" || name.startsWith("curtain:${it.name}:") }
         name.startsWith("visor:") ->
             (driverVisor != Visor.NONE && name == "visor:DRIVER:${driverVisor.name}") ||
                 (passengerVisor != Visor.NONE && name == "visor:PASSENGER:${passengerVisor.name}")
-        cutaway && (name == "body:top" || name == "pillar" || name == "dlo" || name.startsWith("roof:") || name.startsWith("glass:")) -> false
+        cutaway && (name.startsWith("roof:") || name == "in:ambient:ROOF") -> showRoof
+        cutaway && (name == "body:top" || name == "pillar" || name == "dlo" || name.startsWith("glass:") || name == "in:roofFrame") -> false
         // 내비 위 작은 차(180x130dp)는 짙은 유리 너머 실내가 거의 안 보인다. 좌석 윤곽만 남기고 실내 꼭짓점(약 1/4)을 아낀다.
         camera == Camera.NAVIGATION && (name.startsWith("in:") || name == "screen" || name == "cluster") -> false
         else -> true
@@ -96,22 +120,28 @@ data class VehicleScene(
             name == "trim" -> { inside = t.lower; cabinLight = 2 }
             name == "pillar" -> { inside = t.headliner; cabinLight = 2 }
             name.startsWith("roof:") -> {
-                inside = t.headliner
                 val zone = RoofZone.entries.firstOrNull { name == "roof:${it.name}" }
-                alpha = if (zone != null && zone in shades.clearRoof) 0.22f else 0.95f
+                val clear = zone != null && zone in shades.clearRoof
+                inside = if (clear) 0xB6CAD4 else t.headliner
+                cabinLight = 2
+                alpha = if (cutaway) { if (clear) 0.10f else 0.34f } else if (clear) 0.16f else 0.97f
             }
-            name.startsWith("glass:") -> if (camera == Camera.DRIVER) { alpha = 0.05f; reflect = 0.25f }
+            name.startsWith("glass:") -> if (camera == Camera.DRIVER || camera == Camera.LOUNGE) { alpha = 0.05f; reflect = 0.25f }
             paint.blackInk && (name == "chrome" || name == "dlo" || name == "lattice" || name == "emblem" || name == "garnish" || name.endsWith(":rim")) -> color = 0x2A2C30
             name.startsWith("seat:") || name == "in:armrest" -> { color = t.seat; cabinLight = 1 }
             name == "in:upper" || name == "in:wheel" -> { color = t.upper; cabinLight = 1 }
             name == "in:lower" -> { color = t.lower; cabinLight = 1 }
+            name == "in:trunk" -> { color = t.carpet; cabinLight = 1 }
             name == "in:garnish" -> {
                 color = t.garnish
                 kind = if (t.garnishKind == Garnish.WOOD) Kind.WOOD else Kind.SATIN
                 cabinLight = 1
             }
             name == "in:floor" -> { color = t.carpet; cabinLight = 1 }
-            name == "in:ambient" -> color = ambient
+            name.startsWith("in:ambient:") -> {
+                color = ambientColor(AmbientZone.valueOf(name.substringAfterLast(':')))
+                cabinLight = 1
+            }
             name.startsWith("visor:") -> { color = t.headliner; cabinLight = 1 }
             name.startsWith("in:") || name.startsWith("curtain:") -> cabinLight = 1
         }
@@ -127,6 +157,19 @@ data class VehicleScene(
             }
         }
         return PartStyle(visible(name), color, inside, alpha, kind, cabinLight, highlight, highlightAmount, reflect)
+    }
+
+    fun ambientLevel(zone: AmbientZone): Float =
+        ((if (inTunnel) 0.06f else 0.18f) + (ambientCue?.let { it.weight(zone) * it.strength * 0.94f } ?: 0f)).coerceIn(0f, 1f)
+
+    fun ambientColor(zone: AmbientZone): Int {
+        val amount = ambientCue?.let { it.weight(zone) * it.strength } ?: 0f
+        val warning = 0xFEA912
+        fun channel(shift: Int): Int {
+            val a = ambient shr shift and 255; val b = warning shr shift and 255
+            return (a + (b - a) * amount).toInt().coerceIn(0, 255)
+        }
+        return (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
     }
 
     companion object {

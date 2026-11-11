@@ -86,7 +86,7 @@ object GrandeurModel {
      */
     private val modelLazy = lazy {
         val file = cacheFile
-        file?.let { ModelCache.read(it) } ?: build().also { built -> file?.let { ModelCache.write(it, built) } }
+        file?.let { ModelCache.read(it) } ?: bundled?.invoke() ?: build().also { built -> file?.let { ModelCache.write(it, built) } }
     }
     val model: Model3D by modelLazy
 
@@ -94,6 +94,10 @@ object GrandeurModel {
     val isReady: Boolean get() = modelLazy.isInitialized()
 
     @Volatile private var cacheFile: java.io.File? = null
+    @Volatile private var bundled: (() -> Model3D?)? = null
+
+    /** Register before prepareAsync. A missing/stale asset falls back to the source model. */
+    fun useBundled(loader: () -> Model3D?) { if (!modelLazy.isInitialized()) bundled = loader }
 
     /** @param key 앱이 바뀌면 달라지는 값(설치·업데이트 시각). 모델 코드가 바뀐 새 APK 에서 예전 캐시를 쓰지 않게 한다. */
     fun useCache(dir: java.io.File, key: String) {
@@ -103,7 +107,7 @@ object GrandeurModel {
     @Volatile private var preparing = false
 
     /** 백그라운드 스레드에서 모델을 미리 만든다. 여러 번 불러도 한 번만 만든다. */
-    fun prepareAsync() {
+    @Synchronized fun prepareAsync() {
         if (preparing) return
         preparing = true
         Thread({ model }, "Grandeur-model").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
@@ -117,6 +121,16 @@ object GrandeurModel {
                 val a = 2 * PI * i / 36
                 val e = Math.toRadians(-6.0 + 96.0 * j / 10)
                 Vec3(r * cos(a) * cos(e), r * sin(a) * cos(e), r * sin(e))
+            }
+        }.build(emptyMap()).parts.first()
+    }
+
+    /** A simple tunnel enclosure; the fragment shader clips its end to the real route exit. */
+    val tunnel: Part by lazy {
+        MeshBuilder().apply {
+            grid(28, 48, hint = { _, _, p -> Vec3(0.0, -p.y, -p.z) }, tag = { _, _ -> Tag("tunnel", Material(Kind.MATTE, 0x6B7078)) }) { i, j ->
+                val a = PI * j / 48
+                Vec3(-140.0 + 280.0 * i / 28, 6.0 * cos(a), 6.0 * sin(a))
             }
         }.build(emptyMap()).parts.first()
     }
@@ -316,7 +330,8 @@ object GrandeurModel {
         val b = MeshBuilder()
         GrandeurExterior.build(b); lap("body")
         val wheels = GrandeurWheels.build(b); lap("wheels")
-        interior(b); lap("interior")
+        interior(b)
+        GrandeurCabinDetails.build(b); lap("interior")
         val model = b.build(wheels); lap("pack")
         Occlusion.bake(model); lap("ao")
         timings = times
@@ -670,7 +685,11 @@ object GrandeurModel {
     /** 도어 안쪽 판: 아래(lower), 앰비언트 띠, 은색 선, 위(upper). 팔걸이 높이에서 안쪽으로 볼록하다. */
     private fun doorPanel(b: MeshBuilder, side: Int, n0: Double, n1: Double) {
         fun inset(z: Double) = 0.050 + 0.055 * kotlin.math.exp(-((z - 0.66) / 0.07).pow(2)) + 0.020 * smooth(0.86, 1.02, z)
-        fun at(n: Double, z: Double) = v(n, side * (sideY(n, z) - inset(z)), z)
+        fun at(n: Double, z: Double): Vec3 {
+            // Follow the finished exterior instead of the superseded loft width.
+            val shellY = GrandeurBody.sidePoint(n, z)?.y ?: sideY(n, z)
+            return Vec3(NOSE_X - n, side * (shellY - inset(z)), z)
+        }
         val hint = Vec3(0.0, -side.toDouble(), 0.0)
         val nn = max(4, ceil((n1 - n0) / 0.04).toInt())
         fun band(tag: Tag, z0: Double, z1: (Double) -> Double, rows: Int) =
@@ -679,7 +698,7 @@ object GrandeurModel {
                 at(n, z0 + (z1(n) - z0) * j / rows)
             }
         band(interior("lower", LOWER, Kind.LEATHER), 0.36, { 0.845 }, 16)
-        band(interior("ambient", AMBIENT_WHITE, Kind.LIGHT), 0.845, { 0.851 }, 1)
+        band(interior("ambient:${if (side > 0) "LEFT" else "RIGHT"}", AMBIENT_WHITE, Kind.LIGHT), 0.845, { 0.851 }, 1)
         band(interior("line", 0xB9BCC0, Kind.SATIN), 0.851, { 0.860 }, 1)
         band(interior("upper", UPPER, Kind.LEATHER), 0.860, { n -> SHOULDER(n) - 0.012 }, 5)
         // 문 손잡이(문 당김 홈)
@@ -695,16 +714,35 @@ object GrandeurModel {
         val lower = interior("lower", LOWER, Kind.LEATHER)
         val garnish = interior("garnish", 0x9A9DA0, Kind.WOOD)
         val line = interior("line", 0xB9BCC0, Kind.SATIN)
-        val ambient = interior("ambient", AMBIENT_WHITE, Kind.LIGHT)
+        val ambient = interior("ambient:FRONT", AMBIENT_WHITE, Kind.LIGHT)
         val up = Vec3(0.0, 0.0, 1.0)
 
         // 바닥, 격벽, 뒤 선반, 뒷좌석 뒤 벽
         b.grid(20, 8, hint = { _, _, _ -> up }, tag = { _, _ -> carpet }) { i, j ->
             Vec3(1.06 - 3.11 * i / 20, 0.86 - 1.72 * j / 8, 0.31)
         }
-        b.quad(dark, Vec3(1.06, 0.84, 0.31), Vec3(1.06, -0.84, 0.31), Vec3(1.06, -0.84, 0.99), Vec3(1.06, 0.84, 0.99), Vec3(-1.0, 0.0, 0.0))
-        b.quad(upper, Vec3(-1.36, 0.72, 1.03), Vec3(-1.36, -0.72, 1.03), Vec3(-2.04, -0.72, 1.05), Vec3(-2.04, 0.72, 1.05), up)
-        b.quad(dark, Vec3(-1.36, 0.80, 0.31), Vec3(-1.36, -0.80, 0.31), Vec3(-1.36, -0.80, 1.03), Vec3(-1.36, 0.80, 1.03), Vec3(1.0, 0.0, 0.0))
+        b.quad(dark, Vec3(1.06, 0.70, 0.31), Vec3(1.06, -0.70, 0.31), Vec3(1.06, -0.70, 0.97), Vec3(1.06, 0.70, 0.97), Vec3(-1.0, 0.0, 0.0))
+        // 뒤 선반: 실내 아래 판 색(밝은 투톤이면 밝게). 컷어웨이에서 검은 덩어리로 보이지 않게.
+        b.grid(20, 8, hint = { _, _, _ -> up }, tag = { _, _ -> lower }) { i, j ->
+            val x = -1.36 - 0.60 * i / 20
+            val z = 1.015
+            val half = min(0.70, (GrandeurBody.sidePoint(NOSE_X - x, z)?.y ?: 0.70) - 0.025)
+            Vec3(x, half * (1 - 2.0 * j / 8), z)
+        }
+        b.quad(dark, Vec3(-1.36, 0.70, 0.31), Vec3(-1.36, -0.70, 0.31), Vec3(-1.36, -0.70, 1.015), Vec3(-1.36, 0.70, 1.015), Vec3(1.0, 0.0, 0.0))
+        // 트렁크: 바닥 덮개와 양옆 벽(컷어웨이에서 차 밑바닥 대신 마감된 트렁크가 보인다)
+        val trunk = interior("trunk", 0x8E8B86, Kind.FABRIC)
+        b.grid(14, 8, hint = { _, _, _ -> up }, tag = { _, _ -> trunk }) { i, j ->
+            val x = -1.96 - 0.50 * i / 14
+            val z = 0.66
+            val half = min(0.70, (GrandeurBody.sidePoint(NOSE_X - x, z)?.y ?: 0.70) - 0.04)
+            Vec3(x, half * (1 - 2.0 * j / 8), z)
+        }
+        for (side in intArrayOf(1, -1)) b.grid(14, 3, hint = { _, _, _ -> Vec3(0.0, -side.toDouble(), 0.0) }, tag = { _, _ -> trunk }) { i, j ->
+            val x = -1.96 - 0.50 * i / 14
+            val z = 0.66 + 0.33 * j / 3
+            Vec3(x, side * (min(0.72, (GrandeurBody.sidePoint(NOSE_X - x, z)?.y ?: 0.72) - 0.035)), z)
+        }
 
         // 대시보드: 옆 단면을 폭 방향으로 뽑는다. 윗면, 은색 선, 앰비언트 띠, 가니시, 아랫면 순서. 양 끝은 도어 쪽으로 감싼다.
         val dash = arrayOf(
@@ -718,8 +756,8 @@ object GrandeurModel {
             hint = { _, _, _ -> Vec3(-1.0, 0.0, 0.7) },
             tag = { _, j -> dashTags[j] },
         ) { i, j ->
-            val y = 0.84 - 1.68 * i / 48
-            Vec3(dash[j][0] + 0.05 * (abs(y) / 0.84).pow(4), y, dash[j][1])
+            val y = 0.78 - 1.56 * i / 48
+            Vec3(dash[j][0] + 0.05 * (abs(y) / 0.78).pow(4), y, dash[j][1])
         }
         // 송풍구(대시 양 끝 윗면의 둥근 홈)
         for (side in intArrayOf(1, -1)) {
@@ -793,8 +831,8 @@ object GrandeurModel {
 
         // 도어 안쪽(앞문, 뒷문)
         for (side in intArrayOf(1, -1)) {
-            doorPanel(b, side, SIDE_GLASS_FRONT + 0.06, B_PILLAR_FRONT - 0.02)
-            doorPanel(b, side, B_PILLAR_REAR + 0.02, 3.95)
+            doorPanel(b, side, 1.62, 2.64)
+            doorPanel(b, side, 2.79, 3.77)
         }
 
         // 2열 도어커튼과 뒷면 커튼 (닫았을 때만 그린다)
@@ -802,16 +840,18 @@ object GrandeurModel {
         for (side in intArrayOf(1, -1)) {
             val tag = Tag("curtain:${(if (side > 0) Curtain.REAR_LEFT_DOOR else Curtain.REAR_RIGHT_DOOR).name}", fabric)
             b.grid(14, 6, hint = { _, _, _ -> Vec3(0.0, side.toDouble(), 0.0) }, tag = { _, _ -> tag }) { i, j ->
-                val n = B_PILLAR_REAR + 0.01 + (REAR_DOOR_GLASS_END - B_PILLAR_REAR - 0.02) * i / 14
-                val t = 0.03 + 0.77 * j / 6
-                v(n, side * (ghY(n, t) - 0.022), ghZ(n, t))
+                val n = 2.82 + (3.69 - 2.82) * i / 14
+                val z = 1.047 + (GrandeurCabinDetails.blindTop(n) - 0.008 - 1.047) * j / 6
+                val y = (GrandeurBody.sidePoint(n, z)?.y ?: ghY(n, 0.5)) - 0.022
+                Vec3(NOSE_X - n, side * y, z)
             }
         }
         val rearCurtain = Tag("curtain:${Curtain.REAR_GLASS.name}", fabric)
         b.grid(14, 12, hint = { _, _, _ -> Vec3(-0.5, 0.0, 1.0) }, tag = { _, _ -> rearCurtain }) { i, j ->
             val n = REAR_GLASS_FRONT + 0.01 + (REAR_GLASS_REAR - REAR_GLASS_FRONT - 0.02) * i / 14
             val y = 0.50 - 1.0 * j / 12
-            v(n, y, ghZ(n, ghT(n, abs(y))) - 0.028)
+            val p = GrandeurBody.topPoint(n, y)!!
+            Vec3(NOSE_X - n, y, p.z - 0.028)
         }
 
         // 선바이저: 내린 상태(FRONT)와 옆창으로 돌린 상태(SIDE). 권고가 있을 때만 그린다.

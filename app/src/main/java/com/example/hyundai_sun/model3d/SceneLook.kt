@@ -1,5 +1,6 @@
 package com.example.hyundai_sun.model3d
 
+import com.example.hyundai_sun.cabin.AmbientZone
 import com.example.hyundai_sun.cabin.Curtain
 import com.example.hyundai_sun.cabin.RoofZone
 import com.example.hyundai_sun.cabin.Vec3
@@ -33,7 +34,7 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     /** 톤매핑을 거치면 정확히 배경색이 되는 바닥 선형 값. */
     val floorLinear: FloatArray = FloatArray(3) { inverseTonemap(backdropRgb[it].toDouble()).toFloat() }
 
-    val sunIntensity: Float = if (scene.sunVisible && scene.sunElevationDeg > 0) 1f else 0f
+    val sunIntensity: Float = if (scene.sunVisible && !scene.inTunnel && scene.sunElevationDeg > 0) 1f else 0f
 
     /** 탑뷰(좌석 도식)는 바닥 그림자를 그리지 않는다. 긴 그림자가 카드 밖으로 뻗어 도식을 어지럽힌다. */
     val groundShadow: Boolean = sunIntensity > 0f && scene.camera != Camera.TOP
@@ -44,8 +45,12 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     /** 조명용 해 방향. 해가 없으면 위쪽 기본 방향(세기 0). */
     val sun: FloatArray = direction(if (scene.sunElevationDeg > 0) scene.sunElevationDeg else 50.0, scene.sunRelativeDeg)
 
-    /** 그림자 방향. 해가 낮으면 그림자가 끝없이 길어지므로 12도 아래로는 내리지 않는다. */
-    val shadowDirection: FloatArray = direction(max(scene.sunElevationDeg, 12.0), scene.sunRelativeDeg)
+    /** 그림자 방향. 낮은 해도 실제 고도를 쓴다. 수치적으로 지평선에 붙는 경우만 0.2도로 제한한다. */
+    val shadowDirection: FloatArray = direction(max(scene.sunElevationDeg, 0.2), scene.sunRelativeDeg)
+
+    val shadowOpacity: Float = if (scene.road) 0.30f else 0.14f
+    val cabinDim: Float = if (scene.inTunnel) 1f else if (!scene.sunVisible) 0.35f else 0f
+    fun ambient(zone: AmbientZone): FloatArray = linear(scene.ambientColor(zone)).let { floatArrayOf(it[0], it[1], it[2], scene.ambientLevel(zone)) }
 
     private val clear = scene.shades.clearRoof
     val roofLeft = floatArrayOf(roof(RoofZone.FRONT_LEFT), roof(RoofZone.MID_LEFT), roof(RoofZone.REAR_LEFT))
@@ -66,6 +71,7 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     /** 바닥 그림자를 드리우는 파트: 바깥에서 보이는 불투명 파트만(실내는 차체 그림자 안에 들어간다). */
     fun castsShadow(p: Part): Boolean {
         val n = p.name
+        if (!scene.visible(n)) return false
         if (n.startsWith("in:") || n.startsWith("seat:") || n == "screen" || n == "cluster" ||
             n.startsWith("curtain:") || n.startsWith("visor:") || n.startsWith("glass:") || n.startsWith("roof:")) return false
         return p.material.alpha >= 0.99f
@@ -76,15 +82,20 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
         val emit = when {
             n == "lamp:drl" -> 1f
             n == "lamp:rear" -> 0.35f
-            n == "in:ambient" -> 0.85f
+            n.startsWith("in:ambient:") -> (0.80f + 1.60f * scene.ambientLevel(AmbientZone.valueOf(n.substringAfterLast(':'))))
             else -> 0f
         }
         val insideKind = when {
-            n == "body:top" || n == "pillar" || n.startsWith("roof:") -> Kind.FABRIC.ordinal
+            n.startsWith("roof:") -> {
+                val zone = RoofZone.entries.first { n == "roof:${it.name}" }
+                if (zone in scene.shades.clearRoof) Kind.GLASS.ordinal else Kind.FABRIC.ordinal
+            }
+            n == "body:top" || n == "pillar" -> Kind.FABRIC.ordinal
             st.cabinLight == 2 -> Kind.LEATHER.ordinal
             else -> st.kind.ordinal
         }
         val quilt = when {
+            n.startsWith("curtain:") && st.kind == Kind.FABRIC -> 3f
             n == "seat:REAR_CENTER" -> 2f
             n.startsWith("seat:") -> 1f
             else -> 0f

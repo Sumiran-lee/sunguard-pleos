@@ -1,0 +1,218 @@
+[
+  {
+    "name": "com.example.hyundai_sun.ExampleUnitTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:13.215Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.cabin.CabinSunModelTest",
+    "tests": "13",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:13.223Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.cabin.GrandeurSunCareTest",
+    "tests": "10",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:13.248Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.cabin.VehicleCatalogTest",
+    "tests": "3",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:13.268Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.BakeModelTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:13.279Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.CabinExperienceTest",
+    "tests": "4",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:15.390Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.GrandeurBodyTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:15.428Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.GrandeurModelTest",
+    "tests": "7",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "1",
+    "timestamp": "2026-11-11T11:42:59.587Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.GrandeurRenderPreviewTest",
+    "tests": "7",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "7",
+    "timestamp": "2026-11-11T11:43:15.435Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.GrandeurShaderTest",
+    "tests": "2",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:15.454Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.ModelCacheTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:15.742Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.ModelTimingTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "1",
+    "timestamp": "2026-11-11T11:43:15.973Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.SurfacingTest",
+    "tests": "3",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:15.981Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.VehicleSceneTest",
+    "tests": "6",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:15.999Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.model3d.WebPreviewExportTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:16.018Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.DriveForecastTest",
+    "tests": "4",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:17.291Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.GlareSurveyTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "1",
+    "timestamp": "2026-11-11T11:43:18.482Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.RouteCatalogTest",
+    "tests": "2",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:18.490Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.RouteTest",
+    "tests": "6",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.397Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.SpeedRoutePlaybackTest",
+    "tests": "3",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.736Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.TrafficProfileTest",
+    "tests": "4",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.741Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.TripAdviceTest",
+    "tests": "5",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.773Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.TunnelLightPredictorTest",
+    "tests": "6",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.795Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.route.VisualPlaybackTest",
+    "tests": "3",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.824Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.sun.SolarCalculatorTest",
+    "tests": "7",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.835Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.vehicle.SeatOccupancyDecodeTest",
+    "tests": "2",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.845Z"
+  },
+  {
+    "name": "com.example.hyundai_sun.vehicle.VehicleStateTest",
+    "tests": "2",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "timestamp": "2026-11-11T11:43:20.850Z"
+  }
+]

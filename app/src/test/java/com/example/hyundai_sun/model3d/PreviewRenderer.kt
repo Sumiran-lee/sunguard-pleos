@@ -28,6 +28,7 @@ class PreviewRenderer(private val w: Int, private val h: Int, private val ss: In
         const val ATTR = 12 // pos3 normal3 uv2 ao2 (2 여분)
         const val NEAR = 0.03
         const val FLOOR_OWNER = -2
+        const val TUNNEL_OWNER = -3
     }
 
     fun render(scene: VehicleScene, backdrop: Int, screen: ((Double, Double) -> V)? = null, override: Rig? = null): BufferedImage {
@@ -51,6 +52,9 @@ class PreviewRenderer(private val w: Int, private val h: Int, private val ss: In
         }
         // 1) 불투명 G버퍼(바닥 포함)
         if (!look.transparent) raster(GrandeurModel.floor, null, false, null, vp) { i, a -> gbuffer(i, a, FLOOR_OWNER) }
+        if (!look.transparent && scene.road && scene.inTunnel) raster(GrandeurModel.tunnel, null, false, null, vp) { i, a ->
+            if (a[0] <= scene.tunnelExitDistanceM) gbuffer(i, a, TUNNEL_OWNER)
+        }
         model.parts.forEachIndexed { index, p ->
             val st = styles[index]
             if (!st.visible || st.alpha < 0.99f) return@forEachIndexed
@@ -81,6 +85,7 @@ class PreviewRenderer(private val w: Int, private val h: Int, private val ss: In
             val pos = V(attr[a].toDouble(), attr[a + 1].toDouble(), attr[a + 2].toDouble())
             val nor = V(attr[a + 3].toDouble(), attr[a + 4].toDouble(), attr[a + 5].toDouble())
             val (c, alpha) = if (o == FLOOR_OWNER) port.shade(null, GrandeurShader.FLOOR.toDouble(), pos, nor, 0.0, 0.0, 1.0, 1.0)
+            else if (o == TUNNEL_OWNER) port.shade(null, GrandeurShader.TUNNEL.toDouble(), pos, nor, 0.0, 0.0, 1.0, 1.0)
             else port.shade(uniforms[o], uniforms[o].kind, pos, nor, attr[a + 6].toDouble(), attr[a + 7].toDouble(), attr[a + 8].toDouble(), attr[a + 9].toDouble())
             blend(i, c, alpha)
             if (o == FLOOR_OWNER && shadow[i] > 0) blend(i, V.all(0.0), shadow[i])

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "lounge",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 881937
+  },
+  {
+    "name": "protected",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 881937
+  },
+  {
+    "name": "warning",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 881937
+  },
+  {
+    "name": "driver-look",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 881937
+  },
+  {
+    "name": "sun-shadow",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 881937
+  }
+]

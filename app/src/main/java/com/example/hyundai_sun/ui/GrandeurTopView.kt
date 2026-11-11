@@ -14,6 +14,10 @@ class GrandeurTopView @JvmOverloads constructor(context: Context, attrs: Attribu
         renderer.backdrop = 0 // 카드 배경이 비치게
         addView(renderer, LayoutParams(-1, -1))
     }
+    fun bindScene(value: VehicleScene) {
+        scene = value.copy(camera = Camera.TOP, road = false)
+        renderer.bind(scene)
+    }
     fun appearance(paint: Paint, interior: Interior) { scene = scene.copy(paint = paint, interior = interior) }
     fun bind(seats: Set<Seat>, cabin: CabinSun, occupied: Set<Seat>, sunVisible: Boolean, sunElevationDeg: Double = scene.sunElevationDeg) {
         scene = scene.copy(cabin = cabin, occupied = occupied, sunVisible = sunVisible, sunRelativeDeg = cabin.relativeBearingDeg, sunElevationDeg = sunElevationDeg)

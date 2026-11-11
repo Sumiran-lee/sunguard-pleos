@@ -135,6 +135,7 @@ class DrivingActivity : AppCompatActivity() {
     private var mapSamples: List<RouteSample> = emptyList()
     private val worker = Executors.newSingleThreadExecutor()
     private var lastLog = 0L
+    private var cueWasActive = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -189,6 +190,16 @@ class DrivingActivity : AppCompatActivity() {
             visualPaused = savedInstanceState.getBoolean("visualPaused")
             visualMode?.camera = Camera.entries.firstOrNull { it.name == savedInstanceState.getString("visualCamera") } ?: Camera.CHASE
             visualMode?.protection = savedInstanceState.getBoolean("visualProtection")
+            visualMode?.orbit = savedInstanceState.getFloat("visualYaw")
+            visualMode?.cameraPitch = savedInstanceState.getFloat("visualPitch")
+            visualMode?.zoom = savedInstanceState.getFloat("visualZoom", 1f).coerceIn(0.70f, 1.90f)
+            visualMode?.ambient = savedInstanceState.getInt("visualAmbient", com.example.hyundai_sun.model3d.AMBIENT_WHITE)
+            visualMode?.autoRoof = savedInstanceState.getBoolean("visualAutoRoof", true)
+            if (savedInstanceState.getBoolean("visualManual")) {
+                visualMode?.manualShades = com.example.hyundai_sun.cabin.SunShades(
+                    clearRoof = savedInstanceState.getStringArray("visualRoof").orEmpty().mapNotNull { n -> com.example.hyundai_sun.cabin.RoofZone.entries.firstOrNull { it.name == n } }.toSet(),
+                    closedCurtains = savedInstanceState.getStringArray("visualBlinds").orEmpty().mapNotNull { n -> com.example.hyundai_sun.cabin.Curtain.entries.firstOrNull { it.name == n } }.toSet())
+            }
         } else if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_VISUAL, false)) {
             openVisualMode()
         }
@@ -308,12 +319,23 @@ class DrivingActivity : AppCompatActivity() {
         val vehicleScene = VehicleScene(paint = paint, interior = interior, camera = Camera.NAVIGATION,
             distanceM = distance, sunRelativeDeg = relative, sunElevationDeg = sun.elevationDeg, sunVisible = visible,
             plan = SunCareAdvisor.plan(geometry, sun, here.headingDeg, occupied, visible), cabin = s.moment.cabin, occupied = occupied)
-        navigationCar.bind(vehicleScene)
-        visualMode?.bind(vehicleScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
+        val predictionSpeed = if (visualMode != null && visualPaused) VisualPlayback.plannedSpeed(route, distance) else speed
+        val cueShades = visualMode?.manualShades ?: if (visualMode?.protection == true) vehicleScene.plan.shades else com.example.hyundai_sun.cabin.SunShades.NONE
+        val cue = forecast!!.ambientCue(distance, clock, predictionSpeed, cueShades)
+        val visualScene = vehicleScene.copy(ambientCue = cue, inTunnel = here.inTunnel,
+            tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0)
+        navigationCar.bind(visualScene)
+        cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
+        if (cue != null) {
+            adviceTitle.text = cue.label
+            adviceDetail.text = "터널 밖 햇빛 방향을 조명으로 미리 알려요"
+        } else if (cueWasActive) renderPanels(s, clock, occupied)
+        cueWasActive = cue != null
+        visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
         if (visualMode != null && now - captureAtMs >= 500) {
             captureAtMs = now
             captureDashboard()
-            visualMode?.renderer?.cluster(drawCluster(speed, clock, s))
+            visualMode?.renderer?.cluster(drawCluster(speed, clock, s, cue))
         }
         speedText.text = speed?.let { "${(it * 3.6f).roundToInt().coerceAtLeast(0)}" } ?: "—"
         speedUnit.text = if (visualMode != null) "km/h · 시뮬레이션" else if (speed == null) "속도 대기" else "km/h"
@@ -575,7 +597,7 @@ class DrivingActivity : AppCompatActivity() {
     }
 
     /** 9.9인치 클러스터 그림: 기어, 속도, 시각, 지금 햇빛 안내 한 줄. 검은 바탕에 흰 글자. */
-    private fun drawCluster(speed: Float?, clock: ZonedDateTime, s: DriveSnapshot): Bitmap {
+    private fun drawCluster(speed: Float?, clock: ZonedDateTime, s: DriveSnapshot, cue: com.example.hyundai_sun.cabin.AmbientCue?): Bitmap {
         val bitmap = Bitmap.createBitmap(640, 128, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(0xFF07090C.toInt())
@@ -599,7 +621,7 @@ class DrivingActivity : AppCompatActivity() {
         p.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         p.textSize = 19f
         p.color = if (glare) 0xFFF0A53C.toInt() else 0xFFB8BEC6.toInt()
-        val title = s.advice.title.let { if (it.length > 18) it.take(17) + "…" else it }
+        val title = (cue?.let { "${kotlin.math.ceil(it.secondsToLight).toInt().coerceIn(1, 10)}초 후 ${it.directionLabel} 햇빛" } ?: s.advice.title).let { if (it.length > 18) it.take(17) + "…" else it }
         canvas.drawText(title, 616f, 92f, p)
         return bitmap
     }
@@ -650,6 +672,14 @@ class DrivingActivity : AppCompatActivity() {
         outState.putLong("resumeClockMs",resumeClockMs)
         outState.putString("visualCamera",visualMode?.camera?.name)
         outState.putBoolean("visualProtection",visualMode?.protection == true)
+        outState.putFloat("visualYaw", visualMode?.orbit ?: 0f)
+        outState.putFloat("visualPitch", visualMode?.cameraPitch ?: 0f)
+        outState.putFloat("visualZoom", visualMode?.zoom ?: 1f)
+        outState.putInt("visualAmbient", visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE)
+        outState.putBoolean("visualManual", visualMode?.manualShades != null)
+        outState.putBoolean("visualAutoRoof", visualMode?.autoRoof != false)
+        outState.putStringArray("visualRoof", visualMode?.manualShades?.clearRoof?.map { it.name }?.toTypedArray())
+        outState.putStringArray("visualBlinds", visualMode?.manualShades?.closedCurtains?.map { it.name }?.toTypedArray())
         outState.putDouble("distance", distance)
         outState.putLong("clockMs", clock(SystemClock.elapsedRealtime()).toInstant().toEpochMilli())
         super.onSaveInstanceState(outState)
