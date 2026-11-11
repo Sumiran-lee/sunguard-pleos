@@ -12,7 +12,7 @@ data class SunCareAction(val kind: Kind, val text: String) {
 }
 
 /**
- * 지금 해 위치에서 더 뉴 그랜저의 가리개(스마트 비전 루프, 2열 도어커튼, 뒷면 커튼, 선바이저)를
+ * 지금 해 위치에서 그랜저의 가리개(스마트 비전 루프, 2열 도어커튼, 뒷면 커튼, 선바이저)를
  * 어떻게 두면 탑승자에게 직사광이 닿지 않는지.
  */
 data class SunCarePlan(

@@ -4,7 +4,7 @@ package com.example.hyundai_sun.model3d
 enum class Coat { METALLIC, PEARL, MATTE }
 
 /**
- * 더 뉴 그랜저 외장색(현대자동차 공식 사이트·가격표 기준 10색 + 캘리그래피 블랙 잉크 2종).
+ * 그랜저 외장색(현대자동차 공식 사이트·가격표 기준 10색 + 캘리그래피 블랙 잉크 2종).
  * 색 값은 공식 360° 사진의 문짝 면에서 뽑아 조명 영향을 덜어낸 근사값이다. 공식 도료 값이 아니다.
  *
  * @param blackInk 캘리그래피 블랙 잉크: 크롬·휠을 검게, 실내는 블랙 모노톤만.
@@ -36,7 +36,7 @@ enum class Paint(val code: String, val label: String, val rgb: Int, val coat: Co
 enum class Garnish { WOOD, METAL }
 
 /**
- * 더 뉴 그랜저 내장색(공식 가격표의 6종). 색 값은 공식 실내 사진과 일반적인 현대차 내장 톤으로 잡은 근사값이다.
+ * 그랜저 내장색(공식 가격표의 6종). 색 값은 공식 실내 사진과 일반적인 현대차 내장 톤으로 잡은 근사값이다.
  *
  * @param seat 시트 가죽
  * @param upper 대시보드 윗면, 도어 윗부분, 스티어링 휠

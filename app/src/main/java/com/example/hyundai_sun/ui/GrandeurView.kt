@@ -34,7 +34,7 @@ import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * 더 뉴 그랜저 3D 뷰. TextureView + 전용 렌더 스레드 + EGL14 + GLES2.
+ * 그랜저 3D 뷰. TextureView + 전용 렌더 스레드 + EGL14 + GLES2.
  * 장면([VehicleScene])이 바뀔 때만 그린다. 배경이 투명(0)이면 바닥 없이 차와 그림자만 그린다.
  */
 class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :

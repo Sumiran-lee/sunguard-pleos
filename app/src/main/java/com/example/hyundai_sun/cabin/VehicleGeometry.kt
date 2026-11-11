@@ -26,7 +26,7 @@ data class SideGlass(
 
 /**
  * 스마트 비전 루프의 한 구역. 실제 차처럼 앞에서 뒤로 6줄, 줄마다 차 폭 전체.
- * (더 뉴 그랜저 설정 화면의 루프 그림도 가로 띠 6개다.)
+ * (그랜저 설정 화면의 루프 그림도 가로 띠 6개다.)
  */
 enum class RoofZone(val row: Int, val label: String) {
     ROW_1(0, "1번째 줄"),
@@ -306,7 +306,7 @@ object VehicleGeometries {
     val SONATA = estimate("쏘나타", Body.SEDAN, 4910, 1860, 1445, 2840)
 
     /**
-     * 현대 더 뉴 그랜저 (GN11, 27FL). 이 앱의 기준 차량.
+     * 현대 그랜저 (GN11, 27FL). 이 앱의 기준 차량.
      * 제원: 전장 5,035 / 전폭 1,880 / 전고 1,460 / 축거 2,895 mm.
      * 창 경계는 공식 360도 외관 사진의 측면 프레임에서 잰 값이다
      * (앞범퍼 기준: 카울 1.40m, 앞유리 위 끝 2.18m, B필러 2.70~2.81m, 뒷문 유리 끝 3.55m,
@@ -346,7 +346,7 @@ object VehicleGeometries {
         rearCurtain = true,
     )
 
-    /** 사용자 차량. 이 앱은 더 뉴 그랜저 전용으로 동작한다. */
+    /** 사용자 차량. 이 앱은 그랜저 전용으로 동작한다. */
     val DEFAULT: VehicleGeometry get() = GRANDEUR
     val TUCSON = estimate("투싼", Body.SUV, 4630, 1865, 1665, 2755)
     val SANTA_FE = estimate("싼타페", Body.SUV, 4830, 1900, 1720, 2815)

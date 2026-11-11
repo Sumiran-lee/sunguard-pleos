@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 더 뉴 그랜저의 창 경계, 스마트 비전 루프, 커튼, 가리개 권고. 차는 북쪽(0°)으로 달린다고 둔다. */
+/** 그랜저의 창 경계, 스마트 비전 루프, 커튼, 가리개 권고. 차는 북쪽(0°)으로 달린다고 둔다. */
 class GrandeurSunCareTest {
 
     private val car = VehicleGeometries.GRANDEUR
@@ -23,11 +23,11 @@ class GrandeurSunCareTest {
     @Test
     fun grandeurIsTheDefaultFiveSeatSedan() {
         assertEquals(VehicleGeometries.GRANDEUR, VehicleGeometries.DEFAULT)
-        assertEquals("더 뉴 그랜저", car.name)
+        assertEquals("그랜저", car.name)
         assertEquals(5, car.seats.size)
         assertFalse(car.electric)
         assertEquals(VehicleGeometries.GRANDEUR, VehicleGeometries.byModelName("GRANDEUR"))
-        assertEquals(VehicleGeometries.GRANDEUR, VehicleGeometries.byName("더 뉴 그랜저"))
+        assertEquals(VehicleGeometries.GRANDEUR, VehicleGeometries.byName("그랜저"))
     }
 
     @Test

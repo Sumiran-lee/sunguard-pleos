@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
     private class Trip(val id: String, val start: String, val end: String, val routes: List<Route>)
 
     private val zone = ZoneId.of("Asia/Seoul") // 기기 시간대와 상관없이 한국 시간으로 계산
-    /** 사용자 차량은 더 뉴 그랜저로 고정한다. */
+    /** 사용자 차량은 그랜저로 고정한다. */
     private var geometry = VehicleGeometries.GRANDEUR
     /** 외장색. 차량 버튼에서 고른다. */
     private var paint = com.example.hyundai_sun.model3d.Paint.DEFAULT
@@ -1255,11 +1255,11 @@ class MainActivity : AppCompatActivity() {
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
     }
 
-    /** 차는 더 뉴 그랜저로 고정. 외장색과 내장색(공식 라인업)만 바꾼다. */
+    /** 차는 그랜저로 고정. 외장색과 내장색(공식 라인업)만 바꾼다. */
     private fun showVehiclePicker(anchor: View) {
         val content = LayoutInflater.from(this).inflate(R.layout.popup_vehicles, null)
         val list = content.findViewById<LinearLayout>(R.id.vehicleList)
-        content.findViewById<TextView>(R.id.vehicleNote).text = "더 뉴 그랜저 · 외장 / 내장 색상"
+        content.findViewById<TextView>(R.id.vehicleNote).text = "그랜저 · 외장 / 내장 색상"
         val popup = popup(content, maxOf(anchor.width, dp(340f).toInt()))
         val pad = dp(12f).toInt()
         fun header(text: String) = list.addView(TextView(this).apply {

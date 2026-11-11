@@ -98,7 +98,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
             addView(View(context).apply { setBackgroundColor(color(R.color.ivi_divider)) }, LinearLayout.LayoutParams(dp(1), dp(40)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(17f, R.color.ivi_text_primary).apply { text = "더 뉴 그랜저"; typeface = Typeface.DEFAULT_BOLD })
+                addView(text(17f, R.color.ivi_text_primary).apply { text = "그랜저"; typeface = Typeface.DEFAULT_BOLD })
                 addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(20) })
         }

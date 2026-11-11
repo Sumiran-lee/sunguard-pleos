@@ -11,7 +11,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 지도 위 내 차: 우리가 만든 더 뉴 그랜저 모델을 지도 카메라 각도로 미리 그려 둔 그림.
+ * 지도 위 내 차: 우리가 만든 그랜저 모델을 지도 카메라 각도로 미리 그려 둔 그림.
  * 도장색이 바뀔 때만 다시 그린다(GL 문맥 하나, 한 번에 세 장).
  */
 object CarSprite {

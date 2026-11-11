@@ -130,7 +130,7 @@ function main() {
   const paint = PAINTS[q.get('paint') || 'T4A'];
   left.innerHTML = `
     <div class="search"><span class="dot"></span><span style="margin-left:10px">${DATA.start}</span><span class="arrow">→</span><span class="dot end"></span><span class="grow">${DATA.end}</span>${ICON.search}</div>
-    <div class="vehicle"><span class="swatch" style="background:${paint[1]}"></span><span class="grow">더 뉴 그랜저 · ${paint[0]}</span>${ICON.chevron}</div>
+    <div class="vehicle"><span class="swatch" style="background:${paint[1]}"></span><span class="grow">그랜저 · ${paint[0]}</span>${ICON.chevron}</div>
     <div class="caption">탑승 정보 실시간 연결 · 3명 탑승</div>
     <div class="status">주행 대기 · 0 km/h</div>`;
   const cards = el('div', 'cards'); left.appendChild(cards);
@@ -288,7 +288,7 @@ function visual() {
     const head = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;padding:12px 22px 12px 20px">
       <div class="tnum" style="font-size:44px;font-weight:300;line-height:1;letter-spacing:-1px">62</div>
       <div style="margin:0 20px 0 8px;line-height:1.25"><div class="t3" style="font-size:13px">km/h</div><div style="font-size:13px;font-weight:700">D</div></div>
-      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">더 뉴 그랜저</div>
+      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">그랜저</div>
       <div class="t2 tnum" style="font-size:13px;margin-top:2px">${q.has('tunnel') ? '터널' : '경로 시뮬레이션'} · 07:38</div></div></div>`);
     head.style.left = head.style.top = '24px'; scr.appendChild(head);
     // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기

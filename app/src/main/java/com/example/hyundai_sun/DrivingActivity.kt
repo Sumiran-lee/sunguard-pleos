@@ -434,9 +434,9 @@ class DrivingActivity : AppCompatActivity() {
 
         // 차 안 햇빛
         val sunVisible = sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE
-        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, sun.elevationDeg)
         val shade = updateShade(here.distanceM, clock, occupied, sun.isUp)
-        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, shade)
+        // 3D 위 시점에도 차광 일정(올린 블라인드·불투명 루프 칸)을 그대로 보여 준다
+        cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, sun.elevationDeg, shade)
         roofPanel.bind(shade)
         shadeControl?.update(shade)
         whoText.text = who(occupied)

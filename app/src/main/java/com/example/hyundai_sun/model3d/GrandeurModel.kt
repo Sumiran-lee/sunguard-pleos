@@ -18,7 +18,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * 더 뉴 그랜저(GN11, 27FL)의 외관과 실내를 코드로 만든 3D 모델.
+ * 그랜저(GN11, 27FL)의 외관과 실내를 코드로 만든 3D 모델.
  *
  * 좌표는 [com.example.hyundai_sun.cabin.VehicleGeometry]와 같다: x 앞(+), y 왼쪽(+), z 위(+), m, x=0은 1열 눈 위치.
  * 옆모습 윤곽(지붕선, 벨트라인, 창 경계, 바퀴 위치)은 공식 360° 사진의 정측면 프레임에서 잰 값이다.
