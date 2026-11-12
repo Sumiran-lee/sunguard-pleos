@@ -16,17 +16,16 @@
         android:layout_weight="1"
         android:background="@drawable/bg_drive_card">
 
+        <!-- 3D 세계(실제 지형·도로)와 그랜저. 세계가 준비되기 전이나 터널에서는 위의 2D 화면이 덮는다. -->
+        <com.example.hyundai_sun.ui.GrandeurView
+            android:id="@+id/navigationCar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <com.example.hyundai_sun.ui.DriveSceneView
             android:id="@+id/scene"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
-
-        <com.example.hyundai_sun.ui.GrandeurView
-            android:id="@+id/navigationCar"
-            android:layout_width="180dp"
-            android:layout_height="130dp"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="8dp" />
         <!-- 테스트용: 끌어서 경로 위치 옮기기 (디버그 빌드에서만 보인다) -->
         <LinearLayout
             android:id="@+id/scrubBar"

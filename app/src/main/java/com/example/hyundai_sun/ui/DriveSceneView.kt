@@ -53,6 +53,9 @@ class DriveSceneView @JvmOverloads constructor(
     )
 
     var showVehicle = true
+    /** true 면 길·하늘은 그리지 않고 안내 표지(태그)만 그린다: 뒤에 GL 세계가 깔릴 때. */
+    var overlayOnly = false
+        set(value) { if (field != value) { field = value; invalidate() } }
     private var frame: Frame? = null
 
     fun bind(frame: Frame) {
@@ -145,6 +148,8 @@ class DriveSceneView @JvmOverloads constructor(
         camLift = elevAt(route, f.distanceM)
         // 산 터널·지하차도(박스형) 안은 터널 화면. 고가 아래(건물 통과로)는 바깥 화면에 머리 위 구조물을 그린다.
         val inside = route.coverAt(f.distanceM)
+        // 3D 세계가 지하차도 벽·천장까지 그리므로 지하차도에서도 태그만. 긴 터널만 2D 터널 그림으로
+        if (overlayOnly && inside != Route.Cover.TUNNEL) { drawTag(canvas, f, dark = false); return }
         if (inside == Route.Cover.TUNNEL || inside == Route.Cover.UNDERPASS) drawTunnel(canvas, f) else drawOutside(canvas, f, Math.toDegrees(pose[2]))
     }
 

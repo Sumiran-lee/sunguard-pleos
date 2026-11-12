@@ -78,6 +78,10 @@ import kotlin.math.roundToInt
 class DrivingActivity : AppCompatActivity() {
 
     private lateinit var route: Route
+    /** 도로 옆 실제 시설(OSM): 가로등·출구·다리. 자료가 없는 경로면 null. */
+    private var roadside: com.example.hyundai_sun.ui.world.RoadsideData? = null
+    /** 강·호수(OSM). 자료가 없는 경로면 null. */
+    private var water: com.example.hyundai_sun.ui.world.WaterData? = null
     private lateinit var geometry: VehicleGeometry
     private val zone: ZoneId = ZoneId.of("Asia/Seoul")
 
@@ -156,13 +160,16 @@ class DrivingActivity : AppCompatActivity() {
     private var shadeHoldUntilMs = 0L
     private val worker = Executors.newSingleThreadExecutor()
     private var lastLog = 0L
+    /** DEBUG 빌드 전용: 차 속도 신호가 없는 태블릿에서 고정 속도로 달려 본다 (--ef debug_speed_kmh 150). */
+    private var debugSpeedMps: Float? = null
     private var cueWasActive = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
-            val speed = VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
+            val speed = debugSpeedMps?.takeIf { visualMode == null }
+                ?: VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
             if (visualMode != null && !visualPaused && distance < route.lengthM) visualClockMs += (now-lastFrame).coerceIn(0L,500L)
             distance = SpeedRoutePlayback.advance(distance, route.lengthM, speed, (now - lastFrame) / 1000.0, speed != null)
             lastFrame = now
@@ -187,9 +194,12 @@ class DrivingActivity : AppCompatActivity() {
 
         val id = intent.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_ROUTE
         route = Route.parse(assets.open("routes/$id.json").bufferedReader().use { it.readText() })
+        roadside = com.example.hyundai_sun.ui.world.RoadsideData.load(assets, id)
+        water = com.example.hyundai_sun.ui.world.WaterData.load(assets, id)
         geometry = VehicleGeometries.GRANDEUR // 사용자 차량 고정
         paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
         interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
+        if (BuildConfig.DEBUG) debugSpeedMps = intent.getFloatExtra("debug_speed_kmh", 0f).takeIf { it > 0f }?.div(3.6f)
         if (BuildConfig.DEBUG) debugOccupied = intent.getStringArrayExtra("debug_occupied")
             ?.mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }?.toSet()
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
@@ -264,11 +274,13 @@ class DrivingActivity : AppCompatActivity() {
 
     private fun bindViews() {
         scene = findViewById(R.id.scene)
-        scene.showVehicle = false
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
         navigationCar.lens = false // 주행 장면이 해를 따로 그린다: 차 그림 위에 두 번째 해를 얹지 않는다
-        navigationCar.onRenderError = { scene.showVehicle = true; scene.invalidate() }
+        navigationCar.onRenderError = { scene.showVehicle = true; scene.overlayOnly = false; scene.invalidate() }
+        // 3D 세계가 그려지면 2D 길은 숨기고 안내 표지만 겹친다. 세계가 없으면(터널·준비 전·실패) 예전 2D 화면 그대로.
+        scene.showVehicle = true
+        navigationCar.onWorldShown = { shown -> scene.overlayOnly = shown; scene.showVehicle = !shown }
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
         cabinTop.appearance(paint, interior)
@@ -383,7 +395,9 @@ class DrivingActivity : AppCompatActivity() {
             tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0,
             shadeOverride = com.example.hyundai_sun.ui.GrandeurTopView.toShades(shadePlan))
         visualMode?.drivingStatus = shadeLine(shadePlan) ?: "비전 루프 투명 · 블라인드 내림"
-        navigationCar.bind(visualScene)
+        navigationCar.bind(visualScene.copy(road = true))
+        // 3D 시각 모드가 떠 있으면 그쪽 렌더러만 세계를 만든다 (같은 덩어리를 두 번 만들지 않게)
+        navigationCar.world(if (visualMode == null) route else null, roadside, distance, water)
         cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
         if (cue != null) {
             adviceTitle.text = cue.label
@@ -393,6 +407,7 @@ class DrivingActivity : AppCompatActivity() {
         visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
         // 창밖으로 보이는 도로 옆 실제 건물 (2D 주행 화면과 같은 자료)
         visualMode?.renderer?.buildings(route.buildings, distance)
+        visualMode?.renderer?.world(route, roadside, distance, water)
         if (visualMode != null && now - captureAtMs >= 500) {
             captureAtMs = now
             captureDashboard()

@@ -19,6 +19,11 @@ import com.example.hyundai_sun.model3d.GrandeurShader
 import com.example.hyundai_sun.model3d.Inset
 import com.example.hyundai_sun.model3d.Kind
 import com.example.hyundai_sun.route.Buildings
+import com.example.hyundai_sun.route.Route
+import com.example.hyundai_sun.ui.world.RoadsideData
+import com.example.hyundai_sun.ui.world.WaterData
+import com.example.hyundai_sun.ui.world.World
+import com.example.hyundai_sun.ui.world.WorldRenderer
 import com.example.hyundai_sun.model3d.Mat4
 import com.example.hyundai_sun.model3d.ModelCache
 import com.example.hyundai_sun.BuildConfig
@@ -74,6 +79,23 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         if (current != null && !current.stale(source, distanceM)) return
         city = CityBlocks.build(source, distanceM)
         renderThread?.requestFrame()
+    }
+    /** 도로 장면의 바깥 세계(실제 경로·지형·다리). 있으면 평평한 바닥·하늘 대신 그린다. */
+    private val world = World()
+
+    /** 지금 위치 주변 세계를 준비한다. 매 프레임 불러도 된다. [route]가 null 이면 예전 바닥으로 돌아간다. */
+    fun world(route: Route?, roadside: RoadsideData?, distanceM: Double, water: WaterData? = null) {
+        world.update(route, roadside, water, distanceM) { renderThread?.requestFrame() }
+    }
+
+    /** 마지막 프레임에 바깥 세계를 그렸는지. 바뀔 때 [onWorldShown]을 UI 스레드에서 부른다 (2D 도로 화면을 겹칠지 정할 때). */
+    @Volatile var worldShown: Boolean = false
+        private set
+    var onWorldShown: ((Boolean) -> Unit)? = null
+    private fun noteWorldShown(shown: Boolean) {
+        if (worldShown == shown) return
+        worldShown = shown
+        post { onWorldShown?.invoke(shown) }
     }
     var onFirstFrame: (() -> Unit)? = null
     private var presented = false
@@ -215,7 +237,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         } finally {
                             gauge?.recycle()
                         }
-                        renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens, city = city)
+                        noteWorldShown(renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens, city = city, world = world))
                         // 루프·블라인드가 움직이는 중이면 다음 프레임도 그린다
                         if (renderer.shadesMoving) synchronized(lock) { dirty = true }
                         if (!EGL14.eglSwapBuffers(display, window)) {
@@ -322,7 +344,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (cluster) hasCluster = true else hasScreen = true
         }
 
-        fun draw(target: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false, city: CityBlocks? = null) {
+        /** 그린 뒤 바깥 세계를 그렸으면 true. */
+        fun draw(target: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false, city: CityBlocks? = null, world: World? = null): Boolean {
             val s = shades.follow(target)
             val look = SceneLook(s, backdrop)
             val toPost = lens && post.begin(w, h)
@@ -338,7 +361,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glDisable(GLES20.GL_CULL_FACE)
             GLES20.glUseProgram(program)
 
-            val (rig, vp) = camera ?: CameraRig.viewProjection(s, w, h, inset)
+            val (rig, vp) = camera ?: navigationRig(s, w, h, inset, world) ?: CameraRig.viewProjection(s, w, h, inset)
             GLES20.glUniformMatrix4fv(u("uVp"), 1, false, vp, 0)
             GLES20.glUniform3f(u("uEye"), rig.eye.x.toFloat(), rig.eye.y.toFloat(), rig.eye.z.toFloat())
             val sun = look.sun
@@ -377,15 +400,33 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glDisable(GLES20.GL_BLEND)
             GLES20.glDepthMask(true)
 
+            // 0) 바깥 세계(실제 지형·도로·다리): 하늘부터 구조물까지. 차 프로그램 상태는 다시 맞춘다.
+            val chunk = if (camera == null && s.road) world?.chunk?.takeIf { !s.inTunnel || it.tunnelGeometry } else null
+            if (chunk != null && world != null) {
+                val wr = worldRenderer ?: WorldRenderer().also { worldRenderer = it }
+                wr.draw(WorldRenderer.Frame(chunk, s.distanceM, world.headingAt(s.distanceM), vp, farViewProjection(rig, w, h, inset),
+                    floatArrayOf(rig.eye.x.toFloat(), rig.eye.y.toFloat(), rig.eye.z.toFloat()),
+                    floatArrayOf(rig.target.x.toFloat(), rig.target.y.toFloat(), rig.target.z.toFloat()), sun, look.sunIntensity,
+                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION, w, h))
+                GLES20.glUseProgram(program)
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture[0])
+                GLES20.glEnableVertexAttribArray(aPosition)
+                GLES20.glEnableVertexAttribArray(aNormal)
+                GLES20.glEnableVertexAttribArray(aUv)
+                GLES20.glEnableVertexAttribArray(aAo)
+                GLES20.glDisable(GLES20.GL_BLEND)
+                GLES20.glDepthMask(true)
+            }
             // 1) 하늘(도로 장면) → 바닥
-            if (!transparent && s.road) {
+            if (!transparent && s.road && chunk == null) {
                 GLES20.glDepthMask(false)
                 GLES20.glUniform1f(u("uKind"), GrandeurShader.SKY)
                 bindPart(skyIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, sky.vertexCount)
                 GLES20.glDepthMask(true)
             }
-            if (!transparent) {
+            if (!transparent && chunk == null) {
                 GLES20.glUniform1f(u("uKind"), GrandeurShader.FLOOR)
                 bindPart(floorIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, floor.vertexCount)
@@ -396,7 +437,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, GrandeurModel.tunnel.vertexCount)
             }
             // 도로 옆 건물: 창밖 풍경이라 차보다 먼저 그린다
-            val blocks = city?.takeIf { !transparent && s.road && !s.inTunnel && it.vertexCount > 0 }
+            val blocks = city?.takeIf { chunk == null && !transparent && s.road && !s.inTunnel && it.vertexCount > 0 }
             if (blocks != null) drawCity(blocks, s)
             // 2) 해 방향 바닥 그림자: 스텐실로 픽셀마다 한 번만 어둡게
             if (stencil && look.groundShadow) {
@@ -454,7 +495,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         GLES20.glVertexAttribPointer(post.depthPosition, 3, GLES20.GL_FLOAT, false, Part.STRIDE * 4, 0)
                         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
                     }
-                    if (!transparent) depth(floorIndex, identity, floor.vertexCount)
+                    if (!transparent && chunk == null) depth(floorIndex, identity, floor.vertexCount)
+                    if (chunk != null) worldRenderer?.drawDepth(chunk, s.distanceM, post.depthUniform("uModel"), post.depthPosition)
                     if (!transparent && s.road && s.inTunnel) depth(tunnelIndex, identity, GrandeurModel.tunnel.vertexCount)
                     if (blocks != null) {
                         GLES20.glUniformMatrix4fv(post.depthUniform("uModel"), 1, false, cityTransform(blocks, s), 0)
@@ -467,8 +509,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         if (st.visible && st.alpha >= 0.9f) depth(i, transformFor(model.parts[i], s), model.parts[i].vertexCount)
                     }
                     GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
-                }, p, sunPos, focus, opaque = !transparent)
+                }, p, sunPos, focus, opaque = !transparent, dofScale = if (chunk != null) 0.22f else 1f) // 실제 세계는 멀리까지 선명하게
             }
+            return chunk != null
         }
 
         /** 화면에 그린 결과를 비트맵으로(위아래 뒤집어 맞춘다). 작은 오프스크린 그림용. */
@@ -559,7 +602,39 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, blocks.vertexCount)
         }
 
+        private var worldRenderer: WorldRenderer? = null
+
+        /**
+         * 주행(내비) 화면 + 바깥 세계가 있을 때: 내비처럼 차 뒤 높은 곳에서 길 앞쪽을 멀리 내려다본다
+         * (기본 NAVIGATION 카메라는 차 바로 뒤 7 m 에 붙어 시야가 좁다). model3d 의 카메라 정의는 건드리지 않는다.
+         */
+        private fun navigationRig(s: VehicleScene, width: Int, height: Int, inset: Inset, world: World?): Pair<Rig, FloatArray>? {
+            if (s.camera != com.example.hyundai_sun.model3d.Camera.NAVIGATION || !s.road || world?.chunk == null) return null
+            val w = width.coerceAtLeast(1).toDouble()
+            val h = height.coerceAtLeast(1).toDouble()
+            val l = (inset.left / w).coerceIn(0.0, 0.6)
+            val t = (inset.top / h).coerceIn(0.0, 0.6)
+            val r = (inset.right / w).coerceIn(0.0, 0.6)
+            val b = (inset.bottom / h).coerceIn(0.0, 0.6)
+            val free = (w / h) * (1 - l - r) / (1 - t - b)
+            val rig = Rig(Vec3(-19.0, 0.0, 11.5), Vec3(32.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 52.0, near = 0.3, far = 420.0)
+            return rig to Mat4.multiply(CameraRig.frame(l, t, r, b), rig.viewProjection(free))
+        }
+
+        /** 세계의 먼 부분(산·하늘)용 투영: 같은 리그에 near/far 만 넓힌다. 차는 원래 투영으로 그 위에 그린다. */
+        private fun farViewProjection(rig: Rig, width: Int, height: Int, inset: Inset): FloatArray {
+            val w = width.coerceAtLeast(1).toDouble()
+            val h = height.coerceAtLeast(1).toDouble()
+            val l = (inset.left / w).coerceIn(0.0, 0.6)
+            val t = (inset.top / h).coerceIn(0.0, 0.6)
+            val r = (inset.right / w).coerceIn(0.0, 0.6)
+            val b = (inset.bottom / h).coerceIn(0.0, 0.6)
+            val free = (w / h) * (1 - l - r) / (1 - t - b)
+            return Mat4.multiply(CameraRig.frame(l, t, r, b), rig.copy(near = 8.0, far = 7000.0).viewProjection(free))
+        }
+
         fun release() {
+            worldRenderer?.release()
             post.destroy()
             GLES20.glDeleteBuffers(buffers.size, buffers, 0)
             GLES20.glDeleteBuffers(1, cityBuffer, 0)

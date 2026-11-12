@@ -18,6 +18,7 @@ local.properties
 tools/.bldg-cache/
 tools/.dem-cache/
 tools/.overpass-cache/
+tools/.osm-cache/
 __pycache__/
 # 녹화 원본 영상
 design-previews/**/*.mp4
