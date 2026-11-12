@@ -443,6 +443,15 @@ class MainActivity : AppCompatActivity() {
             applyPressEffect()
             setOnClickListener { startDrive(visual = true) }
         }
+        findViewById<View>(R.id.parkingButton).apply {
+            applyPressEffect()
+            setOnClickListener {
+                setPlaying(false)
+                startActivity(Intent(this@MainActivity, ParkingActivity::class.java)
+                    .putExtra(ParkingActivity.EXTRA_PAINT, paint.code)
+                    .putExtra(ParkingActivity.EXTRA_INTERIOR, interior.name))
+            }
+        }
 
         cabinView.onSeatTap = null
     }

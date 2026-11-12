@@ -100,6 +100,8 @@ class WebPreviewExportTest {
         scenes["tunnel-exit"] = tunnelCue.copy(inTunnel = false, sunVisible = true, ambientCue = null) to road
         Paint.entries.forEach { scenes["paint-${it.code}"] = scene(Camera.EXTERIOR, paint = it) to card }
         Interior.entries.forEach { scenes["interior-${it.name}"] = scene(Camera.CABIN, interior = it) to card }
+        // 주차 모드 항공 그림(ParkSprites 와 같은 장면)
+        Paint.entries.forEach { scenes["park-${it.code}"] = VehicleScene(paint = it, interior = Interior.DEFAULT, sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false, shadeOverride = SunShades.NONE, autoRoof = false) to 0 }
 
         val json = StringBuilder("{")
         scenes.entries.forEachIndexed { k, (name, pair) ->

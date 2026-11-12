@@ -37,7 +37,7 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     val sunIntensity: Float = if (scene.sunVisible && !scene.inTunnel && scene.sunElevationDeg > 0) 1f else 0f
 
     /** 탑뷰(좌석 도식)는 바닥 그림자를 그리지 않는다. 긴 그림자가 카드 밖으로 뻗어 도식을 어지럽힌다. */
-    val groundShadow: Boolean = sunIntensity > 0f && scene.camera != Camera.TOP
+    val groundShadow: Boolean = scene.groundShadow && sunIntensity > 0f && scene.camera != Camera.TOP
 
     /** 투명 배경이면 그림자가 이 반지름(m) 밖에서 사라진다. 0이면 흐리지 않는다. */
     val shadowFade: Float = if (transparent) 2.9f else 0f

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "cabin",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1074021
+  },
+  {
+    "name": "top",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1074021
+  },
+  {
+    "name": "lounge",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 1074021
+  },
+  {
+    "name": "cabin-render",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": " depth=24 stencil=8",
+    "vertices": 1074021
+  }
+]

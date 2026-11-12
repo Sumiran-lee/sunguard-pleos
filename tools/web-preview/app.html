@@ -139,7 +139,8 @@ function main() {
     <div><div class="glare" style="color:${r.glareColor}">${r.glare}</div><div class="glabel">눈부심</div></div></div>
     <div class="meta">${r.meta}</div><div class="meta" style="margin-top:1px">${r.toll}</div>
     <div class="bars">${bars(r.traffic)}${bars(r.sun)}</div>${r.hint ? `<div class="hint">${r.hint}</div>` : ''}`)));
-  left.appendChild(el('div', 'bottom-row', '<div class="btn2">차량 시각 모드</div><div class="btn1">주행 시작</div>'));
+  left.appendChild(el('div', 'bottom-row', '<div class="btn2" style="flex:1">주차 모드</div><div class="btn2" style="flex:1">차량 시각 모드</div>'));
+  left.appendChild(el('div', 'bottom-row', '<div class="btn1" style="flex:1">주행 시작</div>'));
   scr.appendChild(el('div', 'vdivider'));
   const stage = el('div', 'stage'); scr.appendChild(stage);
   const w = W - 361, h = H;

@@ -52,6 +52,8 @@ object GrandeurModel {
     // ---------- 재질 ----------
     // 실내 색은 렌더러가 고른 내장(Interior)으로 다시 칠한다. 여기 값은 기본(블랙 / 라이트 그레이 투톤)이다.
     private const val HEADLINER = 0xD8D5CF
+    /** 탑승자 실루엣: 살짝 푸른 흰색. */
+    private const val OCCUPANT = 0xF3F5F8
     private const val SEAT = 0xCBC8C2
     private const val UPPER = 0x1E1E20
     private const val LOWER = 0xC6C3BD
@@ -593,10 +595,10 @@ object GrandeurModel {
     }
 
     /** 모서리가 둥근 상자. xf로 기울이거나 옮긴다. */
-    private fun rbox(b: MeshBuilder, tag: Tag, c: Vec3, hx: Double, hy: Double, hz: Double, e: Double = 0.4, xf: (Vec3) -> Vec3 = { it }) {
+    private fun rbox(b: MeshBuilder, tag: Tag, c: Vec3, hx: Double, hy: Double, hz: Double, e: Double = 0.4, maxNu: Int = 44, xf: (Vec3) -> Vec3 = { it }) {
         // 크기에 맞춘 분할: 좌석·콘솔처럼 큰 면은 촘촘하게(매끈한 윤곽), 작은 부품은 가볍게.
         val size = max(hx, max(hy, hz))
-        val nu = (16 + size * 90).toInt().coerceIn(16, 44)
+        val nu = (16 + size * 90).toInt().coerceIn(min(16, maxNu), maxNu)
         val nv = nu / 2
         fun sp(value: Double) = sign(value) * abs(value).pow(e)
         val centre = xf(c)
@@ -680,6 +682,62 @@ object GrandeurModel {
             // 시트 레일과 받침
             rbox(b, interior("dark", UPPER, Kind.GLOSS), Vec3(hipX + 0.10, eye.y, 0.335), 0.22, half * 0.70, 0.025, e = 0.3)
         }
+    }
+
+    /**
+     * 탑승자 실루엣(테슬라 화면처럼 흰 사람 모양). 탑승한 좌석에만 보인다([VehicleScene.visible]).
+     * 머리·목·몸통(등받이 기울기를 따름)·골반·팔·허벅지·정강이·발. 운전자는 두 손을 운전대 9시·3시에 둔다.
+     */
+    private fun occupant(b: MeshBuilder, seat: Seat, eye: Vec3, front: Boolean) {
+        val tag = Tag("occupant:${seat.name}", Material(Kind.MATTE, OCCUPANT))
+        val hipX = eye.x + 0.10
+        val y = eye.y
+        val narrow = seat == Seat.REAR_CENTER
+        val lean = recline(hipX - 0.14, 0.47, if (front) 18.0 else 22.0)
+        val shoulderHalf = if (narrow) 0.165 else 0.185
+        // 몸통: 가슴이 조금 넓고 허리가 좁은 둥근 상자, 등받이를 따라 눕는다
+        rbox(b, tag, Vec3(hipX - 0.07, y, 0.84), 0.105, shoulderHalf, 0.235, e = 0.72, maxNu = 20) { p ->
+            val w = ((p.z - 0.84) / 0.235).coerceIn(-1.0, 1.0)
+            lean(Vec3(p.x, y + (p.y - y) * (0.86 + 0.14 * w), p.z))
+        }
+        // 골반
+        rbox(b, tag, Vec3(hipX + 0.01, y, 0.565), 0.115, shoulderHalf * 0.86, 0.085, e = 0.75, maxNu = 18)
+        // 목과 머리(눈 위치 기준)
+        val neckBase = lean(Vec3(hipX - 0.07, y, 1.075))
+        limb(b, tag, neckBase, Vec3(eye.x - 0.085, y, eye.z - 0.09), 0.048)
+        rbox(b, tag, Vec3(eye.x - 0.075, y, eye.z + 0.025), 0.100, 0.078, 0.118, e = 0.95, maxNu = 20)
+        for (side in intArrayOf(1, -1)) {
+            val shoulder = lean(Vec3(hipX - 0.075, y + side * (shoulderHalf - 0.025), 1.035))
+            val (elbow, hand) = if (seat == Seat.DRIVER) {
+                // 운전대(가운데 0.40, 0.37, 0.90) 9시·3시
+                Vec3(hipX + 0.13, y + side * 0.205, 0.77) to Vec3(0.37, 0.37 + side * 0.165, 0.915)
+            } else {
+                Vec3(hipX + 0.02, y + side * (shoulderHalf + 0.03), 0.70) to Vec3(hipX + 0.27, y + side * 0.12, 0.64)
+            }
+            limb(b, tag, shoulder, elbow, 0.050)
+            limb(b, tag, elbow, hand, 0.042)
+            rbox(b, tag, hand, 0.045, 0.030, 0.040, e = 0.85, maxNu = 10)
+            // 다리: 엉덩이 → 무릎 → 발목, 발
+            val legY = y + side * (if (narrow) 0.075 else 0.095)
+            val hip = Vec3(hipX + 0.04, legY, 0.57)
+            val knee = Vec3(hipX + 0.45, legY + side * 0.01, if (front) 0.62 else 0.66)
+            val ankle = Vec3(hipX + (if (front) 0.60 else 0.52), legY + side * 0.015, 0.20)
+            limb(b, tag, hip, knee, 0.078)
+            limb(b, tag, knee, ankle, 0.056)
+            rbox(b, tag, Vec3(ankle.x + 0.07, ankle.y, 0.15), 0.11, 0.045, 0.040, e = 0.8, maxNu = 12)
+        }
+    }
+
+    /** a 에서 b 로 가는 둥근 막대(팔·다리 마디). */
+    private fun limb(b: MeshBuilder, tag: Tag, a: Vec3, c: Vec3, r: Double) {
+        val d = c - a
+        val len = d.length()
+        val u = d * (1 / len)
+        val ref = if (abs(u.z) < 0.9) Vec3(0.0, 0.0, 1.0) else Vec3(1.0, 0.0, 0.0)
+        val v = ref.cross(u).normalized()
+        val w = u.cross(v)
+        val mid = (a + c) * 0.5
+        rbox(b, tag, Vec3(0.0, 0.0, 0.0), len / 2 + r * 0.55, r, r, e = 0.9, maxNu = 14) { p -> mid + u * p.x + v * p.y + w * p.z }
     }
 
     /** 도어 안쪽 판: 아래(lower), 앰비언트 띠, 은색 선, 위(upper). 팔걸이 높이에서 안쪽으로 볼록하다. */
@@ -827,6 +885,7 @@ object GrandeurModel {
             val front = seat == Seat.DRIVER || seat == Seat.PASSENGER
             val half = if (seat == Seat.REAR_CENTER) 0.150 else 0.245
             seat(b, Tag("seat:${seat.name}", Material(Kind.LEATHER, SEAT)), g.eyes.getValue(seat), half, front)
+            occupant(b, seat, g.eyes.getValue(seat), front)
         }
 
         // 도어 안쪽(앞문, 뒷문)

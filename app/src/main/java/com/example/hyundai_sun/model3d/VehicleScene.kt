@@ -65,6 +65,8 @@ data class VehicleScene(
      * 터널·밤·해가 가려졌을 때는 전부 투명. 수동 설정(shadeOverride)이 있으면 그쪽 루프 값을 쓴다.
      */
     val autoRoof: Boolean = true,
+    /** 바닥 그림자를 그릴지. 주차장 항공 그림처럼 그림자를 따로 그리는 곳에서는 끈다. */
+    val groundShadow: Boolean = true,
 ) {
     val cutaway get() = camera == Camera.CABIN || camera == Camera.TOP
 
@@ -95,7 +97,9 @@ data class VehicleScene(
         cutaway && (name.startsWith("roof:") || name == "in:ambient:ROOF") -> showRoof
         cutaway && (name == "body:top" || name == "pillar" || name == "dlo" || name.startsWith("glass:") || name == "in:roofFrame") -> false
         // 내비 위 작은 차(180x130dp)는 짙은 유리 너머 실내가 거의 안 보인다. 좌석 윤곽만 남기고 실내 꼭짓점(약 1/4)을 아낀다.
-        camera == Camera.NAVIGATION && (name.startsWith("in:") || name == "screen" || name == "cluster") -> false
+        camera == Camera.NAVIGATION && (name.startsWith("in:") || name.startsWith("occupant:") || name == "screen" || name == "cluster") -> false
+        // 탑승자 실루엣: 탑승한 좌석만
+        name.startsWith("occupant:") -> occupied.any { name == "occupant:${it.name}" }
         else -> true
     }
 
@@ -144,6 +148,11 @@ data class VehicleScene(
             }
             name.startsWith("visor:") -> { color = t.headliner; cabinLight = 1 }
             name.startsWith("in:") || name.startsWith("curtain:") -> cabinLight = 1
+        }
+        if (name.startsWith("occupant:")) {
+            // 테슬라 화면처럼 깨끗한 흰 실루엣: 햇빛 색에 물들지 않게 흰색을 섞는다
+            highlight = 0xFFFFFF
+            highlightAmount = 0.45f
         }
         if (camera == Camera.TOP && name.startsWith("seat:")) {
             val seat = Seat.entries.firstOrNull { name == "seat:${it.name}" }

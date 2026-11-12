@@ -565,7 +565,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         val w = shot.width * 2
                         val h = shot.height * 2
                         val vp = Mat4.multiply(shot.rig.projection(w.toDouble() / h), shot.rig.view())
-                        renderer.draw(scene, w, h, 0, Inset.NONE, camera = shot.rig to vp, lens = false)
+                        renderer.draw(shot.scene ?: scene, w, h, 0, Inset.NONE, camera = shot.rig to vp, lens = false)
                         val big = renderer.read(w, h)
                         Bitmap.createScaledBitmap(big, shot.width, shot.height, true).also { if (it !== big) big.recycle() }
                     }
@@ -583,5 +583,6 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     /** 오프스크린 한 장: 카메라와 크기(px). */
-    data class Shot(val rig: Rig, val width: Int, val height: Int)
+    /** @param scene 이 장만 다른 장면(도장 등)으로 그릴 때. 없으면 snapshot 의 장면. */
+    data class Shot(val rig: Rig, val width: Int, val height: Int, val scene: VehicleScene? = null)
 }

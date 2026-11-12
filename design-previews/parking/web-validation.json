@@ -1,0 +1,38 @@
+[
+  {
+    "name": "park",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1074237
+  },
+  {
+    "name": "mart",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1074237
+  },
+  {
+    "name": "downtown",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1074237
+  },
+  {
+    "name": "mart-reverse",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1074237
+  }
+]
