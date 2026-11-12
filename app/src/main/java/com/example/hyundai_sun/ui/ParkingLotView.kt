@@ -210,7 +210,7 @@ class ParkingLotView @JvmOverloads constructor(context: Context, attrs: Attribut
             for (b in lot.buildings) drawPolyPx(this, Shadows.prism(b.outline, b.heightM, s), soft)
             for (t in lot.trees) {
                 val e = Shadows.tree(t, s)
-                val sprite = ParkingArt.treeAlpha(context, t.kind)
+                val sprite = ParkingArt.treeAlpha(context, t)
                 if (sprite != null) drawTreeShadowPx(this, sprite, e, soft) else drawEllipsePx(this, e, soft)
                 // 줄기
                 drawPolyPx(this, Shadows.prism(listOf(t.center + P2(-0.18, -0.18), t.center + P2(0.18, -0.18), t.center + P2(0.18, 0.18), t.center + P2(-0.18, 0.18)), t.heightM - t.crownRadius * 1.4, s), soft)
@@ -385,6 +385,7 @@ class ParkingLotView @JvmOverloads constructor(context: Context, attrs: Attribut
                     })
                     fill.shader = ParkingArt.ground(area.kind)?.let { ParkingArt.shader(context, it) }
                     canvas.drawPath(poly(area.outline), fill)
+                    if (ParkingArt.macro(area.kind)) ParkingArt.shader(context, "macro")?.let { fill.shader = it; canvas.drawPath(path, fill) }
                     fill.shader = null
                     if (area.kind == AreaKind.SIDEWALK || area.kind == AreaKind.GRASS || area.kind == AreaKind.PLAZA || area.kind == AreaKind.WATER) {
                         // 연석: 밝은 콘크리트 띠 + 바깥 그늘 선
@@ -573,7 +574,7 @@ class ParkingLotView @JvmOverloads constructor(context: Context, attrs: Attribut
         val s = sun
         val lightDeg = if (s != null && s.isUp) s.azimuthDeg else 180.0
         for (t in lot.trees) {
-            val sprite = ParkingArt.tree(context, t.kind)
+            val sprite = ParkingArt.tree(context, t)
             val at = screen(t.center)
             if (sprite == null) {
                 fill.color = color(R.color.ivi_lot_tree)

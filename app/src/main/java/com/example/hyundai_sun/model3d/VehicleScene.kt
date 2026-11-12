@@ -13,7 +13,8 @@ import com.example.hyundai_sun.cabin.Vec3
 import com.example.hyundai_sun.cabin.Visor
 import com.example.hyundai_sun.vehicle.Seat
 
-enum class Camera { EXTERIOR, CABIN, TOP, DRIVER, CHASE, NAVIGATION, LOUNGE }
+/** LOUNGE: 화면이 실내 거울(뒤를 비춤). WINDSHIELD: 보닛 위에서 앞유리 너머 실내를 본다. */
+enum class Camera { EXTERIOR, CABIN, TOP, DRIVER, CHASE, NAVIGATION, LOUNGE, WINDSHIELD }
 
 /**
  * 파트 하나를 어떻게 그릴지. 색은 sRGB 0xRRGGBB.
@@ -98,8 +99,10 @@ data class VehicleScene(
         cutaway && (name == "body:top" || name == "pillar" || name == "dlo" || name.startsWith("glass:") || name == "in:roofFrame") -> false
         // 내비 위 작은 차(180x130dp)는 짙은 유리 너머 실내가 거의 안 보인다. 좌석 윤곽만 남기고 실내 꼭짓점(약 1/4)을 아낀다.
         camera == Camera.NAVIGATION && (name.startsWith("in:") || name.startsWith("occupant:") || name == "screen" || name == "cluster") -> false
+        // 운전석 시점의 눈은 운전자 머리 안이다: 머리·목은 숨긴다
+        camera == Camera.DRIVER && name == "occupant:${Seat.DRIVER.name}:head" -> false
         // 탑승자 실루엣: 탑승한 좌석만
-        name.startsWith("occupant:") -> occupied.any { name == "occupant:${it.name}" }
+        name.startsWith("occupant:") -> occupied.any { name == "occupant:${it.name}" || name == "occupant:${it.name}:head" }
         else -> true
     }
 
@@ -130,7 +133,12 @@ data class VehicleScene(
                 cabinLight = 2
                 alpha = if (cutaway) { if (clear) 0.10f else 0.34f } else if (clear) 0.16f else 0.97f
             }
-            name.startsWith("glass:") -> if (camera == Camera.DRIVER || camera == Camera.LOUNGE) { alpha = 0.05f; reflect = 0.25f }
+            name.startsWith("glass:") -> when (camera) {
+                Camera.DRIVER, Camera.LOUNGE -> { alpha = 0.05f; reflect = 0.25f }
+                // 앞유리 시점: 실내가 들여다보이게 옅게, 하늘 반사는 조금 남긴다
+                Camera.WINDSHIELD -> { alpha = 0.08f; reflect = 0.35f }
+                else -> {}
+            }
             paint.blackInk && (name == "chrome" || name == "dlo" || name == "lattice" || name == "emblem" || name == "garnish" || name.endsWith(":rim")) -> color = 0x2A2C30
             name.startsWith("seat:") || name == "in:armrest" -> { color = t.seat; cabinLight = 1 }
             name == "in:upper" || name == "in:wheel" -> { color = t.upper; cabinLight = 1 }

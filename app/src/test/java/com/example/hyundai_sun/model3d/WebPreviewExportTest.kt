@@ -90,6 +90,7 @@ class WebPreviewExportTest {
             "driver" to (scene(Camera.DRIVER, elevation = 14.0, relative = -12.0, road = true) to road),
             "lounge" to (scene(Camera.LOUNGE, elevation = 60.0, relative = -65.0, road = true).copy(shadeOverride = SunShades.ROOF_CLEAR) to card),
             "lounge-protect" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -75.0, road = true).copy(shadeOverride = SunShades(closedCurtains = Curtain.entries.toSet())) to card),
+            "windshield" to (scene(Camera.WINDSHIELD, elevation = 40.0, relative = -60.0, road = true) to road),
             "tunnel-cue" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -70.0, road = true).copy(sunVisible = false, inTunnel = true, tunnelExitDistanceM = 120.0, ambientCue = AmbientCue(8.0, -70.0, 24.0, 120.0), shadeOverride = SunShades.ROOF_CLEAR) to road),
             "tunnel-idle" to (scene(Camera.LOUNGE, road = true).copy(sunVisible = false, inTunnel = true, tunnelExitDistanceM = 240.0) to road),
             "road-cabin" to (scene(Camera.CABIN, elevation = 14.0, relative = -12.0, road = true) to road),

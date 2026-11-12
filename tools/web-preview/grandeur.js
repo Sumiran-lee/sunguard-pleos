@@ -81,20 +81,25 @@
         const az=Math.atan2(base[1],base[0])+orbit*Math.PI/180, el=Math.max(12,Math.min(82,Math.atan2(base[2],Math.hypot(base[0],base[1]))*180/Math.PI+pitch))*Math.PI/180;
         eye=add(target,[r*Math.cos(el)*Math.cos(az),r*Math.cos(el)*Math.sin(az),r*Math.sin(el)]);break;
       }
-      case 'LOUNGE': target=[.65,-.12,1.19]; fov=84; eye=[-1.05,.25,1.04]; break;
+      case 'LOUNGE': { // 실내 거울: CameraRig.kt 와 같다. 확대 1→1.9 에서 앞좌석→뒷좌석으로 이동
+        const t=Math.max(0,Math.min(1,(zoom-1)/.9)), s=t*t*(3-2*t), lerp=(a,b)=>a.map((v,k)=>v+(b[k]-v)*s);
+        fov = zoom<1 ? 80/Math.max(.7,zoom) : 80+(62-80)*s; target=lerp([-.8,0,.82],[-1.6,0,.98]); eye=lerp([.4,0,1.25],[-.25,0,1.16]); break;
+      }
+      case 'WINDSHIELD': { fov=34; target=[-.35,0,.92]; const az=Math.max(-55,Math.min(55,orbit))*Math.PI/180, el=Math.max(4,Math.min(40,17+pitch))*Math.PI/180;
+        eye=add(target,[3.5*Math.cos(el)*Math.cos(az),3.5*Math.cos(el)*Math.sin(az),3.5*Math.sin(el)]); break; }
       case 'TOP': up = [1, 0, 0]; fov = 36; target = [-0.1, 0, 0.6]; eye = [-0.1, 0, 8.6]; break;
       case 'NAVIGATION': target = [0.2, 0, 0.55]; eye = [-7, 0, 3.6]; break;
       case 'DRIVER': target = [1.3, -0.10, 1.00]; fov = 74; eye = [0.02, 0.37, 1.17]; break;
     }
     if(camera==='DRIVER'||camera==='LOUNGE') {
-      const d=sub(target,eye), r=Math.hypot(...d), az=Math.atan2(d[1],d[0])+Math.max(-110,Math.min(110,orbit))*Math.PI/180;
+      const d=sub(target,eye), r=Math.hypot(...d), az=Math.atan2(d[1],d[0])+Math.max(-110,Math.min(110,orbit))*(camera==='LOUNGE'?-1:1)*Math.PI/180;
       const el=Math.max(-55,Math.min(78,Math.atan2(d[2],Math.hypot(d[0],d[1]))*180/Math.PI+pitch))*Math.PI/180;
       target=add(eye,[r*Math.cos(el)*Math.cos(az),r*Math.cos(el)*Math.sin(az),r*Math.sin(el)]);
     }
-    fov=Math.max(14,Math.min(100,fov/Math.max(.7,Math.min(1.9,zoom))));
+    if(camera!=='LOUNGE') fov=Math.max(14,Math.min(100,fov/Math.max(.7,Math.min(1.9,zoom))));
     const fit = FIT[camera] || 0;
     if (aspect < fit) eye = add(target, mul(sub(eye, target), fit / aspect));
-    return { eye, target, up, fov, near: 0.035, far: road ? 320 : 120 };
+    return { eye, target, up, fov, near: 0.035, far: road ? 320 : 120, mirror: camera === 'LOUNGE' };
   }
 
   /** 내보낸(코틀린) 리그와 JS 리그가 같은지. 다르면 메시지 목록. */
@@ -165,8 +170,9 @@
         else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE';if(camera!=='TOP'){
           // CameraMotion.kt 와 같다: 실내는 잡아 끌기(화각/화면높이), 외관은 차를 잡고 돌리기.
           const dx=e.clientX-x,dy=e.clientY-y;
-          if(inside){const k=((camera==='LOUNGE'?84:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
+          if(inside){const k=((camera==='LOUNGE'?80:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
             this.opts.orbit=Math.max(-110,Math.min(110,(this.opts.orbit||0)+dx*k));this.opts.pitch=Math.max(-45,Math.min(65,(this.opts.pitch||0)+dy*k));}
+          else if(camera==='WINDSHIELD'){this.opts.orbit=Math.max(-55,Math.min(55,(this.opts.orbit||0)-dx*.2));this.opts.pitch=Math.max(-13,Math.min(23,(this.opts.pitch||0)+dy*.15));}
           else{const yaw=(this.opts.orbit||0)-dx*.25;this.opts.orbit=((yaw+540)%360)-180;this.opts.pitch=Math.max(-28,Math.min(35,(this.opts.pitch||0)+dy*.2));}
           move();}}
         x=e.clientX;y=e.clientY;
@@ -230,7 +236,7 @@
       const free = aspect * (1 - L - R) / (1 - T - B);
       const r = this.opts.rig || rig(s.camera, this.opts.orbit, s.road, free, this.opts.pitch || 0, this.opts.zoom || 1);
       this.eye = r.eye; this.rigNow = r;
-      this.vp = multiply(frame(L, T, R, B), multiply(perspective(r.fov, free, r.near, r.far), lookAt(r.eye, r.target, r.up)));
+      this.vp = multiply(frame(L, T, R, B), multiply((p => { if (r.mirror) p[0] = -p[0]; return p; })(perspective(r.fov, free, r.near, r.far)), lookAt(r.eye, r.target, r.up)));
       gl.uniformMatrix4fv(this.u('uVp'), false, this.vp);
       this.set('uEye', r.eye);
       for (const [k, v] of Object.entries(s.globals)) this.set(k, v);

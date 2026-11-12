@@ -15,7 +15,10 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -91,18 +94,22 @@ class ParkingArtBakeTest {
 
     @Test fun bake() {
         assumeTrue(System.getenv("PARKING_ART") != null)
-        asphalt("asphalt", 0x7E848B, 11, patches = true)
-        asphalt("street", 0x666B72, 23, patches = false)
+        asphalt("asphalt", 0x7D8083, 11, patches = true)
+        asphalt("street", 0x65686C, 23, patches = false)
         grass()
+        macro()
         pavers("sidewalk", 0xE4E2DD, 0.30, 0.30, 31, stagger = false)
         pavers("plaza", 0xE9DFCF, 0.60, 0.40, 37, stagger = true)
         water()
-        roof("roof", 0xE9EBEE, 53)
-        roof("roof_warm", 0xE6D9C7, 59)
+        roof("roof", 0xC9CDD1, 53)
+        roof("roof_warm", 0xD3C6B4, 59)
         glassRoof()
-        tree("tree_zelkova", 101, leaves = listOf(0x4F7A36, 0x6D9640, 0x93A84C, 0xB59443, 0xC07A38), clumps = 230, ragged = 0.20)
-        tree("tree_ginkgo", 202, leaves = listOf(0xC79A1E, 0xE2B52C, 0xF1CF4A, 0xF7E27A), clumps = 210, ragged = 0.16)
-        tree("tree_pine", 303, leaves = listOf(0x2F5236, 0x3D6844, 0x52804F, 0x6E9A5C), clumps = 260, ragged = 0.28, needles = true)
+        // 종마다 3가지(씨앗만 다름). ParkingArt.treeAsset 이 나무 위치로 고른다.
+        for ((v, suffix) in listOf("", "_2", "_3").withIndex()) {
+            tree("tree_zelkova$suffix", 101 + v * 17, leaves = listOf(0x435C36, 0x58723E, 0x748646, 0x958748, 0xA6763F), clumps = 95, ragged = 0.24)
+            tree("tree_ginkgo$suffix", 202 + v * 17, leaves = listOf(0xB08A28, 0xC9A032, 0xD9B648, 0xE4C766), clumps = 85, ragged = 0.20)
+            tree("tree_pine$suffix", 303 + v * 17, leaves = listOf(0x2C4430, 0x37523A, 0x456345, 0x587453), clumps = 150, ragged = 0.30, needles = true)
+        }
     }
 
     /** 아스팔트: 고운 입자 + 골재 점(밝고 어두운) + 큰 얼룩(보수 자국) + 가는 균열. 한 장 4 m. */
@@ -114,30 +121,31 @@ class ParkingArtBakeTest {
             val big = n.fbm(u, v, 3, 3) - 0.5
             val mid = n.fbm(u + 0.37, v + 0.11, 24, 3) - 0.5
             val grain = n.value(u, v, 256) - 0.5
-            var k = big * 18 + mid * 10 + grain * 16
+            // 4 m 마다 반복되는 큰 얼룩은 약하게(넓은 변화는 macro 가 맡는다), 고운 입자는 그대로
+            var k = big * 6 + mid * 7 + grain * 15
             if (patches) {
                 val p = n.fbm(u + 0.7, v + 0.2, 4, 2)
-                if (p > 0.66) k -= 9 * min(1.0, (p - 0.66) * 12)
+                if (p > 0.70) k -= 5 * min(1.0, (p - 0.70) * 12)
             }
-            rgb(br + k, bg + k, bb + k * 1.05)
+            rgb(br + k, bg + k, bb + k)
         }
         val g = gfx(img)
         val r = java.util.Random(seed * 7L)
         // 골재: 작은 밝은 점과 어두운 점
-        repeat(5200) {
+        repeat(7000) {
             val x = r.nextDouble() * size; val y = r.nextDouble() * size
-            val s = 0.6 + r.nextDouble() * 1.4
+            val s = 0.5 + r.nextDouble() * 1.1
             val light = r.nextDouble() < 0.55
-            g.color = if (light) Color(255, 255, 255, 30 + r.nextInt(50)) else Color(0, 0, 0, 30 + r.nextInt(45))
+            g.color = if (light) Color(255, 255, 255, 22 + r.nextInt(40)) else Color(0, 0, 0, 22 + r.nextInt(36))
             wrapped(g, size) { dx, dy -> g.fill(Ellipse2D.Double(x + dx, y + dy, s, s)) }
         }
         // 가는 균열
         if (patches) {
             g.stroke = BasicStroke(0.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            repeat(5) {
+            repeat(3) {
                 var x = r.nextDouble() * size; var y = r.nextDouble() * size
                 var a = r.nextDouble() * 2 * PI
-                g.color = Color(30, 32, 36, 70)
+                g.color = Color(30, 32, 36, 55)
                 repeat(40) {
                     a += (r.nextDouble() - 0.5) * 0.9
                     val nx = x + cos(a) * 4; val ny = y + sin(a) * 4
@@ -158,9 +166,10 @@ class ParkingArtBakeTest {
             val big = n.fbm(u, v, 4, 3)
             val mid = n.fbm(u + 0.3, v + 0.6, 32, 2)
             val dry = max(0.0, n.fbm(u + 0.5, v, 3, 2) - 0.56) * 1.4
-            val r = 110 + big * 30 + mid * 18 + dry * 60
-            val gg = 146 + big * 34 + mid * 20 + dry * 14
-            val b = 78 + big * 14 + mid * 8 - dry * 6
+            // 11월 잔디: 채도 낮은 올리브 초록, 군데군데 마른 황갈색
+            val r = 96 + big * 22 + mid * 14 + dry * 70
+            val gg = 122 + big * 26 + mid * 16 + dry * 30
+            val b = 72 + big * 10 + mid * 6 + dry * 8
             rgb(r, gg, b)
         }
         val g = gfx(img)
@@ -171,11 +180,29 @@ class ParkingArtBakeTest {
             val a = r.nextDouble() * 2 * PI
             val l = 2.0 + r.nextDouble() * 4.0
             val light = r.nextDouble() < 0.5
-            g.color = if (light) Color(200, 220, 140, 40 + r.nextInt(50)) else Color(40, 70, 30, 40 + r.nextInt(45))
+            g.color = if (light) Color(196, 204, 150, 30 + r.nextInt(40)) else Color(36, 56, 30, 34 + r.nextInt(40))
             wrapped(g, size) { dx, dy -> g.draw(Line2D.Double(x + dx, y + dy, x + dx + cos(a) * l, y + dy + sin(a) * l)) }
         }
         g.dispose()
         save(img, "grass")
+    }
+
+    /**
+     * 매크로 얼룩: 회색 바닥·잔디 위에 덧칠하는 넓은 밝음/어두움(검정·흰색 + 알파). 한 장 37 m 라 4 m 질감 반복과 박자가 안 맞는다.
+     * 기름·물 자국 같은 어두운 얼룩이 조금 더 많다.
+     */
+    private fun macro() {
+        val size = 256
+        val n = Noise(81)
+        val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+        for (y in 0 until size) for (x in 0 until size) {
+            val u = x.toDouble() / size; val v = y.toDouble() / size
+            val k = (n.fbm(u, v, 4, 4) - 0.5) * 2.2 + (n.fbm(u + 0.4, v + 0.7, 12, 2) - 0.5) * 0.6
+            val dark = k < 0
+            val a = (abs(k) * (if (dark) 70 else 46)).coerceIn(0.0, 60.0).toInt()
+            img.setRGB(x, y, (a shl 24) or (if (dark) 0x101418 else 0xFFFFFF))
+        }
+        save(img, "macro")
     }
 
     /** 보도블록·광장 석재: 블록마다 다른 톤, 줄눈, 표면 입자. 한 장 3 m(보도) / 4.8 m(광장). */
@@ -233,9 +260,21 @@ class ParkingArtBakeTest {
         val n = Noise(seed)
         val br = (base shr 16 and 255).toDouble(); val bg = (base shr 8 and 255).toDouble(); val bb = (base and 255).toDouble()
         val img = tile(size) { u, v, _, _ ->
-            val k = (n.fbm(u, v, 3, 3) - 0.5) * 12 + (n.value(u, v, 128) - 0.5) * 10 + (n.value(u, v, 32) - 0.5) * 6
+            // 방수 시트 이음(1.5 m 간격, 살짝 밝은 띠 + 그늘 선) + 얼룩 + 고운 자갈
+            val fy = (v * 4).mod(1.0)
+            val seam = if (fy < 0.012) -16.0 else if (fy < 0.035) 6.0 else 0.0
+            val k = (n.fbm(u, v, 3, 3) - 0.5) * 22 + (n.value(u, v, 128) - 0.5) * 14 + (n.value(u, v, 32) - 0.5) * 8 + seam
             rgb(br + k, bg + k, bb + k)
         }
+        val g = gfx(img)
+        val r = java.util.Random(seed * 5L)
+        // 물 고였던 자국(옅은 어두운 얼룩)
+        repeat(4) {
+            val x = r.nextDouble() * size; val y = r.nextDouble() * size; val w = 20 + r.nextDouble() * 40; val h = 10 + r.nextDouble() * 24
+            g.color = Color(40, 46, 52, 18)
+            wrapped(g, size) { dx, dy -> g.fill(Ellipse2D.Double(x + dx, y + dy, w, h)) }
+        }
+        g.dispose()
         save(img, name)
     }
 
@@ -259,9 +298,12 @@ class ParkingArtBakeTest {
     }
 
     /**
-     * 위에서 본 나무(높이맵 방식). 잎 덩어리마다 둥근 돔 높이를 두고 겹치면 높은 쪽(max)이 보인다.
-     * 여기에 잎 크기 노이즈를 더해 표면 법선을 구하고, 그림 위쪽 하늘에서 오는 빛으로 음영(덩어리 사이 틈은 어둡다).
-     * 색은 덩어리마다 팔레트에서 고르고 잎 노이즈로 섞는다. 가장자리는 높이가 0 이 되는 곳(들쭉날쭉).
+     * 위에서 본 나무(잎 송이 방식, 게임 항공 뷰처럼).
+     * 1) 큰 가지 덩어리(lump) 몇 개의 합집합이 수관 윤곽이 된다(들쭉날쭉).
+     * 2) 그 안에 잎 송이 수천 개를 뿌리고 높이(덩어리 돔) 순으로 낮은 것부터 칠한다.
+     *    송이 밝기 = 덩어리 법선 x 그림 위쪽(북) 하늘 빛 x 깊이(낮을수록 어둡다). 송이마다 빛 쪽에 밝은 잎 끝.
+     * 3) 덩어리 안쪽 바닥은 짙은 그늘색: 송이 사이 틈이 어둡게 보인다. 가장자리는 틈이 그대로 비친다.
+     * 소나무는 송이 대신 바늘잎 다발(짧은 선 여러 개)을 그린다.
      */
     private fun tree(name: String, seed: Int, leaves: List<Int>, clumps: Int, ragged: Double, needles: Boolean = false) {
         val size = 384
@@ -269,82 +311,96 @@ class ParkingArtBakeTest {
         val noise = Noise(seed + 1)
         val c = size / 2.0
         val crown = size / 2.0 * 0.86
-        class Clump(val x: Double, val y: Double, val rad: Double, val base: Double, val tone: Double)
-        val lobes = DoubleArray(10) { 1 - ragged * r.nextDouble() }
-        fun edge(a: Double): Double {
-            val t = (a / (2 * PI) * 10).mod(10.0)
-            val i = t.toInt(); val f = t - i; val sm = f * f * (3 - 2 * f)
-            return lobes[i] + (lobes[(i + 1) % 10] - lobes[i]) * sm
+        class Lump(val x: Double, val y: Double, val rad: Double, val top: Double)
+        val lumpCount = if (needles) 11 + r.nextInt(4) else 11 + r.nextInt(4)
+        val lumps = ArrayList<Lump>()
+        // 가운데 큰 덩어리 하나 + 둘레 덩어리
+        lumps += Lump(c + (r.nextDouble() - 0.5) * 14, c + (r.nextDouble() - 0.5) * 14, crown * (if (needles) 0.42 else 0.46), crown * 0.58)
+        repeat(lumpCount) {
+            val a = it * 2 * PI / lumpCount + (r.nextDouble() - 0.5) * 0.7
+            val rad = crown * (if (needles) 0.26 + r.nextDouble() * 0.12 else 0.24 + r.nextDouble() * 0.16) * (1 - ragged * 0.5 * r.nextDouble())
+            // 활엽수는 덩어리를 두 겹(바깥·중간)으로: 꽃잎처럼 한 줄로 둘러싸인 모양을 피한다
+            val ring = if (!needles && it % 3 == 1) 0.45 + r.nextDouble() * 0.2 else 1.0
+            val d = (crown - rad - r.nextDouble() * crown * ragged * 0.6) * ring
+            lumps += Lump(c + cos(a) * d, c + sin(a) * d, rad, crown * (if (needles) 0.30 + r.nextDouble() * 0.16 else 0.40 + r.nextDouble() * 0.14 + (1 - ring) * 0.2))
         }
-        val list = (0 until clumps).map {
-            val a = r.nextDouble() * 2 * PI
-            val d = sqrt(r.nextDouble()) * edge(a)
-            val rad = crown * (if (needles) 0.10 + r.nextDouble() * 0.08 else 0.13 + r.nextDouble() * 0.12)
-            val dist = d * (crown - rad * 0.7)
-            Clump(c + cos(a) * dist, c + sin(a) * dist, rad, (1 - d * d) * crown * 0.55 + r.nextDouble() * crown * 0.06, r.nextDouble())
-        }
-        // 공간 격자로 덩어리 찾기 가속
-        val cell = 24
-        val grid = HashMap<Int, MutableList<Clump>>()
-        for (k in list) {
-            val x0 = ((k.x - k.rad) / cell).toInt(); val x1 = ((k.x + k.rad) / cell).toInt()
-            val y0 = ((k.y - k.rad) / cell).toInt(); val y1 = ((k.y + k.rad) / cell).toInt()
-            for (gx in x0..x1) for (gy in y0..y1) grid.getOrPut(gx * 1000 + gy) { ArrayList() } += k
-        }
-        val hgt = DoubleArray(size * size) { -1.0 }
-        val col = DoubleArray(size * size)
-        val leaf = if (needles) 96 else 64
-        for (y in 0 until size) for (x in 0 until size) {
-            var best = -1.0
-            var bc = 0.0
-            for (k in grid[(x / cell) * 1000 + y / cell] ?: continue) {
-                val dx = x - k.x; val dy = y - k.y
-                val q = 1 - (dx * dx + dy * dy) / (k.rad * k.rad)
+        fun dome(x: Double, y: Double): Pair<Double, Lump>? {
+            var best = -1.0; var bl: Lump? = null
+            for (l in lumps) {
+                val q = 1 - ((x - l.x).pow(2) + (y - l.y).pow(2)) / (l.rad * l.rad)
                 if (q <= 0) continue
-                val h = k.base + sqrt(q) * k.rad * 0.8
-                if (h > best) { best = h; bc = k.tone }
+                val h = l.top + sqrt(q) * l.rad * (if (needles) 0.55 else 0.40)
+                if (h > best) { best = h; bl = l }
             }
-            if (best < 0) continue
-            val u = x.toDouble() / size; val v = y.toDouble() / size
-            // 잎 크기 요철
-            val bump = (noise.value(u, v, leaf) - 0.5) * 7 + (noise.value(u + 0.3, v, leaf * 2) - 0.5) * 4 +
-                (if (needles) (noise.value(u * 1.0, v + 0.5, leaf * 3) - 0.5) * 5 else 0.0)
-            hgt[y * size + x] = best + bump
-            col[y * size + x] = bc
+            return bl?.let { best to it }
         }
         val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
-        // 빛: 그림 위쪽(북) 하늘에서 비스듬히
-        val lx = 0.0; val ly = -0.55; val lz = 0.835
-        for (y in 1 until size - 1) for (x in 1 until size - 1) {
-            val i = y * size + x
-            val h = hgt[i]
-            if (h < 0) continue
-            fun at(xx: Int, yy: Int) = hgt[yy * size + xx].let { if (it < 0) h - 12 else it }
-            val gx = (at(x + 1, y) - at(x - 1, y)) / 2
-            val gy = (at(x, y + 1) - at(x, y - 1)) / 2
-            val nl = sqrt(gx * gx + gy * gy + 1)
-            val nx = -gx / nl; val ny = -gy / nl; val nz = 1 / nl
-            val lambert = max(0.0, nx * lx + ny * ly + nz * lz)
-            // 틈새 그늘: 주변보다 낮으면 어둡게
-            var around = 0.0; var cnt = 0
-            for (dy in -6..6 step 3) for (dx in -6..6 step 3) {
-                val xx = (x + dx).coerceIn(0, size - 1); val yy = (y + dy).coerceIn(0, size - 1)
-                around += hgt[yy * size + xx].let { if (it < 0) h - 20 else it }; cnt++
-            }
-            val cavity = ((h - around / cnt) / 10).coerceIn(-1.0, 0.6)
-            val height = (h / (crown * 0.75)).coerceIn(0.0, 1.0)
-            val shade = (0.38 + 0.62 * lambert) * (0.82 + 0.25 * cavity) * (0.80 + 0.28 * height)
-            val tint = (noise.value(x.toDouble() / size, y.toDouble() / size, 32) - 0.5) * 0.18
-            // 팔레트 위치: 넓은 노이즈 70% + 덩어리 30% → 색이 덩어리 경계에서 끊기지 않고 번진다
-            val pos = ((noise.fbm(x.toDouble() / size, y.toDouble() / size, 3, 3) - 0.5) * 1.8 + 0.5) * 0.7 + col[i] * 0.3
-            val base = palette(leaves, pos.coerceIn(0.0, 1.0))
-            val cr = (base shr 16 and 255) * (shade + tint)
-            val cg = (base shr 8 and 255) * (shade + tint * 0.6)
-            val cb = (base and 255) * (shade + tint * 0.3)
-            // 가장자리: 높이가 낮은 바깥 1~2 px 은 반투명
-            val edgeA = (h / 6).coerceIn(0.35, 1.0)
-            img.setRGB(x, y, ((255 * edgeA).toInt() shl 24) or (cr.toInt().coerceIn(0, 255) shl 16) or (cg.toInt().coerceIn(0, 255) shl 8) or cb.toInt().coerceIn(0, 255))
+        val g = img.createGraphics().apply { setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON) }
+        val deep = palette(leaves, 0.0)
+        // 안쪽 그늘(덩어리를 조금 줄여서): 송이 사이 틈
+        for (l in lumps) {
+            g.color = darker(deep, 0.42, 235)
+            val rr = l.rad - 9
+            if (rr > 0) g.fill(Ellipse2D.Double(l.x - rr, l.y - rr, rr * 2, rr * 2))
         }
+        class Leaf(val x: Double, val y: Double, val h: Double, val lump: Lump)
+        val count = if (needles) 2600 else 5200
+        val list = ArrayList<Leaf>(count)
+        var tries = 0
+        while (list.size < count && tries < count * 20) {
+            tries++
+            val x = c + (r.nextDouble() * 2 - 1) * crown * 1.05
+            val y = c + (r.nextDouble() * 2 - 1) * crown * 1.05
+            val (h, l) = dome(x, y) ?: continue
+            list += Leaf(x, y, h + (r.nextDouble() - 0.5) * 8, l)
+        }
+        list.sortBy { it.h }
+        val maxH = list.maxOf { it.h }; val minH = list.minOf { it.h }
+        val lx = 0.0; val ly = -0.62; val lz = 0.78
+        for (leaf in list) {
+            val l = leaf.lump
+            val rx = (leaf.x - l.x) / l.rad; val ry = (leaf.y - l.y) / l.rad
+            // 덩어리 법선은 약하게(+잎 결 노이즈): 덩어리 경계가 공처럼 도드라지지 않게
+            val bn = (if (needles) 1.0 else 0.6)
+            val nx0 = rx * bn + (noise.value(leaf.x / size, leaf.y / size, 48) - 0.5) * 0.5
+            val ny0 = ry * bn + (noise.value(leaf.x / size + 0.5, leaf.y / size, 48) - 0.5) * 0.5
+            val nz0 = sqrt(max(0.0, 1 - nx0 * nx0 - ny0 * ny0)) + 0.35
+            val nl = sqrt(nx0 * nx0 + ny0 * ny0 + nz0 * nz0)
+            val lambert = max(0.0, (nx0 * lx + ny0 * ly + nz0 * lz) / nl)
+            val depth = (leaf.h - minH) / (maxH - minH)
+            val u = leaf.x / size; val v = leaf.y / size
+            val pos = ((noise.fbm(u, v, 3, 3) - 0.5) * 1.9 + 0.5) * 0.75 + r.nextDouble() * 0.25
+            val base = palette(leaves, pos.coerceIn(0.0, 1.0))
+            val k = (0.42 + 0.66 * lambert) * (0.62 + 0.42 * depth) * (0.92 + r.nextDouble() * 0.16)
+            val col = darker(base, k, 255)
+            if (needles) {
+                // 바늘잎 다발: 가운데서 바깥(수관 바깥 방향 쪽으로 조금 치우침)으로 짧은 선
+                val out = atan2(leaf.y - c, leaf.x - c)
+                g.stroke = BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                val n = 6 + r.nextInt(4)
+                repeat(n) { j ->
+                    val a = out + (j - n / 2.0) * 0.42 + (r.nextDouble() - 0.5) * 0.3
+                    val len = 5.0 + r.nextDouble() * 6.0
+                    g.color = if (j % 3 == 0) lighter(col.rgb, 0.10 * lambert) else col
+                    g.draw(Line2D.Double(leaf.x, leaf.y, leaf.x + cos(a) * len, leaf.y + sin(a) * len))
+                }
+            } else {
+                // 잎 송이 = 작은 잎 3~5장. 위쪽(빛 쪽) 잎이 조금 밝다
+                val n = 3 + r.nextInt(3)
+                repeat(n) { j ->
+                    val ox = (r.nextDouble() - 0.5) * 7; val oy = (r.nextDouble() - 0.5) * 7
+                    val rad = 2.2 + r.nextDouble() * 2.6
+                    val asp = 0.55 + r.nextDouble() * 0.35
+                    val t = g.transform
+                    g.translate(leaf.x + ox, leaf.y + oy); g.rotate(r.nextDouble() * PI)
+                    val lit = if (oy < 0) 1.0 + 0.10 * lambert else 0.94
+                    g.color = darker(base, k * lit, 255)
+                    g.fill(Ellipse2D.Double(-rad, -rad * asp, rad * 2, rad * 2 * asp))
+                    g.transform = t
+                }
+            }
+        }
+        g.dispose()
         save(softenAlpha(img), name)
     }
 

@@ -39,7 +39,7 @@ h2 { font-size: 18px; font-weight: 500; margin: 36px 0 12px; }
   <h2>주차 모드</h2>
   <div class="grid g3" id="lots"></div>
 
-  <h2>차 실내 · 탑승자 실루엣</h2>
+  <h2>차 실내 · 탑승자 실루엣 (실내·앞유리는 두 손가락/휠로 확대, 끌어서 돌리기)</h2>
   <div class="grid g4" id="cabin"></div>
 
   <h2>나무 (위에서 본 수관 · 해 쪽이 밝고 그림자는 해 반대쪽으로)</h2>
@@ -57,7 +57,8 @@ const LOTS = [['mart', '대형마트 옥외 주차장', '남쪽 매장 그림자
 document.getElementById('lots').innerHTML = LOTS.map(([id, name, sub]) => `<div class="card"><a href="parking.html?lot=${id}&tools=1"><img src="shots/design/${id}.png" alt=""></a>
   <div class="cap">${name}<span>${sub}</span></div>
   <div class="links"><a href="parking.html?lot=${id}&tools=1">둘러보기</a><a href="parking.html?lot=${id}&state=parking&t=24&tools=1">자동 주차 중</a><a href="parking.html?lot=${id}&state=done&tools=1">주차 완료</a></div></div>`).join('');
-const CABIN = [['main-cabin', 'app.html?screen=main&cam=CABIN', '메인 · 실내'], ['main-top', 'app.html?screen=main&cam=TOP', '메인 · 좌석(위)'], ['lounge', 'app.html?screen=visual&vcam=LOUNGE', '차량 시각 모드 · 라운지'], ['cabin-render', 'render.html?scene=cabin', '실내 절개 렌더']];
+const CABIN = [['mirror', 'app.html?screen=visual&vcam=LOUNGE', '실내 · 거울(앞좌석)'], ['mirror-rear', 'app.html?screen=visual&vcam=LOUNGE&zoom=1.9', '실내 · 거울 확대(뒷좌석)'], ['windshield', 'app.html?screen=visual&vcam=WINDSHIELD', '앞유리 · 보닛에서 들여다보기'], ['driver-up', 'app.html?screen=visual&vcam=DRIVER&orbit=70&pitch=-20', '운전석 · 머리 숨김'],
+  ['main-cabin', 'app.html?screen=main&cam=CABIN', '메인 · 실내'], ['main-top', 'app.html?screen=main&cam=TOP', '메인 · 좌석(위)'], ['cabin-render', 'render.html?scene=cabin', '실내 절개 렌더']];
 document.getElementById('cabin').innerHTML = CABIN.map(([shot, url, name]) => `<a class="card" href="${url}&w=1280&h=800"><img src="shots/design/${shot}.png" alt=""><div class="cap">${name}<span>운전자·동승자·2열 왼쪽 탑승</span></div></a>`).join('');
 const TEX = [['asphalt', 4, '아스팔트'], ['street', 4, '도로'], ['grass', 4, '잔디(11월)'], ['sidewalk', 3, '보도블록'], ['plaza', 4.8, '광장 석재'], ['water', 8, '강물'], ['roof', 6, '평지붕'], ['roof_glass', 12, '유리 옥상']];
 document.getElementById('tex').innerHTML = TEX.map(([n, m, label]) => `<div class="card"><div class="tex" style="background-image:url(data/parking/${n}.png);background-size:${m * 24}px"></div><div class="cap">${label}<span>${n}.png · 한 장 ${m} m</span></div></div>`).join('');

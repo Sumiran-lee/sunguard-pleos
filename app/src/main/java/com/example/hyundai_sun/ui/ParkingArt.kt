@@ -8,7 +8,8 @@ import android.graphics.Matrix
 import android.graphics.Shader
 import com.example.hyundai_sun.parking.AreaKind
 import com.example.hyundai_sun.parking.BuildingTone
-import com.example.hyundai_sun.parking.TreeKind
+import com.example.hyundai_sun.parking.Tree
+import kotlin.math.roundToInt
 
 /**
  * 주차 항공 지도의 질감·나무 그림(assets/parking, ParkingArtBakeTest 가 만든다).
@@ -19,7 +20,19 @@ object ParkingArt {
     val TILE_M = mapOf(
         "asphalt" to 4.0, "street" to 4.0, "grass" to 4.0, "sidewalk" to 3.0, "plaza" to 4.8, "water" to 8.0,
         "roof" to 6.0, "roof_warm" to 6.0, "roof_glass" to 12.0,
+        // 큰 얼룩(밝고 어두운 넓은 자국)을 바닥 질감 위에 한 번 더: 4 m 반복이 눈에 띄지 않게 하는 게임식 매크로 변화
+        "macro" to 37.0,
     )
+
+    /** 매크로 얼룩을 덧칠할 바닥. */
+    fun macro(kind: AreaKind) = kind == AreaKind.ASPHALT || kind == AreaKind.STREET || kind == AreaKind.GRASS
+
+    /** 같은 종이라도 나무마다 다른 그림(3가지). 웹(parking.js treeAsset)과 같은 식. */
+    fun treeAsset(t: Tree): String = when (Math.floorMod((t.center.x * 7 + t.center.y * 13).roundToInt(), 3)) {
+        1 -> t.kind.asset + "_2"
+        2 -> t.kind.asset + "_3"
+        else -> t.kind.asset
+    }
 
     /** 나무 그림에서 수관 반지름이 그림 반폭의 몇 배인지. */
     const val CROWN_FRACTION = 0.86
@@ -53,8 +66,8 @@ object ParkingArt {
 
     fun roof(tone: BuildingTone) = when (tone) { BuildingTone.GLASS -> "roof_glass"; BuildingTone.WARM -> "roof_warm"; else -> "roof" }
 
-    fun tree(context: Context, kind: TreeKind): Bitmap? = bitmap(context, kind.asset)
+    fun tree(context: Context, t: Tree): Bitmap? = bitmap(context, treeAsset(t)) ?: bitmap(context, t.kind.asset)
 
     /** 나무 그림의 알파만(그림자 마스크용). */
-    fun treeAlpha(context: Context, kind: TreeKind): Bitmap? = alphas.getOrPut(kind.asset) { tree(context, kind)?.extractAlpha() }
+    fun treeAlpha(context: Context, t: Tree): Bitmap? = alphas.getOrPut(treeAsset(t)) { tree(context, t)?.extractAlpha() }
 }

@@ -690,6 +690,8 @@ object GrandeurModel {
      */
     private fun occupant(b: MeshBuilder, seat: Seat, eye: Vec3, front: Boolean) {
         val tag = Tag("occupant:${seat.name}", Material(Kind.MATTE, OCCUPANT))
+        // 머리·목은 따로: 운전석 시점(눈이 머리 안)에서 숨긴다
+        val headTag = Tag("occupant:${seat.name}:head", Material(Kind.MATTE, OCCUPANT))
         val hipX = eye.x + 0.10
         val y = eye.y
         val narrow = seat == Seat.REAR_CENTER
@@ -704,8 +706,8 @@ object GrandeurModel {
         rbox(b, tag, Vec3(hipX + 0.01, y, 0.565), 0.115, shoulderHalf * 0.86, 0.085, e = 0.75, maxNu = 18)
         // 목과 머리(눈 위치 기준)
         val neckBase = lean(Vec3(hipX - 0.07, y, 1.075))
-        limb(b, tag, neckBase, Vec3(eye.x - 0.085, y, eye.z - 0.09), 0.048)
-        rbox(b, tag, Vec3(eye.x - 0.075, y, eye.z + 0.025), 0.100, 0.078, 0.118, e = 0.95, maxNu = 20)
+        limb(b, headTag, neckBase, Vec3(eye.x - 0.085, y, eye.z - 0.09), 0.048)
+        rbox(b, headTag, Vec3(eye.x - 0.075, y, eye.z + 0.025), 0.100, 0.078, 0.118, e = 0.95, maxNu = 20)
         for (side in intArrayOf(1, -1)) {
             val shoulder = lean(Vec3(hipX - 0.075, y + side * (shoulderHalf - 0.025), 1.035))
             val (elbow, hand) = if (seat == Seat.DRIVER) {

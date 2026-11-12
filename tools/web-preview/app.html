@@ -11,7 +11,7 @@
 <div id="root"></div>
 <script src="grandeur.js"></script>
 <script>
-// 쿼리: screen=main|drive|visual, w,h(dp), cam=EXTERIOR|CABIN|TOP (메인 3D 카드), vcam=CHASE|DRIVER|CABIN, protect=1, paint=T4A
+// 쿼리: screen=main|drive|visual, w,h(dp), cam=EXTERIOR|CABIN|TOP (메인 3D 카드), vcam=CHASE|DRIVER|LOUNGE|WINDSHIELD|CABIN, zoom=0.7~1.9(실내: 1 앞좌석 → 1.9 뒷좌석), protect=1, paint=T4A
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1280), H = +(q.get('h') || 800);
 const root = document.getElementById('root');
@@ -268,7 +268,7 @@ function drive() {
 function visual() {
   const scr = el('div', 'screen visual'); place(scr, 0, 0, W, H); root.appendChild(scr);
   const vcam = q.get('vcam') || 'CHASE';
-  const sceneName = q.get('scene') || { CHASE: 'chase', DRIVER: 'driver', CABIN: 'road-cabin', LOUNGE: q.has('tunnel') ? 'tunnel-cue' : q.has('blinds') ? 'lounge-protect' : 'lounge' }[vcam];
+  const sceneName = q.get('scene') || { CHASE: 'chase', DRIVER: 'driver', CABIN: 'road-cabin', WINDSHIELD: 'windshield', LOUNGE: q.has('tunnel') ? 'tunnel-cue' : q.has('blinds') ? 'lounge-protect' : 'lounge' }[vcam];
   const cluster = document.createElement('canvas'); cluster.width = 640; cluster.height = 128;
   const g = cluster.getContext('2d');
   g.fillStyle = '#07090C'; g.fillRect(0, 0, 640, 128); g.fillStyle = '#fff'; g.textAlign = 'center';
@@ -306,7 +306,7 @@ function visual() {
     const advice = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;height:48px;padding:0 22px 0 18px;font-size:15px;font-weight:500"><b style="width:10px;height:10px;border-radius:50%;background:${tone};margin-right:12px;flex:none"></b><span style="overflow:hidden;text-overflow:ellipsis;max-width:${Math.max(160, Math.min(520, W - 2 * 340 - 62))}px">${scene.cue || shown.join(' · ') || '추가 차광 권고 없음'}</span></div>`);
     Object.assign(advice.style, { left: '50%', transform: 'translateX(-50%)', top: '36px', whiteSpace: 'nowrap', borderRadius: '24px' }); scr.appendChild(advice);
     // 아래: 독 하나(시점 | 차광 | 설정 · 일시정지)
-    const bar = el('div', 'abs dock glass', `<div class="seg dockseg">${[['CHASE', '외부'], ['DRIVER', '운전석'], ['LOUNGE', '실내'], ['CABIN', '전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}">${l}</span>`).join('')}</div>
+    const bar = el('div', 'abs dock glass', `<div class="seg dockseg">${[['CHASE', '외부'], ['DRIVER', '운전석'], ['LOUNGE', '실내'], ['WINDSHIELD', '앞유리'], ['CABIN', '전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}" onclick="const u=new URL(location);u.searchParams.set('vcam','${c}');['scene','orbit','pitch','zoom'].forEach(k=>u.searchParams.delete(k));location=u">${l}</span>`).join('')}</div>
       <i class="dockdiv"></i><div class="toggle flat"><i></i>차광 미리보기</div><i class="dockdiv"></i>
       <div class="iconbtn flat settings" title="실내 설정">${SVG.sliders('#15181D')}</div><div class="iconbtn flat" title="일시정지">${SVG.pause}</div>`);
     Object.assign(bar.style, { left: '50%', transform: 'translateX(-50%)', bottom: '24px' }); scr.appendChild(bar);

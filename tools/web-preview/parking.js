@@ -38,13 +38,15 @@
   const TIP_ICON = { NONE: ICON.shade, ROOF: ICON.roof, VISOR: ICON.visor, SIDE: ICON.seat, REAR: ICON.roof };
 
   // ---------- 질감·나무 그림 (ParkingArt, assets/parking)
-  const TILE_M = { asphalt: 4, street: 4, grass: 4, sidewalk: 3, plaza: 4.8, water: 8, roof: 6, roof_warm: 6, roof_glass: 12 };
+  const TILE_M = { asphalt: 4, street: 4, grass: 4, sidewalk: 3, plaza: 4.8, water: 8, roof: 6, roof_warm: 6, roof_glass: 12, macro: 37 };
   const CROWN_FRACTION = 0.86;
   const ART = {};
   async function loadArt() {
-    const names = Object.keys(TILE_M).concat(['tree_zelkova', 'tree_ginkgo', 'tree_pine']);
+    const names = Object.keys(TILE_M).concat(...['tree_zelkova', 'tree_ginkgo', 'tree_pine'].map(n => [n, n + '_2', n + '_3']));
     await Promise.all(names.map(n => new Promise((ok, fail) => { const i = new Image(); i.onload = () => { ART[n] = i; ok(); }; i.onerror = fail; i.src = 'data/parking/' + n + '.png'; })));
   }
+  /** ParkingArt.treeAsset 과 같다: 같은 종도 나무마다 3가지 그림 중 하나. */
+  function treeAsset(t) { const v = ((Math.round(t.c[0] * 7 + t.c[1] * 13) % 3) + 3) % 3; return t.kind + ['', '_2', '_3'][v]; }
   function pattern(g, name) { const img = ART[name]; if (!img) return null; const p = g.createPattern(img, 'repeat'); const k = TILE_M[name] / img.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
   const GROUND = { ASPHALT: 'asphalt', STREET: 'street', GRASS: 'grass', SIDEWALK: 'sidewalk', PLAZA: 'plaza', WATER: 'water' };
   const ROOF = { GLASS: 'roof_glass', WARM: 'roof_warm', WHITE: 'roof' };
@@ -134,6 +136,7 @@
       }
       g.fillStyle = pattern(g, GROUND[area.kind]) || { ASPHALT: C.asphalt, GRASS: C.grass, SIDEWALK: C.sidewalk, WATER: C.water, PLAZA: C.plaza }[area.kind] || C.street;
       poly(area.pts); g.fill();
+      if (['ASPHALT', 'STREET', 'GRASS'].includes(area.kind) && ART.macro) { g.fillStyle = pattern(g, 'macro'); g.fill(); }
       if (['SIDEWALK', 'GRASS', 'PLAZA', 'WATER'].includes(area.kind)) {
         g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = .34; g.stroke();
         g.strokeStyle = area.kind === 'WATER' ? '#B9B4A8' : '#DCDFE3'; g.lineWidth = .18; g.stroke();
@@ -217,7 +220,7 @@
       sc.shadows.buildings.forEach(p => fillPx(x, px, p));
       sc.shadows.trunks.forEach(p => fillPx(x, px, p));
       sc.shadows.trees.forEach((t2, i) => {
-        const sil = silhouette(lot.trees[i].kind), crownPx = CROWN_FRACTION * sil.width / 2, q = px(t2.c);
+        const sil = silhouette(treeAsset(lot.trees[i])), crownPx = CROWN_FRACTION * sil.width / 2, q = px(t2.c);
         x.save(); x.translate(q[0], q[1]); x.rotate(t2.axis * Math.PI / 180); x.scale(t2.minor * PPM / crownPx, t2.major * PPM / crownPx);
         x.drawImage(sil, -sil.width / 2, -sil.height / 2); x.restore();
       });
@@ -244,7 +247,7 @@
     screenT();
     const lightDeg = sunUp ? sun.az : 180;
     for (const tr of lot.trees) {
-      const img = ART[tr.kind], at = scr(tr.c), k = tr.r * cam.s / (CROWN_FRACTION * img.width / 2);
+      const img = ART[treeAsset(tr)] || ART[tr.kind], at = scr(tr.c), k = tr.r * cam.s / (CROWN_FRACTION * img.width / 2);
       const jitter = Math.trunc(tr.c[0] * 37 + tr.c[1] * 11) % 24 - 12;
       g.save(); g.translate(at[0], at[1]); g.rotate(((lightDeg + cam.rot) + jitter) * Math.PI / 180); g.scale(k, k);
       g.globalAlpha = sunUp ? 1 : 225 / 255; g.drawImage(img, -img.width / 2, -img.height / 2); g.restore();
