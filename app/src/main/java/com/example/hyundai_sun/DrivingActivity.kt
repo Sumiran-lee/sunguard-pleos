@@ -152,6 +152,8 @@ class DrivingActivity : AppCompatActivity() {
     private val shadeScheduler = com.example.hyundai_sun.cabin.ShadeScheduler()
     private var shadePlan = com.example.hyundai_sun.cabin.ShadePlan.NONE
     private var lastShadeCheckMs = 0L
+    private var debugOccupied: Set<Seat>? = null
+    private var shadeHoldUntilMs = 0L
     private val worker = Executors.newSingleThreadExecutor()
     private var lastLog = 0L
     private var cueWasActive = false
@@ -188,6 +190,8 @@ class DrivingActivity : AppCompatActivity() {
         geometry = VehicleGeometries.GRANDEUR // 사용자 차량 고정
         paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
         interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
+        if (BuildConfig.DEBUG) debugOccupied = intent.getStringArrayExtra("debug_occupied")
+            ?.mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }?.toSet()
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
             .mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }.toSet()
         val departure = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_DEPARTURE, System.currentTimeMillis())).atZone(zone)
@@ -223,7 +227,12 @@ class DrivingActivity : AppCompatActivity() {
             }
         } else if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_VISUAL, false)) {
             openVisualMode()
+            // 디버그: 시작 시점(CHASE 외부, DRIVER 운전석, LOUNGE 실내, CABIN 전체)
+            if (BuildConfig.DEBUG) intent.getStringExtra("debug_camera")?.let { n -> Camera.entries.firstOrNull { it.name == n } }?.let { visualMode?.camera = it }
+            if (BuildConfig.DEBUG && intent.getBooleanExtra("debug_paused", false)) visualPaused = true
         }
+        // 디버그: 차광을 몇 초 뒤부터 시작 (시연 영상에서 루프·블라인드가 바뀌는 순간을 보여 주려고)
+        if (BuildConfig.DEBUG) shadeHoldUntilMs = SystemClock.elapsedRealtime() + intent.getIntExtra("debug_shade_delay_s", 0) * 1000L
         voice = VoiceGuide(this)
         relay = RelayClient(
             onConnectionChanged = { value -> runOnUiThread { relayConnected = value; if (value) relayState = VehicleState() } },
@@ -303,6 +312,8 @@ class DrivingActivity : AppCompatActivity() {
     }
 
     private fun occupiedSeats(): Set<Seat> {
+        // 디버그: adb로 정한 탑승 좌석(debug_occupied)이 있으면 차 좌석 센서보다 먼저 쓴다 (에뮬레이터는 아무도 안 앉은 것으로 나온다)
+        if (debugOccupied != null) return debugOccupied!!.filter { it in geometry.seats }.toSet() + Seat.DRIVER
         val live = relayState.occupied.ifEmpty { localStore.state.occupied }
         val seats = if (live.isEmpty()) fallbackOccupied else live.filterValues { it }.keys
         return seats.filter { it in geometry.seats }.toSet() + Seat.DRIVER
@@ -357,8 +368,11 @@ class DrivingActivity : AppCompatActivity() {
         val predictionSpeed = if (visualMode != null && visualPaused) VisualPlayback.plannedSpeed(route, distance) else speed
         val cueShades = visualMode?.manualShades ?: if (visualMode?.protection == true) vehicleScene.plan.shades else com.example.hyundai_sun.cabin.SunShades.NONE
         val cue = forecast!!.ambientCue(distance, clock, predictionSpeed, cueShades)
+        // 3D 차의 루프·블라인드는 실제 차량에 보낸 차광 일정(ShadeScheduler → ShadeController)과 같게 그린다
         val visualScene = vehicleScene.copy(ambientCue = cue, inTunnel = here.inTunnel,
-            tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0)
+            tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0,
+            shadeOverride = com.example.hyundai_sun.ui.GrandeurTopView.toShades(shadePlan))
+        visualMode?.drivingStatus = shadeLine(shadePlan) ?: "비전 루프 투명 · 블라인드 내림"
         navigationCar.bind(visualScene)
         cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
         if (cue != null) {
@@ -740,6 +754,7 @@ class DrivingActivity : AppCompatActivity() {
     private fun updateShade(distanceM: Double, clock: ZonedDateTime, occupied: Set<Seat>, sunUp: Boolean): com.example.hyundai_sun.cabin.ShadePlan {
         val nowMs = SystemClock.elapsedRealtime()
         if (nowMs - lastShadeCheckMs < 1000) return shadePlan
+        if (nowMs < shadeHoldUntilMs) return shadePlan
         lastShadeCheckMs = nowMs
         val samples = (forecast ?: return shadePlan).momentsAhead(distanceM, clock, com.example.hyundai_sun.cabin.ShadeScheduler.AHEAD).zip(com.example.hyundai_sun.cabin.ShadeScheduler.AHEAD).map { (m, t) ->
             com.example.hyundai_sun.cabin.ShadeScheduler.Sample(t,

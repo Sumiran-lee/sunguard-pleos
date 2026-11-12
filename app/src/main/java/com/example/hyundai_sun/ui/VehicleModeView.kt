@@ -39,6 +39,8 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     var manualShades: SunShades? = null
     /** 스마트 비전 루프 자동(기본). 수동 블라인드가 있어도 루프는 햇빛을 따라간다. */
     var autoRoof = true
+    /** 주행 중 실제 차량에 보낸 차광 상태 한 줄(블라인드·비전 루프). 있으면 상단 안내에 먼저 보여 준다. */
+    var drivingStatus: String? = null
     var ambient = AMBIENT_WHITE
     private var lastScene: VehicleScene? = null
     private var controlsOpen = false
@@ -173,9 +175,11 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         tabs.select(cameras.indexOf(camera))
         protectionButton.on = protection
         val actions = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR && !(autoRoof && it.kind == SunCareAction.Kind.ROOF) }.joinToString(" · ") { it.text }
+        val visors = scene.plan.actions.filter { it.kind == SunCareAction.Kind.VISOR }.joinToString(" · ") { it.text }
         adviceText.text = when {
             scene.ambientCue != null -> scene.ambientCue.label
             manualShades != null && !autoRoof -> "루프·블라인드 수동 미리보기 · 실제 차량 제어 아님"
+            drivingStatus != null -> listOf(drivingStatus, visors).filter { !it.isNullOrBlank() }.joinToString(" · ")
             protection -> (if (actions.isBlank()) "추가 차광 권고 없음" else actions) + " · 실제 차량 제어 아님"
             actions.isBlank() -> "추가 차광 권고 없음"
             else -> actions
@@ -194,7 +198,13 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     }
 
     /** 화면에 넘길 수동 상태: 루프가 자동이면 수동 블라인드에 자동 루프 값을 합친다. */
-    fun override(scene: VehicleScene): SunShades? = manualShades?.let { if (autoRoof) it.copy(clearRoof = scene.autoClearRoof) else it }
+    /**
+     * 화면에 넘길 가리개 상태. 수동으로 고른 값이 있으면 그것(루프가 자동이면 루프만 주행 값),
+     * 없으면 주행 중 차량에 보낸 상태(scene.shadeOverride)를 그대로 그린다.
+     */
+    fun override(scene: VehicleScene): SunShades? = manualShades?.let {
+        if (autoRoof) it.copy(clearRoof = scene.shadeOverride?.clearRoof ?: scene.autoClearRoof) else it
+    } ?: scene.shadeOverride
 
     private fun resetCamera() { orbit = 0f; cameraPitch = 0f; zoom = 1f; refreshCamera() }
     private fun refreshCamera() {

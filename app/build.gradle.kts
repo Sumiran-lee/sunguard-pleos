@@ -15,7 +15,8 @@ val localProperties = Properties().apply {
 val modelSources = (fileTree("src/main/java/com/example/hyundai_sun/model3d") { include("*.kt") }.files +
     file("src/main/java/com/example/hyundai_sun/cabin/VehicleGeometry.kt")).sortedBy { it.name }
 val modelDigest = MessageDigest.getInstance("SHA-256")
-modelSources.forEach { modelDigest.update(it.readBytes()) }
+// Windows(core.autocrlf)에서 받은 CRLF 파일도 같은 지문이 나오게 줄바꿈을 LF로 맞춘다.
+modelSources.forEach { modelDigest.update(it.readText().replace("\r\n", "\n").toByteArray()) }
 val modelRevision = modelDigest.digest().joinToString("") { "%02x".format(it) }
 
 android {
