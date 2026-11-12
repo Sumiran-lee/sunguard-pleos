@@ -232,7 +232,17 @@ class DrivingActivity : AppCompatActivity() {
             if (BuildConfig.DEBUG && intent.getBooleanExtra("debug_paused", false)) visualPaused = true
         }
         // 디버그: 차광을 몇 초 뒤부터 시작 (시연 영상에서 루프·블라인드가 바뀌는 순간을 보여 주려고)
-        if (BuildConfig.DEBUG) shadeHoldUntilMs = SystemClock.elapsedRealtime() + intent.getIntExtra("debug_shade_delay_s", 0) * 1000L
+        if (BuildConfig.DEBUG) {
+            shadeHoldUntilMs = SystemClock.elapsedRealtime() + intent.getIntExtra("debug_shade_delay_s", 0) * 1000L
+            // 디버그: debug_shade_hold 로 시작하면 아래 방송을 받을 때까지 차광을 미룬다 (녹화 시작 뒤 원하는 순간에 바뀌게)
+            //   adb shell am broadcast --user current -a com.example.hyundai_sun.DEBUG_SHADE_GO
+            if (intent.getBooleanExtra("debug_shade_hold", false)) {
+                shadeHoldUntilMs = Long.MAX_VALUE
+                androidx.core.content.ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
+                    override fun onReceive(c: android.content.Context, i: android.content.Intent) { shadeHoldUntilMs = 0L }
+                }, android.content.IntentFilter("com.example.hyundai_sun.DEBUG_SHADE_GO"), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+            }
+        }
         voice = VoiceGuide(this)
         relay = RelayClient(
             onConnectionChanged = { value -> runOnUiThread { relayConnected = value; if (value) relayState = VehicleState() } },
@@ -381,6 +391,8 @@ class DrivingActivity : AppCompatActivity() {
         } else if (cueWasActive) renderPanels(s, clock, occupied)
         cueWasActive = cue != null
         visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
+        // 창밖으로 보이는 도로 옆 실제 건물 (2D 주행 화면과 같은 자료)
+        visualMode?.renderer?.buildings(route.buildings, distance)
         if (visualMode != null && now - captureAtMs >= 500) {
             captureAtMs = now
             captureDashboard()
@@ -763,6 +775,7 @@ class DrivingActivity : AppCompatActivity() {
         val before = shadePlan
         shadePlan = shadeScheduler.update(nowMs / 1000.0, samples, sunUp)
         if (shadePlan != before) Log.i("ShadePlan", "blinds=${shadePlan.blinds} roof=${shadePlan.roofOpaque.sorted()} @${"%.0f".format(distanceM)}m")
+        shadeSpeech(before, shadePlan)?.let { say(it) }
         return shadePlan
     }
 
@@ -808,6 +821,23 @@ class DrivingActivity : AppCompatActivity() {
         if (p.blinds.isNotEmpty()) parts += p.blinds.sortedBy { it.ordinal }.joinToString(", ") { blindName(it) } + " 블라인드 올림"
         if (p.roofOpaque.isNotEmpty()) parts += "비전 루프 ${p.roofOpaque.size}칸 가림"
         return parts.joinToString(" · ")
+    }
+
+    /**
+     * 차광이 바뀔 때 한 마디. 블라인드가 움직이거나, 비전 루프를 처음 가리거나 다 걷을 때만 말한다
+     * (루프 칸이 하나씩 늘고 줄 때마다 말하면 시끄럽다).
+     */
+    private fun shadeSpeech(old: com.example.hyundai_sun.cabin.ShadePlan, new: com.example.hyundai_sun.cabin.ShadePlan): String? {
+        val parts = mutableListOf<String>()
+        val up = new.blinds - old.blinds
+        val down = old.blinds - new.blinds
+        if (up.isNotEmpty()) parts += up.sortedBy { it.ordinal }.joinToString(", ") { blindName(it) } + " 블라인드를 올릴게요"
+        if (down.isNotEmpty()) parts += down.sortedBy { it.ordinal }.joinToString(", ") { blindName(it) } + " 블라인드를 내릴게요"
+        if (old.roofOpaque.isEmpty() && new.roofOpaque.isNotEmpty()) parts += "비전 루프 ${new.roofOpaque.size}칸을 불투명하게 바꿀게요"
+        if (old.roofOpaque.isNotEmpty() && new.roofOpaque.isEmpty()) parts += "비전 루프를 다시 투명하게 할게요"
+        if (parts.isEmpty()) return null
+        val why = if (up.isNotEmpty() || (old.roofOpaque.isEmpty() && new.roofOpaque.isNotEmpty())) "햇빛이 들어와서 " else ""
+        return why + parts.joinToString(". ") + "."
     }
 
     private fun blindName(w: com.example.hyundai_sun.cabin.Window) = when (w) {

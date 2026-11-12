@@ -17,6 +17,8 @@ import com.example.hyundai_sun.model3d.CameraRig
 import com.example.hyundai_sun.model3d.GrandeurModel
 import com.example.hyundai_sun.model3d.GrandeurShader
 import com.example.hyundai_sun.model3d.Inset
+import com.example.hyundai_sun.model3d.Kind
+import com.example.hyundai_sun.route.Buildings
 import com.example.hyundai_sun.model3d.Mat4
 import com.example.hyundai_sun.model3d.ModelCache
 import com.example.hyundai_sun.BuildConfig
@@ -58,6 +60,21 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
 
     var onRenderError: (() -> Unit)? = null
+
+    /** 도로 옆 실제 건물. 도로 장면(터널 밖)에서만 그린다. */
+    @Volatile private var city: CityBlocks? = null
+
+    /** 지금 위치 주변 건물을 세운다. 매 프레임 불러도 차가 [CityBlocks.REBUILD_M] 움직일 때만 새로 고른다. */
+    fun buildings(source: Buildings?, distanceM: Double) {
+        val current = city
+        if (source == null) {
+            if (current != null) { city = null; renderThread?.requestFrame() }
+            return
+        }
+        if (current != null && !current.stale(source, distanceM)) return
+        city = CityBlocks.build(source, distanceM)
+        renderThread?.requestFrame()
+    }
     var onFirstFrame: (() -> Unit)? = null
     private var presented = false
 
@@ -198,7 +215,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         } finally {
                             gauge?.recycle()
                         }
-                        renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens)
+                        renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens, city = city)
+                        // 루프·블라인드가 움직이는 중이면 다음 프레임도 그린다
+                        if (renderer.shadesMoving) synchronized(lock) { dirty = true }
                         if (!EGL14.eglSwapBuffers(display, window)) {
                             // 화면이 사라지는 중이면 정상 종료
                             if (!alive) break
@@ -303,7 +322,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (cluster) hasCluster = true else hasScreen = true
         }
 
-        fun draw(s: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false) {
+        fun draw(target: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false, city: CityBlocks? = null) {
+            val s = shades.follow(target)
             val look = SceneLook(s, backdrop)
             val toPost = lens && post.begin(w, h)
             if (!toPost) GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
@@ -340,9 +360,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform1f(u("uRoad"), if (s.road) 1f else 0f)
             GLES20.glUniform1f(u("uTravel"), (s.distanceM % 11000.0).toFloat())
             GLES20.glUniform3f(u("uBg"), look.floorLinear[0], look.floorLinear[1], look.floorLinear[2])
-            GLES20.glUniform3f(u("uRoofA"), look.roofFront[0], look.roofFront[1], look.roofFront[2])
-            GLES20.glUniform3f(u("uRoofB"), look.roofRear[0], look.roofRear[1], look.roofRear[2])
-            GLES20.glUniform3f(u("uCurtain"), look.curtains[0], look.curtains[1], look.curtains[2])
+            // 실내로 들어오는 햇빛도 루프가 바뀌는 만큼, 블라인드가 올라온 만큼 서서히
+            GLES20.glUniform3f(u("uRoofA"), shades.roof[0], shades.roof[1], shades.roof[2])
+            GLES20.glUniform3f(u("uRoofB"), shades.roof[3], shades.roof[4], shades.roof[5])
+            GLES20.glUniform3f(u("uCurtain"), shades.curtain[0], shades.curtain[1], shades.curtain[2])
             GLES20.glUniform4f(u("uVisor"), look.visors[0], look.visors[1], look.visors[2], look.visors[3])
             GLES20.glUniform1i(u("uScreen"), 0)
             GLES20.glUniform1f(u("uFlat"), 0f)
@@ -374,6 +395,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 bindPart(tunnelIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, GrandeurModel.tunnel.vertexCount)
             }
+            // 도로 옆 건물: 창밖 풍경이라 차보다 먼저 그린다
+            val blocks = city?.takeIf { !transparent && s.road && !s.inTunnel && it.vertexCount > 0 }
+            if (blocks != null) drawCity(blocks, s)
             // 2) 해 방향 바닥 그림자: 스텐실로 픽셀마다 한 번만 어둡게
             if (stencil && look.groundShadow) {
                 GLES20.glEnable(GLES20.GL_STENCIL_TEST)
@@ -396,7 +420,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDisable(GLES20.GL_STENCIL_TEST)
             }
             // 3) 불투명 → 4) 반투명(뒤에서 앞으로)
-            val styles = model.parts.map { s.style(it) }
+            val styles = shades.styles(s, model.parts)
             for (i in model.parts.indices) {
                 val st = styles[i]
                 if (st.visible && st.alpha >= 0.99f) drawPart(i, st, s, look)
@@ -432,6 +456,12 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                     }
                     if (!transparent) depth(floorIndex, identity, floor.vertexCount)
                     if (!transparent && s.road && s.inTunnel) depth(tunnelIndex, identity, GrandeurModel.tunnel.vertexCount)
+                    if (blocks != null) {
+                        GLES20.glUniformMatrix4fv(post.depthUniform("uModel"), 1, false, cityTransform(blocks, s), 0)
+                        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, cityBuffer[0])
+                        GLES20.glVertexAttribPointer(post.depthPosition, 3, GLES20.GL_FLOAT, false, Part.STRIDE * 4, 0)
+                        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, blocks.vertexCount)
+                    }
                     for (i in model.parts.indices) {
                         val st = styles[i]
                         if (st.visible && st.alpha >= 0.9f) depth(i, transformFor(model.parts[i], s), model.parts[i].vertexCount)
@@ -455,11 +485,16 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private fun Vec3.distanceSquared(o: Vec3) = (x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) + (z - o.z) * (z - o.z)
 
         private fun transformFor(p: Part, s: VehicleScene): FloatArray =
-            SceneLook.wheelTransform(model, p, s.distanceM) ?: identity
+            SceneLook.wheelTransform(model, p, s.distanceM) ?: shades.curtainTransform(p) ?: identity
 
-        private fun bindPart(index: Int, transform: FloatArray) {
+        private val shades = ShadeMotion(model.parts)
+        val shadesMoving get() = shades.moving
+
+        private fun bindPart(index: Int, transform: FloatArray) = bindBuffer(buffers[index], transform)
+
+        private fun bindBuffer(buffer: Int, transform: FloatArray) {
             GLES20.glUniformMatrix4fv(u("uModel"), 1, false, transform, 0)
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[index])
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer)
             val stride = Part.STRIDE * 4
             GLES20.glVertexAttribPointer(aPosition, 3, GLES20.GL_FLOAT, false, stride, 0)
             GLES20.glVertexAttribPointer(aNormal, 3, GLES20.GL_FLOAT, false, stride, 12)
@@ -489,9 +524,45 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, p.vertexCount)
         }
 
+        // 건물 상자: 한 버퍼에 담아 한 번에 그린다. 새로 고른 건물이 오면 다시 올린다.
+        private val cityBuffer = IntArray(1).also { GLES20.glGenBuffers(1, it, 0) }
+        private var cityUploaded: CityBlocks? = null
+        private val cityMatrix = Mat4.identity()
+        private val cityColor = SceneLook.linear(CITY_COLOR)
+
+        /** 건물을 만든 기준 위치에서 지금 위치까지 앞뒤로 옮긴다. */
+        private fun cityTransform(blocks: CityBlocks, s: VehicleScene): FloatArray {
+            cityMatrix[12] = (blocks.anchorM - s.distanceM).toFloat()
+            return cityMatrix
+        }
+
+        private fun drawCity(blocks: CityBlocks, s: VehicleScene) {
+            if (cityUploaded !== blocks) {
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, cityBuffer[0])
+                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, blocks.vertices.size * 4, direct(blocks.vertices), GLES20.GL_STATIC_DRAW)
+                cityUploaded = blocks
+            }
+            // 무광 재질(햇빛 받는 면은 밝고 반대 면은 어둡게)
+            GLES20.glUniform3f(u("uColor"), cityColor[0], cityColor[1], cityColor[2])
+            GLES20.glUniform3f(u("uInside"), cityColor[0], cityColor[1], cityColor[2])
+            GLES20.glUniform1f(u("uInsideKind"), Kind.MATTE.ordinal.toFloat())
+            GLES20.glUniform1f(u("uAlpha"), 1f)
+            GLES20.glUniform1f(u("uKind"), Kind.MATTE.ordinal.toFloat())
+            GLES20.glUniform1f(u("uCoat"), 0f)
+            GLES20.glUniform1f(u("uCabin"), 0f)
+            GLES20.glUniform4f(u("uHi"), 0f, 0f, 0f, 0f)
+            GLES20.glUniform1f(u("uReflect"), 0f)
+            GLES20.glUniform1f(u("uEmit"), 0f)
+            GLES20.glUniform1f(u("uTex"), 0f)
+            GLES20.glUniform1f(u("uQuilt"), 0f)
+            bindBuffer(cityBuffer[0], cityTransform(blocks, s))
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, blocks.vertexCount)
+        }
+
         fun release() {
             post.destroy()
             GLES20.glDeleteBuffers(buffers.size, buffers, 0)
+            GLES20.glDeleteBuffers(1, cityBuffer, 0)
             GLES20.glDeleteTextures(2, texture, 0)
             GLES20.glDeleteProgram(program)
         }
@@ -499,6 +570,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     companion object {
+        /** 건물 벽 색(밝은 회색). 2D 주행 화면의 건물 색과 맞춘다. */
+        private const val CITY_COLOR = 0xD3D8DF
+
         internal fun link(vertex: String, fragment: String): Int {
             fun compile(type: Int, source: String): Int {
                 val shader = GLES20.glCreateShader(type)
