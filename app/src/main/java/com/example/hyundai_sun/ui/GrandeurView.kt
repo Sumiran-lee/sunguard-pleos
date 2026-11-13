@@ -62,6 +62,15 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     /** 렌즈 후처리(해 광원·빛줄기·블룸·심도). 지원하지 않는 GPU 에서는 저절로 꺼진다. */
     @Volatile var lens: Boolean = true
+    /** false 면 GL 후처리의 해 원반·별빛을 그리지 않는다 (메인 카드는 위에 직접 그린다). 빛·그림자 계산은 그대로. */
+    @Volatile var sunDisc: Boolean = true
+    /**
+     * 카메라만 다른 시점으로 (장면은 그대로). 예: 장면은 지붕을 걷어 낸 실내 절개(CABIN), 카메라는 앞유리 시점(WINDSHIELD).
+     * null 이면 장면의 카메라 그대로.
+     */
+    @Volatile var viewCamera: com.example.hyundai_sun.model3d.Camera? = null
+    /** 이 이름(접두어)으로 시작하는 부품은 그리지 않는다. 예: 메인 '앞유리' 화면의 거울. 계산에는 영향 없음. */
+    @Volatile var hiddenParts: List<String> = emptyList()
         set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
 
     var onRenderError: (() -> Unit)? = null
@@ -192,6 +201,18 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         renderThread?.resize(w, h)
     }
 
+    /**
+     * 뷰 크기가 바뀌면 그릴 버퍼 크기도 맞춘다. 처음 만들어진 크기(예: 배치 전 큰 크기) 그대로 남으면
+     * 화면에 맞춰 늘려 보여서 차가 납작·길쭉해지고, 덜 그린 곳이 줄무늬로 남았다.
+     */
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0) {
+            surfaceTexture?.setDefaultBufferSize(w, h)
+            renderThread?.resize(w, h)
+        }
+    }
+
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
         renderThread?.stopRendering()
         renderThread = null
@@ -279,9 +300,17 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         }
                         val (scene, moving) = smoothed()
                         renderer.headlights = headlightsFromCar
-                        noteWorldShown(renderer.draw(scene, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens, city = city, world = world))
+                        // 실제 창 크기로 그린다: 뷰 크기가 바뀐 뒤 크기 알림이 늦거나 빠지면 예전 크기로 그려
+                        // 위쪽이 비어 검정·초록 줄무늬가 남고 차가 늘어나 보였다
+                        val sz = IntArray(1)
+                        val fw = if (EGL14.eglQuerySurface(display, window, EGL14.EGL_WIDTH, sz, 0) && sz[0] > 0) sz[0] else width.coerceAtLeast(1)
+                        val fh = if (EGL14.eglQuerySurface(display, window, EGL14.EGL_HEIGHT, sz, 0) && sz[0] > 0) sz[0] else height.coerceAtLeast(1)
+                        val override = viewCamera?.let { CameraRig.viewProjection(scene.copy(camera = it), fw, fh, inset) }
+                        noteWorldShown(renderer.draw(scene, fw, fh, backdrop, inset, camera = override, lens = lens, city = city, world = world, sunDisc = sunDisc, hidden = hiddenParts))
                         // 루프·블라인드가 움직이는 중이거나 차가 달리는 중이면 다음 프레임도 그린다 (위치 사이를 메워 매끄럽게)
                         if (renderer.shadesMoving || moving) synchronized(lock) { dirty = true }
+                        // 버퍼 크기 변경은 화면을 한 번 넘긴(swap) 뒤에 적용된다: 아직 예전 크기로 그렸으면 한 번 더 그린다
+                        if (fw != width || fh != height) synchronized(lock) { dirty = true }
                         if (!EGL14.eglSwapBuffers(display, window)) {
                             // 화면이 사라지는 중이면 정상 종료
                             if (!alive) break
@@ -389,7 +418,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
 
         /** 그린 뒤 바깥 세계를 그렸으면 true. */
-        fun draw(target: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false, city: CityBlocks? = null, world: World? = null): Boolean {
+        fun draw(target: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false, city: CityBlocks? = null, world: World? = null, sunDisc: Boolean = true, hidden: List<String> = emptyList()): Boolean {
             val s = shades.follow(target)
             val look = SceneLook(s, backdrop)
             val toPost = lens && post.begin(w, h)
@@ -509,7 +538,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDisable(GLES20.GL_STENCIL_TEST)
             }
             // 3) 불투명 → 4) 반투명(뒤에서 앞으로)
-            val styles = shades.styles(s, model.parts)
+            val styles = shades.styles(s, model.parts).let { all ->
+                if (hidden.isEmpty()) all
+                else all.mapIndexed { i, st -> if (hidden.any { model.parts[i].name.startsWith(it) }) st.copy(visible = false) else st }
+            }
             for (i in model.parts.indices) {
                 val st = styles[i]
                 if (st.visible && st.alpha >= 0.99f) drawPart(i, st, s, look)
@@ -532,7 +564,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDisableVertexAttribArray(aUv); GLES20.glDisableVertexAttribArray(aAo)
                 val p = PostFx.params(s)
                 val far = rig.far.toFloat()
-                val sunPos = if (p.sunStrength > 0f) PostFx.sunScreen(vp, p.sun, far) else null
+                val sunPos = if (p.sunStrength > 0f && sunDisc) PostFx.sunScreen(vp, p.sun, far) else null
                 val focus = if (p.focusM > 0f) p.focusM else (rig.target - rig.eye).length().toFloat()
                 post.apply(far, {
                     // 깊이: 바닥·터널과 보이는 불투명/거의 불투명 부품(유리는 빼서 창밖이 보인다)

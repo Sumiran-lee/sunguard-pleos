@@ -878,9 +878,10 @@ object GrandeurModel {
         rbox(b, garnish, Vec3(0.05, 0.0, 0.612), 0.07, 0.098, 0.006, e = 0.3)
         rbox(b, interior("armrest", SEAT, Kind.LEATHER), Vec3(-0.28, 0.0, 0.640), 0.22, 0.108, 0.036, e = 0.35)
 
-        // 룸미러
-        rbox(b, dark, Vec3(0.47, 0.0, 1.275), 0.022, 0.130, 0.034, e = 0.35)
-        rbox(b, dark, Vec3(0.50, 0.0, 1.330), 0.012, 0.014, 0.030, e = 0.5)
+        // 룸미러 (재질은 dark 와 같고 이름만 따로: 메인 '앞유리' 화면에서 숨길 수 있게)
+        val roomMirror = interior("roomMirror", UPPER, Kind.GLOSS)
+        rbox(b, roomMirror, Vec3(0.47, 0.0, 1.275), 0.022, 0.130, 0.034, e = 0.35)
+        rbox(b, roomMirror, Vec3(0.50, 0.0, 1.330), 0.012, 0.014, 0.030, e = 0.5)
 
         // 좌석
         for (seat in g.seats) {

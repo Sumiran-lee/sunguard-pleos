@@ -59,6 +59,7 @@ class RouteMapView @JvmOverloads constructor(
     })
     /** 크게 볼 때만 경로를 끌어 위치를 옮기고 다른 경로를 누를 수 있다. */
     var interactive = false
+        set(value) { if (field != value) { field = value; map.invalidate() } }
     var navigationMode = false
 
     private val map: MapView
@@ -273,7 +274,8 @@ class RouteMapView @JvmOverloads constructor(
                 fill.color = Color.WHITE; canvas.drawCircle(sx, sy, dp(8f), fill)
                 fill.color = color(R.color.ivi_sun); canvas.drawCircle(sx, sy, dp(5.5f), fill)
             }
-            val car = CarSprite.get(CarSprite.Kind.TOP)
+            // 작은 지도는 내비처럼 파란 위치 원, 크게 볼 때만 위에서 본 그랜저
+            val car = CarSprite.get(CarSprite.Kind.TOP)?.takeIf { interactive }
             if (car != null && !car.isRecycled) {
                 // 우리가 만든 그랜저를 위에서 본 그림. 진행 방향으로 돌리고 아래에 옅은 위치 원.
                 fill.color = withAlpha(color(R.color.ivi_accent), 34); canvas.drawCircle(here.x, here.y, dp(26f), fill)

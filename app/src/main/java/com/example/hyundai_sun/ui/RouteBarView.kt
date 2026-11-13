@@ -45,6 +45,9 @@ class RouteBarView @JvmOverloads constructor(
     private val hatch = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = hatchShader() }
     private val thumbFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(R.color.ivi_text_primary) }
     private val thumbRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val thumbShadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val thumbEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(1f); color = 0x1F000000 }
+    private val thumbDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, R.color.ivi_accent) }
     private val clip = Path()
 
     fun setSamples(samples: List<RouteSample>, night: Boolean, animate: Boolean) {
@@ -70,11 +73,11 @@ class RouteBarView @JvmOverloads constructor(
 
     private val inset get() = if (scrubbable) dp(10f) else 0f
     private val trafficHeight get() = if (scrubbable) dp(10f) else dp(7f)
-    private val glareHeight get() = if (scrubbable) dp(6f) else dp(5f)
-    private val gap get() = dp(4f)
+    private val glareHeight get() = if (scrubbable) dp(8f) else dp(5f)
+    private val gap get() = if (scrubbable) dp(10f) else dp(4f)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val wanted = (trafficHeight + gap + glareHeight + if (scrubbable) dp(16f) else 0f).toInt()
+        val wanted = (trafficHeight + gap + glareHeight + if (scrubbable) dp(26f) else 0f).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(wanted, heightMeasureSpec))
     }
 
@@ -122,10 +125,16 @@ class RouteBarView @JvmOverloads constructor(
             }
         }
         if (scrubbable) {
+            // 지금 위치: 교통 줄 위에 흰 유리 손잡이 (옅은 그림자 + 흰 원 + 파란 점)
             val x = left + (progress * w).toFloat()
-            val r = if (dragging) dp(11f) else dp(9f)
-            canvas.drawCircle(x, traffic.centerY() + gap, r + dp(3f), thumbRing)
-            canvas.drawCircle(x, traffic.centerY() + gap, r, thumbFill)
+            val y = traffic.centerY()
+            val r = if (dragging) dp(12f) else dp(10f)
+            thumbShadow.shader = android.graphics.RadialGradient(x, y + dp(1.5f), r + dp(5f),
+                intArrayOf(0x33000000, 0x14000000, 0x00000000), floatArrayOf(0.55f, 0.8f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y + dp(1.5f), r + dp(5f), thumbShadow)
+            canvas.drawCircle(x, y, r, thumbRing)
+            canvas.drawCircle(x, y, r, thumbEdge)
+            canvas.drawCircle(x, y, r * 0.42f, thumbDot)
         }
     }
 
