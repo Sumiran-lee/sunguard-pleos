@@ -26,6 +26,8 @@ internal object GrandeurExterior {
     private val BODY_TOP = Tag("body:top", Material(Kind.PAINT, 0xA3A5A7, inside = HEADLINER))
     private val UNDER = Tag("under", Material(Kind.MATTE, 0x0B0B0C))
     private val TRIM = Tag("trim", Material(Kind.GLOSS, 0x0E0E10, inside = LOWER))
+    /** 사이드미러의 검은 부분: 재질은 TRIM 과 같고 이름만 따로 (메인 '앞유리' 화면에서 거울만 숨길 수 있게). */
+    private val MIRROR_TRIM = Tag("mirror:trim", TRIM.material)
     private val PILLAR = Tag("pillar", Material(Kind.GLOSS, 0x09090A, inside = HEADLINER))
     private val CHROME = Tag("chrome", Material(Kind.METAL, 0xC4C8CC))
     private val DLO = Tag("dlo", Material(Kind.METAL, 0xC4C8CC))
@@ -179,7 +181,7 @@ internal object GrandeurExterior {
         Blob.emit(b, housing, c, 44, 26, x) { p, n ->
             when {
                 n.x > 0.75 -> MIRROR_GLASS       // 뒤를 보는 면(n 이 커지는 쪽)
-                p.z < c.z - 0.030 + 0.10 * (c.x - p.x) -> TRIM
+                p.z < c.z - 0.030 + 0.10 * (c.x - p.x) -> MIRROR_TRIM
                 else -> Tag("mirror:paint", BODY.material)
             }
         }
@@ -192,7 +194,7 @@ internal object GrandeurExterior {
             val dy = (y - (foot.y + c.y - 0.03) / 2) / ((c.y - 0.03 - foot.y) / 2 + 0.02)
             0.02 * (1 - (abs(dn).pow(3.0) + abs(dz).pow(3.0) + abs(dy).pow(6.0)).pow(1 / 3.0))
         }
-        Blob.emit(b, stalk, Vec3(foot.x + 0.015, (foot.y + c.y - 0.03) / 2, foot.z + 0.006), 24, 14, x) { _, _ -> TRIM }
+        Blob.emit(b, stalk, Vec3(foot.x + 0.015, (foot.y + c.y - 0.03) / 2, foot.z + 0.006), 24, 14, x) { _, _ -> MIRROR_TRIM }
     }
 
     /**

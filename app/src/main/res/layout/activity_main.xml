@@ -133,6 +133,7 @@
                 android:paddingBottom="2dp" />
         </ScrollView>
 
+        <!-- 주차모드 + 주행 시작 (한 줄) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="@dimen/start_button_height"
@@ -144,40 +145,29 @@
                 android:id="@+id/parkingButton"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="8dp"
+                android:layout_marginEnd="10dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_search"
                 android:gravity="center"
                 android:maxLines="1"
-                android:text="주차 모드"
+                android:text="주차모드"
                 android:textColor="@color/ivi_text_primary"
-                android:textSize="@dimen/start_button_text" />
+                android:textSize="@dimen/start_button_text"
+                android:textStyle="bold" />
 
-            <!-- 이 앱이 켜진 채 달리는 그랜저를 보여 주는 시뮬레이션 -->
             <TextView
-                android:id="@+id/visualButton"
+                android:id="@+id/startButton"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/bg_search"
+                android:layout_weight="1.35"
+                android:background="@drawable/bg_primary_button"
                 android:gravity="center"
                 android:maxLines="1"
-                android:text="차량 시각 모드"
-                android:textColor="@color/ivi_text_primary"
-                android:textSize="@dimen/start_button_text" />
+                android:text="주행 시작"
+                android:textColor="@color/ivi_background"
+                android:textSize="@dimen/start_button_text"
+                android:textStyle="bold" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/startButton"
-            android:layout_width="match_parent"
-            android:layout_height="@dimen/start_button_height"
-            android:layout_marginTop="@dimen/left_gap"
-            android:background="@drawable/bg_primary_button"
-            android:gravity="center"
-            android:text="주행 시작"
-            android:textColor="@color/ivi_background"
-            android:textSize="@dimen/start_button_text"
-            android:textStyle="bold" />
     </LinearLayout>
 
     <View
@@ -192,6 +182,13 @@
         android:layout_weight="1"
         android:background="@color/ivi_background"
         android:clipChildren="false">
+
+        <!-- 큰 흰 카드: 차(시뮬레이션) · 출발 전 브리핑 · 재생 막대를 한 장에 담는다 (위치는 MainActivity.layoutStage) -->
+        <View
+            android:id="@+id/heroCard"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_hero" />
 
         <!-- 햇빛 시뮬레이션 -->
         <FrameLayout
@@ -405,31 +402,96 @@
             android:padding="11dp"
             android:src="@drawable/ic_expand" />
 
-        <!-- 재생 막대 -->
+        <!-- 출발 전 브리핑: 한 줄 ("출발 전 · 할 일" 굵게 | 이유 회색) -->
+        <LinearLayout
+            android:id="@+id/briefRow"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/briefTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:background="#D5D8DE" />
+
+            <TextView
+                android:id="@+id/briefSub"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/ivi_text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <View
+            android:id="@+id/briefDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#EEF0F3" />
+
+        <!-- 재생 막대: 재생 | 교통·햇빛 이름 | 두 줄 막대 + 출발·도착 시각 -->
         <LinearLayout
             android:id="@+id/playCard"
             android:layout_width="match_parent"
-            android:layout_height="76dp"
-            android:background="@drawable/bg_floating_card"
-            android:elevation="4dp"
+            android:layout_height="80dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="16dp">
+            android:orientation="horizontal">
 
             <ImageView
                 android:id="@+id/playButton"
+                android:elevation="3dp"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@drawable/bg_play_button"
+                android:background="@drawable/bg_glass_blue_round"
                 android:contentDescription="시뮬레이션 재생"
-                android:padding="13dp"
+                android:padding="14dp"
                 android:src="@drawable/ic_play" />
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="71dp"
+                android:layout_marginStart="18dp">
+
+                <TextView
+                    android:id="@+id/trafficLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:text="교통"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/sunLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:text="햇빛"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -448,25 +510,28 @@
 
                     <TextView
                         android:id="@+id/startLabel"
-                        style="@style/Text.Small"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1" />
+                        android:layout_weight="1"
+                        android:textColor="@color/ivi_text_primary"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/barCaption"
                         style="@style/Text.Small"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/ivi_text_tertiary" />
+                        android:textColor="@color/ivi_text_tertiary"
+                        android:visibility="gone" />
 
                     <TextView
                         android:id="@+id/endLabel"
-                        style="@style/Text.Small"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:gravity="end" />
+                        android:gravity="end"
+                        android:textColor="@color/ivi_text_primary"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -477,7 +542,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="@drawable/bg_sheet"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/bg_hero"
             android:elevation="10dp"
             android:orientation="vertical">
 
