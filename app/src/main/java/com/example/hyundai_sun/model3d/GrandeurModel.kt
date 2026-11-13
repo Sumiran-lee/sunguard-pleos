@@ -504,10 +504,10 @@ object GrandeurModel {
         }
         faceDecal(b, PLATE, -0.26, 0.26, 0.43, 0.54, front = true, lift = 0.014)
         // 보닛 앞 끝의 H 엠블럼(보닛 면 위에 눕는다. 로고의 위쪽은 앞유리 쪽)
-        emblem(b, 0.050, Vec3(0.3, 0.0, 1.0)) { sx, sy -> v(0.20 + sy, sx, TOP(0.20 + sy) + 0.004) }
+        emblem(b, 0.060, Vec3(0.3, 0.0, 1.0)) { sx, sy -> v(0.20 + sy, sx, TOP(0.20 + sy) + 0.004) }
         // 뒤: 전폭 슬림 리어 램프, 그 위 H 엠블럼, 검은 범퍼 아랫단, 번호판
         faceDecal(b, REAR_LAMP, -0.86, 0.86, 0.895, 0.925, front = false)
-        emblem(b, 0.048, Vec3(-1.0, 0.0, 0.0)) { sx, sy -> v(faceN(abs(sx), 0.962 + sy, false) + 0.006, -sx, 0.962 + sy) }
+        emblem(b, 0.058, Vec3(-1.0, 0.0, 0.0)) { sx, sy -> v(faceN(abs(sx), 0.962 + sy, false) + 0.006, -sx, 0.962 + sy) }
         faceDecal(b, GRILLE, -0.74, 0.74, 0.345, 0.50, front = false)
         faceDecal(b, PLATE, -0.26, 0.26, 0.60, 0.71, front = false, lift = 0.008)
         // 옆: 문 선(앞문 앞, 문 사이, 뒷문 뒤)과 오토 플러시 도어 핸들
@@ -524,28 +524,7 @@ object GrandeurModel {
      * 현대 H 엠블럼: 타원 테두리와 기울어진 H. [at]은 로고 좌표(보는 사람 기준 오른쪽 sx, 위쪽 sy, m)를 차체 위 점으로 바꾼다.
      * @param size 타원 반폭(m)
      */
-    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) {
-        val ry = size * 0.56
-        b.grid(48, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
-            val a = 2 * PI * i / 48
-            val k = if (j == 0) 0.84 else 1.0
-            at(size * k * cos(a), ry * (if (j == 0) 0.74 else 1.0) * sin(a))
-        }
-        fun bar(x0: Double, y0: Double, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double) =
-            b.grid(1, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
-                val (x, y) = when (j * 2 + i) {
-                    0 -> x0 to y0
-                    1 -> x1 to y1
-                    3 -> x2 to y2
-                    else -> x3 to y3
-                }
-                at(x * size, y * size)
-            }
-        val h = 0.36
-        bar(-0.46, -h, -0.32, -h, -0.16, h, -0.30, h)
-        bar(0.16, -h, 0.30, -h, 0.46, h, 0.32, h)
-        bar(-0.31, -0.06, 0.30, 0.0, 0.30, 0.09, -0.31, 0.03)
-    }
+    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) = HyundaiEmblem.build(b, EMBLEM, size, out, at)
 
     private fun wheels(b: MeshBuilder): Map<String, Vec3> {
         val centers = LinkedHashMap<String, Vec3>()
@@ -906,20 +885,24 @@ object GrandeurModel {
         }
 
         // 2열 도어커튼과 뒷면 커튼 (닫았을 때만 그린다)
-        val fabric = Material(Kind.FABRIC, 0x34312F, alpha = 0.94f)
+        // 촘촘한 망사 블라인드: 살짝 비친다. uv 의 v(문 커튼)·u(뒷유리 커튼)가 올라오는 방향이라 셰이더가 그 높이까지만 그린다.
+        val fabric = Material(Kind.FABRIC, 0x25272A, alpha = 0.90f)
         for (side in intArrayOf(1, -1)) {
             val tag = Tag("curtain:${(if (side > 0) Curtain.REAR_LEFT_DOOR else Curtain.REAR_RIGHT_DOOR).name}", fabric)
-            b.grid(14, 6, hint = { _, _, _ -> Vec3(0.0, side.toDouble(), 0.0) }, tag = { _, _ -> tag }) { i, j ->
-                val n = 2.82 + (3.69 - 2.82) * i / 14
-                val z = 1.047 + (GrandeurCabinDetails.blindTop(n) - 0.008 - 1.047) * j / 6
+            b.grid(36, 14, hint = { _, _, _ -> Vec3(0.0, side.toDouble(), 0.0) }, tag = { _, _ -> tag }) { i, j ->
+                val n = 2.82 + (3.69 - 2.82) * i / 36
+                val z = 1.047 + (GrandeurCabinDetails.blindTop(n) - 0.008 - 1.047).coerceAtLeast(0.0) * j / 14
                 val y = (GrandeurBody.sidePoint(n, z)?.y ?: ghY(n, 0.5)) - 0.022
                 Vec3(NOSE_X - n, side * y, z)
             }
         }
         val rearCurtain = Tag("curtain:${Curtain.REAR_GLASS.name}", fabric)
-        b.grid(14, 12, hint = { _, _, _ -> Vec3(-0.5, 0.0, 1.0) }, tag = { _, _ -> rearCurtain }) { i, j ->
-            val n = REAR_GLASS_FRONT + 0.01 + (REAR_GLASS_REAR - REAR_GLASS_FRONT - 0.02) * i / 14
-            val y = 0.50 - 1.0 * j / 12
+        b.grid(24, 20, hint = { _, _, _ -> Vec3(-0.5, 0.0, 1.0) }, tag = { _, _ -> rearCurtain }) { i, j ->
+            val n = REAR_GLASS_FRONT + 0.01 + (REAR_GLASS_REAR - REAR_GLASS_FRONT - 0.02) * i / 24
+            // 유리처럼 위(지붕 쪽)가 좁고 모서리가 둥근 사다리꼴
+            val t = i / 24.0
+            val half = (0.455 + 0.075 * t) * (1 - 0.06 * kotlin.math.abs(2 * j / 20.0 - 1).pow(6.0) * (1 - t))
+            val y = half * (1 - 2.0 * j / 20)
             val p = GrandeurBody.topPoint(n, y)!!
             Vec3(NOSE_X - n, y, p.z - 0.028)
         }

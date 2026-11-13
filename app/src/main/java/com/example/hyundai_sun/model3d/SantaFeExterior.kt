@@ -105,8 +105,8 @@ internal object SantaFeExterior {
         plate(b, false, 0.352, 0.458)
         lettering(b)
         // 엠블럼: 보닛 앞 끝 가운데, 테일게이트 위
-        emblem(b, 0.070, Vec3(1.0, 0.0, 0.0)) { sx, sy -> lift(SantaFeBody.frontPoint(sx, 1.012 + sy), 0.002, x) }
-        emblem(b, 0.075, Vec3(-1.0, 0.0, 0.0)) { sx, sy -> lift(SantaFeBody.rearPoint(-sx, 1.070 + sy), 0.002, x) }
+        emblem(b, 0.070, Vec3(1.0, 0.0, 0.0)) { sx, sy -> lift(SantaFeBody.frontPoint(sx, 1.014 + sy), 0.002, x) }
+        emblem(b, 0.078, Vec3(-1.0, 0.0, 0.0)) { sx, sy -> lift(SantaFeBody.rearPoint(-sx, 1.070 + sy), 0.002, x) }
     }
 
     private fun lift(p: Vec3?, by: Double, x: Xf): Vec3 {
@@ -273,23 +273,7 @@ internal object SantaFeExterior {
     }
 
     /** 현대 H 엠블럼(그랜저와 같은 모양). */
-    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) {
-        val ry = size * 0.56
-        b.grid(48, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
-            val a = 2 * Math.PI * i / 48
-            val k = if (j == 0) 0.84 else 1.0
-            at(size * k * kotlin.math.cos(a), ry * (if (j == 0) 0.74 else 1.0) * kotlin.math.sin(a))
-        }
-        fun bar(x0: Double, y0: Double, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double) =
-            b.grid(1, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
-                val (px, py) = when (j * 2 + i) { 0 -> x0 to y0; 1 -> x1 to y1; 3 -> x2 to y2; else -> x3 to y3 }
-                at(px * size, py * size)
-            }
-        val h = 0.36
-        bar(-0.46, -h, -0.32, -h, -0.16, h, -0.30, h)
-        bar(0.16, -h, 0.30, -h, 0.46, h, 0.32, h)
-        bar(-0.31, -0.06, 0.30, 0.0, 0.30, 0.09, -0.31, 0.03)
-    }
+    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) = HyundaiEmblem.build(b, EMBLEM, size, out, at)
 
     private fun greenhouse(skin: Skin, patch: Patch, side: Int) {
         val name = if (side > 0) "LEFT" else "RIGHT"

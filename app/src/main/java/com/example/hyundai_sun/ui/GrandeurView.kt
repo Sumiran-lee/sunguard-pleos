@@ -218,6 +218,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                             renderer = Renderer(stencil, es3, current.model)
                         }
                         renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens)
+                        // 커튼이 오르내리는 중이면 다음 프레임도 그린다
+                        if (renderer.animating) synchronized(lock) { dirty = true }
                         if (!EGL14.eglSwapBuffers(display, window)) {
                             // 화면이 사라지는 중이면 정상 종료
                             if (!alive) break
@@ -323,8 +325,32 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (cluster) hasCluster = true else hasScreen = true
         }
 
+        /** 전동 커튼이 올라온 정도(0 내려감 ~ 1 다 올라옴). 닫힘/열림이 바뀌면 부드럽게 따라간다. */
+        private val raise = floatArrayOf(-1f, -1f, -1f)
+        private var raiseAt = 0L
+        var animating = false
+            private set
+
+        private fun curtainIndex(name: String): Int = when {
+            !name.startsWith("curtain:") -> -1
+            name.startsWith("curtain:REAR_LEFT_DOOR") -> 0
+            name.startsWith("curtain:REAR_RIGHT_DOOR") -> 1
+            else -> 2
+        }
+
         fun draw(s: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false) {
             val look = SceneLook(s, backdrop)
+            val now = System.nanoTime()
+            val dt = ((now - raiseAt) / 1e9f).coerceIn(0f, 0.1f)
+            raiseAt = now
+            animating = false
+            for (k in 0..2) {
+                val target = look.curtains[k]
+                if (raise[k] < 0f) raise[k] = target
+                // 처음 빠르고 끝에서 느려지는 감속(약 0.9초)
+                raise[k] += (target - raise[k]) * (1f - kotlin.math.exp(-dt * 4.2f))
+                if (kotlin.math.abs(target - raise[k]) < 0.004f) raise[k] = target else animating = true
+            }
             val toPost = lens && post.begin(w, h)
             if (!toPost) GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, w, h)
@@ -366,7 +392,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform3f(u("uBg"), look.floorLinear[0], look.floorLinear[1], look.floorLinear[2])
             GLES20.glUniform3f(u("uRoofA"), look.roofFront[0], look.roofFront[1], look.roofFront[2])
             GLES20.glUniform3f(u("uRoofB"), look.roofRear[0], look.roofRear[1], look.roofRear[2])
-            GLES20.glUniform3f(u("uCurtain"), look.curtains[0], look.curtains[1], look.curtains[2])
+            GLES20.glUniform3f(u("uCurtain"), raise[0], raise[1], raise[2])
             GLES20.glUniform4f(u("uVisor"), look.visors[0], look.visors[1], look.visors[2], look.visors[3])
             GLES20.glUniform1i(u("uScreen"), 0)
             GLES20.glUniform1f(u("uFlat"), 0f)
@@ -433,7 +459,12 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDisable(GLES20.GL_STENCIL_TEST)
             }
             // 3) 불투명 → 4) 반투명(뒤에서 앞으로)
-            val styles = model.parts.map { s.style(it) }
+            // 커튼은 내려가는 동안에도 그린다(닫힘 상태가 아니라 지금 올라온 정도로 보이기를 정한다)
+            val styles = model.parts.map { part ->
+                val st = s.style(part)
+                val k = curtainIndex(part.name)
+                if (k < 0) st else st.copy(visible = raise[k] > 0.01f && !(k == 2 && s.vehicle == Vehicle.SANTA_FE))
+            }
             for (i in model.parts.indices) {
                 val st = styles[i]
                 if (st.visible && st.alpha >= 0.99f) drawPart(i, st, s, look)
@@ -521,6 +552,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform1f(u("uEmit"), m.emit)
             GLES20.glUniform1f(u("uTex"), m.texture)
             GLES20.glUniform1f(u("uQuilt"), m.quilt)
+            val curtain = curtainIndex(p.name)
+            if (curtain >= 0) GLES20.glUniform2f(u("uReveal"), 1f - raise[curtain], if (curtain == 2) 1f else 0f) else GLES20.glUniform2f(u("uReveal"), 0f, 0f)
             val c = centres[index]
             GLES20.glUniform3f(u("uCenter"), c.x.toFloat(), c.y.toFloat(), c.z.toFloat())
             bindPart(index, transformFor(p, s))

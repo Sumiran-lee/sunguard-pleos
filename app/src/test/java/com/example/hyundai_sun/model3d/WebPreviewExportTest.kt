@@ -68,6 +68,7 @@ class WebPreviewExportTest {
             "nav" to (scene(Camera.NAVIGATION, elevation = 30.0, relative = 60.0) to 0),
             "chase" to (scene(Camera.CHASE, elevation = 14.0, relative = -12.0, road = true) to road),
             "driver" to (scene(Camera.DRIVER, elevation = 14.0, relative = -12.0, road = true) to road),
+            "rear-seat" to (scene(Camera.REAR_SEAT, elevation = 14.0, relative = -12.0, road = true) to road),
             "lounge" to (scene(Camera.LOUNGE, elevation = 60.0, relative = -65.0, road = true).copy(shadeOverride = SunShades.ROOF_CLEAR) to card),
             "lounge-protect" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -75.0, road = true).copy(shadeOverride = SunShades(closedCurtains = Curtain.entries.toSet())) to card),
             "windshield" to (scene(Camera.WINDSHIELD, elevation = 40.0, relative = -60.0, road = true) to road),
@@ -90,7 +91,7 @@ class WebPreviewExportTest {
         writeModel(SantaFeModel.model, sfDir)
         fun sf(s: VehicleScene) = s.copy(paint = Paint.SANTA_FE_CREAMY_WHITE, interior = Interior.SANTA_FE_GRAY)
         val sfScenes = LinkedHashMap<String, Pair<VehicleScene, Int>>()
-        for (name in listOf("exterior", "cabin", "top-card", "chase", "driver", "lounge", "windshield", "tunnel-cue", "tunnel-cue-10", "tunnel-exit", "road-cabin")) {
+        for (name in listOf("exterior", "cabin", "top-card", "chase", "driver", "rear-seat", "lounge", "windshield", "tunnel-cue", "tunnel-cue-10", "tunnel-exit", "road-cabin")) {
             val (sc, bg) = scenes.getValue(name); sfScenes[name] = sf(sc) to bg
         }
         sfScenes["park"] = sf(VehicleScene(sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false, shadeOverride = SunShades.NONE, autoRoof = false)) to 0

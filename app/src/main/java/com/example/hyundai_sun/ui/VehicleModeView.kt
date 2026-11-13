@@ -52,7 +52,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         addView(cabinControls, LayoutParams(-1, -2))
     }
     /** 외부 · 운전석 · 실내(거울) · 앞유리(보닛에서 들여다보기) · 전체 */
-    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.LOUNGE, Camera.WINDSHIELD, Camera.CABIN)
+    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.REAR_SEAT, Camera.LOUNGE, Camera.WINDSHIELD, Camera.CABIN)
 
     private val speedText = text(44f, R.color.ivi_text_primary, "sans-serif-light").apply {
         includeFontPadding = false; fontFeatureSettings = "tnum"; letterSpacing = -0.02f
@@ -69,7 +69,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     private val adviceText = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val tabs = SegmentedTabs(context).apply {
         fitted = false; dark = true
-        setItems(listOf("외부", "운전석", "실내", "앞유리", "전체"), dp(48), sp(15f))
+        setItems(listOf("외부", "운전석", "뒷자리", "실내", "앞유리", "전체"), dp(48), sp(15f))
         pill = true
         onSelected = { camera = cameras[it]; resetCamera(); select(it) }
     }

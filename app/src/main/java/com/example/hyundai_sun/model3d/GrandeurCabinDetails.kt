@@ -36,17 +36,17 @@ internal object GrandeurCabinDetails {
                 val y = (GrandeurBody.sidePoint(n, z)?.y ?: 0.78) - 0.035
                 Vec3(GrandeurModel.NOSE_X - n, side * (y - j * 0.004), z)
             }
-            val name = if (side > 0) Curtain.REAR_LEFT_DOOR else Curtain.REAR_RIGHT_DOOR
-            b.grid(32, 1, hint = { _, _, _ -> Vec3(0.0, -side.toDouble(), 0.2) }, tag = { _, _ -> Tag("curtain:${name.name}:bar", Material(Kind.SATIN, 0x373E46)) }) { i, j ->
-                val n = 2.82 + (3.69 - 2.82) * i / 32
-                val z = blindTop(n) - 0.008 + j * 0.006
-                val y = (GrandeurBody.sidePoint(n, z)?.y ?: 0.72) - 0.024
-                Vec3(GrandeurModel.NOSE_X - n, side * y, z)
-            }
+            // 커튼 위 끝의 가로 막대는 셰이더가 그린다(커튼이 올라오는 높이를 따라 움직인다).
             // Console and footwell accents.
             b.quad(frontLight, Vec3(0.13, side * 0.101, 0.615), Vec3(0.52, side * 0.101, 0.615), Vec3(0.52, side * 0.101, 0.619), Vec3(0.13, side * 0.101, 0.619), Vec3(0.0, side.toDouble(), 0.5))
         }
         b.quad(rearLight, Vec3(-1.355, 0.68, 1.015), Vec3(-1.355, -0.68, 1.015), Vec3(-1.355, -0.68, 1.020), Vec3(-1.355, 0.68, 1.020), Vec3(1.0, 0.0, 0.5))
     }
-    fun blindTop(n: Double): Double = if (n <= 3.42) 1.375 - (n - 2.81) * 0.054 else 1.342 - (n - 3.42) * 1.0
+    /** 뒷문 유리 위 끝선: 곧은 윗변과 뒤로 떨어지는 C필러 선을 둥글게 잇는다(유리 모서리처럼). */
+    fun blindTop(n: Double): Double {
+        val a = 1.375 - (n - 2.81) * 0.054
+        val c = 1.342 - (n - 3.42) * 1.0
+        val k = 0.030
+        return -k * kotlin.math.ln(kotlin.math.exp(-a / k) + kotlin.math.exp(-c / k))
+    }
 }

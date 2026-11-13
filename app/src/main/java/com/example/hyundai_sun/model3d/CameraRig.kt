@@ -118,8 +118,12 @@ object CameraRig {
                 orbit(34.0 + scene.orbit, 8.4, 1.95, target)
             }
             Camera.CHASE -> {
+                // 차 뒤 위에서. 위아래로 끌면 바닥 가까이(낮은 각도)부터 위에서 내려다보는 각도까지 돈다.
                 target = Vec3(0.9, 0.0, 0.70)
-                orbit(158.0 + scene.orbit, 9.4, 3.3, target)
+                val az = Math.toRadians(158.0 + scene.orbit)
+                val el = Math.toRadians((CHASE_ELEVATION + scene.cameraPitch).coerceIn(1.5, 78.0))
+                val p = target + Vec3(CHASE_RADIUS * cos(el) * cos(az), CHASE_RADIUS * cos(el) * sin(az), CHASE_RADIUS * sin(el))
+                Vec3(p.x, p.y, p.z.coerceAtLeast(0.22))
             }
             Camera.CABIN -> {
                 fov = 27.0
@@ -156,6 +160,12 @@ object CameraRig {
                 val el = Math.toRadians((17.0 + scene.cameraPitch).coerceIn(4.0, 40.0))
                 target + Vec3(3.5 * cos(el) * cos(az), 3.5 * cos(el) * sin(az), 3.5 * sin(el))
             }
+            Camera.REAR_SEAT -> {
+                // 뒷좌석 가운데에 앉아 앞유리를 본다. 끌면 둘러보고, 두 손가락으로 확대.
+                target = Vec3(1.2, 0.0, 1.10)
+                fov = REAR_SEAT_FOV
+                Vec3(-0.93, 0.0, 1.14)
+            }
             Camera.DRIVER -> {
                 target = Vec3(1.3, -0.10, 1.00)
                 fov = 74.0
@@ -164,13 +174,13 @@ object CameraRig {
         }
         // 싼타페: 실내 카메라는 실내를 올린 만큼, 바깥 카메라는 차 높이 차이만큼 올린다
         val lift = when (scene.camera) {
-            Camera.DRIVER, Camera.LOUNGE, Camera.WINDSHIELD -> scene.vehicle.cabinLift
+            Camera.DRIVER, Camera.LOUNGE, Camera.WINDSHIELD, Camera.REAR_SEAT -> scene.vehicle.cabinLift
             Camera.TOP -> 0.0
             else -> scene.vehicle.cabinLift * 0.6
         }
         if (lift != 0.0) { eye = eye + Vec3(0.0, 0.0, lift); target = target + Vec3(0.0, 0.0, lift) }
         val mirror = scene.camera == Camera.LOUNGE
-        if (scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE) {
+        if (scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE || scene.camera == Camera.REAR_SEAT) {
             val look = target - eye
             // 거울은 좌우가 뒤집혀 보이므로 끄는 방향도 뒤집어야 손가락 밑 점이 따라온다.
             val yaw = scene.orbit.toDouble().coerceIn(-110.0, 110.0) * (if (mirror) -1 else 1)
@@ -195,6 +205,10 @@ object CameraRig {
     const val MIRROR_FOV = 80.0
     private const val MIRROR_REAR_FOV = 62.0
     const val WINDSHIELD_FOV = 34.0
+    const val REAR_SEAT_FOV = 70.0
+    /** 추적 시점: 기본 고도 15.5°(높이 3.3 m, 수평 거리 9.4 m 와 같은 자리), 반지름 9.75 m. */
+    const val CHASE_ELEVATION = 15.46
+    private const val CHASE_RADIUS = 9.753
 
     /** 확대값 → 0(앞좌석) ~ 1(뒷좌석). 양 끝에서 멈칫하지 않게 smoothstep. */
     fun mirrorDolly(zoom: Float): Double {

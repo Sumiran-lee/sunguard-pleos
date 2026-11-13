@@ -14,7 +14,7 @@ import com.example.hyundai_sun.cabin.Visor
 import com.example.hyundai_sun.vehicle.Seat
 
 /** LOUNGE: 화면이 실내 거울(뒤를 비춤). WINDSHIELD: 보닛 위에서 앞유리 너머 실내를 본다. */
-enum class Camera { EXTERIOR, CABIN, TOP, DRIVER, CHASE, NAVIGATION, LOUNGE, WINDSHIELD }
+enum class Camera { EXTERIOR, CABIN, TOP, DRIVER, CHASE, NAVIGATION, LOUNGE, WINDSHIELD, REAR_SEAT }
 
 /**
  * 파트 하나를 어떻게 그릴지. 색은 sRGB 0xRRGGBB.
@@ -110,6 +110,8 @@ data class VehicleScene(
         camera == Camera.NAVIGATION && (name.startsWith("in:") || name.startsWith("occupant:") || name == "screen" || name == "cluster") -> false
         // 운전석 시점의 눈은 운전자 머리 안이다: 머리·목은 숨긴다
         camera == Camera.DRIVER && name == "occupant:${Seat.DRIVER.name}:head" -> false
+        // 뒷자리 시점의 눈은 뒷좌석 가운데 탑승자 자리다: 그 사람은 통째로 숨긴다
+        camera == Camera.REAR_SEAT && name.startsWith("occupant:${Seat.REAR_CENTER.name}") -> false
         // 싼타페는 패스트백 뒷유리가 없어 그랜저 뒷유리 커튼을 쓰지 않는다
         vehicle == Vehicle.SANTA_FE && name == "curtain:REAR_GLASS" -> false
         // 탑승자 실루엣: 탑승한 좌석만
@@ -145,7 +147,7 @@ data class VehicleScene(
                 alpha = if (cutaway) { if (clear) 0.10f else 0.34f } else if (clear) 0.16f else 0.97f
             }
             name.startsWith("glass:") -> when (camera) {
-                Camera.DRIVER, Camera.LOUNGE -> { alpha = 0.05f; reflect = 0.25f }
+                Camera.DRIVER, Camera.LOUNGE, Camera.REAR_SEAT -> { alpha = 0.05f; reflect = 0.25f }
                 // 앞유리 시점: 실내가 들여다보이게 옅게, 하늘 반사는 조금 남긴다
                 Camera.WINDSHIELD -> { alpha = 0.08f; reflect = 0.35f }
                 else -> {}

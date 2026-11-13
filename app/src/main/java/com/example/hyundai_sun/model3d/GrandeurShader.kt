@@ -136,6 +136,8 @@ uniform float uRoad;
 uniform float uTravel;
 uniform float uTex;
 uniform float uQuilt;
+// 전동 커튼: x = 아직 안 올라온 비율(0 = 다 올라옴), y = 올라오는 방향(0: uv.y, 1: 1 - uv.x)
+uniform vec2 uReveal;
 uniform vec3 uCenter;
 uniform vec3 uBg;
 uniform vec3 uRoofA;
@@ -539,10 +541,17 @@ void main() {
         // 직물(천장·카펫·커튼)
         vec3 b = base * (0.965 + 0.07 * vnoise(vPos * 420.0));
         if (uQuilt > 2.5) {
-            vec2 cell = abs(fract(vUv * vec2(240.0, 120.0)) - 0.5);
-            float weave = smoothstep(0.12, 0.25, cell.x) * smoothstep(0.12, 0.25, cell.y);
-            b *= 0.55 + 0.45 * weave;
-            alpha *= 0.92 + 0.08 * weave;
+            // 망사: 가는 올 사이로 살짝 비친다. 올라오는 끝에는 짙은 가로 막대.
+            float rise = uReveal.y > 0.5 ? 1.0 - vUv.x : vUv.y;
+            float top = 1.0 - uReveal.x;
+            if (rise > top) discard;
+            vec2 cell = abs(fract(vUv * vec2(260.0, 150.0)) - 0.5);
+            float weave = smoothstep(0.10, 0.24, cell.x) * smoothstep(0.10, 0.24, cell.y);
+            b *= 0.60 + 0.40 * weave;
+            alpha *= 0.86 + 0.14 * weave;
+            float bar = smoothstep(top - 0.034, top - 0.026, rise);
+            b = mix(b, vec3(0.018, 0.019, 0.021), bar);
+            alpha = mix(alpha, 1.0, bar);
         }
         col = b * diffuseLight + b * pow(1.0 - ndv, 3.0) * 0.25 * ao;
     } else {

@@ -77,7 +77,9 @@
     const around = (az, r, h, t) => { const a = az * Math.PI / 180; return [t[0] + r * Math.cos(a), t[1] + r * Math.sin(a), h]; };
     switch (camera) {
       case 'EXTERIOR': fov = 25; eye = around(34 + orbit, 8.4, 1.95, target); break;
-      case 'CHASE': target = [0.9, 0, 0.7]; eye = around(158 + orbit, 9.4, 3.3, target); break;
+      case 'CHASE': { target = [0.9, 0, 0.7]; const az=(158+orbit)*Math.PI/180, el=Math.max(1.5,Math.min(78,15.46+pitch))*Math.PI/180, R=9.753;
+        eye=[target[0]+R*Math.cos(el)*Math.cos(az), target[1]+R*Math.cos(el)*Math.sin(az), Math.max(.22, target[2]+R*Math.sin(el))]; break; }
+      case 'REAR_SEAT': target = [1.2, 0, 1.10]; fov = 70; eye = [-0.93, 0, 1.14]; break;
       case 'CABIN': {
         fov = 27; target = [-0.15, 0, 0.55]; const base = sub([-3.9,5.3,7.4],target), r=Math.hypot(...base);
         const az=Math.atan2(base[1],base[0])+orbit*Math.PI/180, el=Math.max(12,Math.min(82,Math.atan2(base[2],Math.hypot(base[0],base[1]))*180/Math.PI+pitch))*Math.PI/180;
@@ -94,9 +96,9 @@
       case 'DRIVER': target = [1.3, -0.10, 1.00]; fov = 74; eye = [0.02, 0.37, 1.17]; break;
     }
     { // CameraRig.kt: 싼타페는 실내 카메라를 실내를 올린 만큼, 바깥은 0.6배
-      const l = ['DRIVER','LOUNGE','WINDSHIELD'].includes(camera) ? lift : camera === 'TOP' ? 0 : lift * .6;
+      const l = ['DRIVER','LOUNGE','WINDSHIELD','REAR_SEAT'].includes(camera) ? lift : camera === 'TOP' ? 0 : lift * .6;
       if (l) { eye = add(eye, [0, 0, l]); target = add(target, [0, 0, l]); } }
-    if(camera==='DRIVER'||camera==='LOUNGE') {
+    if(camera==='DRIVER'||camera==='LOUNGE'||camera==='REAR_SEAT') {
       const d=sub(target,eye), r=Math.hypot(...d), az=Math.atan2(d[1],d[0])+Math.max(-110,Math.min(110,orbit))*(camera==='LOUNGE'?-1:1)*Math.PI/180;
       const el=Math.max(-55,Math.min(78,Math.atan2(d[2],Math.hypot(d[0],d[1]))*180/Math.PI+pitch))*Math.PI/180;
       target=add(eye,[r*Math.cos(el)*Math.cos(az),r*Math.cos(el)*Math.sin(az),r*Math.sin(el)]);
@@ -172,13 +174,13 @@
       c.addEventListener('pointermove',e=>{
         if(!pointers.has(e.pointerId))return; pointers.set(e.pointerId,[e.clientX,e.clientY]);
         if(pointers.size===2){const p=[...pointers.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch)this.opts.zoom=Math.max(.7,Math.min(1.9,(this.opts.zoom||1)*d/pinch));pinch=d;move();}
-        else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE';if(camera!=='TOP'){
+        else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE'||camera==='REAR_SEAT';if(camera!=='TOP'){
           // CameraMotion.kt 와 같다: 실내는 잡아 끌기(화각/화면높이), 외관은 차를 잡고 돌리기.
           const dx=e.clientX-x,dy=e.clientY-y;
-          if(inside){const k=((camera==='LOUNGE'?80:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
+          if(inside){const k=((camera==='LOUNGE'?80:camera==='REAR_SEAT'?70:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
             this.opts.orbit=Math.max(-110,Math.min(110,(this.opts.orbit||0)+dx*k));this.opts.pitch=Math.max(-45,Math.min(65,(this.opts.pitch||0)+dy*k));}
           else if(camera==='WINDSHIELD'){this.opts.orbit=Math.max(-55,Math.min(55,(this.opts.orbit||0)-dx*.2));this.opts.pitch=Math.max(-13,Math.min(23,(this.opts.pitch||0)+dy*.15));}
-          else{const yaw=(this.opts.orbit||0)-dx*.25;this.opts.orbit=((yaw+540)%360)-180;this.opts.pitch=Math.max(-28,Math.min(35,(this.opts.pitch||0)+dy*.2));}
+          else{const yaw=(this.opts.orbit||0)-dx*.25;this.opts.orbit=((yaw+540)%360)-180;const lim=camera==='CHASE'?[-14,60]:[-28,35];this.opts.pitch=Math.max(lim[0],Math.min(lim[1],(this.opts.pitch||0)+dy*.2));}
           move();}}
         x=e.clientX;y=e.clientY;
       });
