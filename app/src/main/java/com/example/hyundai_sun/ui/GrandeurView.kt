@@ -127,8 +127,48 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     fun bind(value: VehicleScene) {
         if (frame == value) return
+        val now = System.nanoTime()
+        synchronized(motion) {
+            val dt = (now - motionT) / 1e9
+            val dd = value.distanceM - frame.distanceM
+            // 주행 화면은 50 ms 마다 위치를 준다. 그 사이를 렌더 스레드가 메우도록 속도를 잰다 (되감기·건너뛰기는 멈춘 것으로).
+            motionV = if (dt in 0.01..0.5 && dd in 0.0..(80.0 * dt)) motionV * 0.5 + dd / dt * 0.5 else 0.0
+            if (dd != 0.0 && (dd < 0 || dd > 40.0)) shownD = value.distanceM
+            motionT = now
+        }
         frame = value
         renderThread?.requestFrame()
+    }
+
+    /** 주행 화면(내비 3D)만 켠다: 50 ms 마다 오는 위치 사이를 메워 매 프레임 그린다. 다른 뷰(위에서 본 차 등)는 받을 때만 그린다. */
+    var smoothMotion = false
+    /** 차가 알려 준 전조등(로우빔) 상태. null 이면 어두울 때(해 고도 2° 아래·터널) 켠 것으로 그린다. */
+    @Volatile var headlightsFromCar: Boolean? = null
+
+    private val motion = Object()
+    private var motionT = 0L
+    private var motionV = 0.0
+    private var shownD = 0.0
+
+    private var shownT = 0L
+
+    /**
+     * 지금 그릴 장면. 주행 화면은 50 ms 마다(그것도 들쭉날쭉) 위치를 주므로, 그린 위치를 잰 속도로 매 프레임 앞으로 보내고
+     * 받은 위치(+지난 시간만큼 앞)로 조금씩 당겨 맞춘다. 움직이는 중이면 true.
+     */
+    private fun smoothed(): Pair<VehicleScene, Boolean> {
+        val f = frame
+        val now = System.nanoTime()
+        synchronized(motion) {
+            val dt = if (shownT == 0L) 0.0 else ((now - shownT) / 1e9).coerceIn(0.0, 0.1)
+            shownT = now
+            if (!smoothMotion || motionV < 0.3) { shownD = f.distanceM; return f to false }
+            val target = f.distanceM + motionV * ((now - motionT) / 1e9).coerceIn(0.0, 0.1)
+            shownD += motionV * dt
+            shownD += (target - shownD) * (dt * 6.0).coerceAtMost(1.0)
+            if (kotlin.math.abs(target - shownD) > 6.0) shownD = target
+            return f.copy(distanceM = shownD) to true
+        }
     }
 
     /** 17인치 화면에 띄울 그림. 소유권을 넘긴다(렌더 스레드가 다 쓰고 recycle). */
@@ -237,9 +277,11 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         } finally {
                             gauge?.recycle()
                         }
-                        noteWorldShown(renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens, city = city, world = world))
-                        // 루프·블라인드가 움직이는 중이면 다음 프레임도 그린다
-                        if (renderer.shadesMoving) synchronized(lock) { dirty = true }
+                        val (scene, moving) = smoothed()
+                        renderer.headlights = headlightsFromCar
+                        noteWorldShown(renderer.draw(scene, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens, city = city, world = world))
+                        // 루프·블라인드가 움직이는 중이거나 차가 달리는 중이면 다음 프레임도 그린다 (위치 사이를 메워 매끄럽게)
+                        if (renderer.shadesMoving || moving) synchronized(lock) { dirty = true }
                         if (!EGL14.eglSwapBuffers(display, window)) {
                             // 화면이 사라지는 중이면 정상 종료
                             if (!alive) break
@@ -293,6 +335,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     /** GL 스레드 전용. */
     private class Renderer(private val stencil: Boolean, private val es3: Boolean = false) {
+        /** 차가 알려 준 전조등 상태 (null 이면 어두울 때 자동). */
+        var headlights: Boolean? = null
         private val program = link(GrandeurShader.VERTEX, GrandeurShader.FRAGMENT)
         private val uniforms = HashMap<String, Int>()
         private fun u(name: String) = uniforms.getOrPut(name) { GLES20.glGetUniformLocation(program, name) }
@@ -404,10 +448,13 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             val chunk = if (camera == null && s.road) world?.chunk?.takeIf { !s.inTunnel || it.tunnelGeometry } else null
             if (chunk != null && world != null) {
                 val wr = worldRenderer ?: WorldRenderer().also { worldRenderer = it }
+                // 바깥 세계는 건물 그늘 구간에서도 해를 켠다: 그늘은 섀도맵이 실제 건물로 그린다 (차 조명만 그늘을 따른다).
+                val worldSun = if (s.sunElevationDeg > 0 && !s.inTunnel) 1f else 0f
                 wr.draw(WorldRenderer.Frame(chunk, s.distanceM, world.headingAt(s.distanceM), vp, farViewProjection(rig, w, h, inset),
                     floatArrayOf(rig.eye.x.toFloat(), rig.eye.y.toFloat(), rig.eye.z.toFloat()),
-                    floatArrayOf(rig.target.x.toFloat(), rig.target.y.toFloat(), rig.target.z.toFloat()), sun, look.sunIntensity,
-                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION, w, h))
+                    floatArrayOf(rig.target.x.toFloat(), rig.target.y.toFloat(), rig.target.z.toFloat()), sun, worldSun,
+                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION && tunnelBlend < 0.5, w, h,
+                    s.sunElevationDeg, s.sunRelativeDeg, headlights ?: (s.sunElevationDeg < 2.0 || s.inTunnel)))
                 GLES20.glUseProgram(program)
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture[0])
@@ -603,6 +650,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
 
         private var worldRenderer: WorldRenderer? = null
+        /** 내비 카메라가 지하차도 안 시점으로 옮겨 간 정도 (0 = 위, 1 = 굴 안). */
+        private var tunnelBlend = 0.0
 
         /**
          * 주행(내비) 화면 + 바깥 세계가 있을 때: 내비처럼 차 뒤 높은 곳에서 길 앞쪽을 멀리 내려다본다
@@ -617,7 +666,13 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             val r = (inset.right / w).coerceIn(0.0, 0.6)
             val b = (inset.bottom / h).coerceIn(0.0, 0.6)
             val free = (w / h) * (1 - l - r) / (1 - t - b)
-            val rig = Rig(Vec3(-19.0, 0.0, 11.5), Vec3(32.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 52.0, near = 0.3, far = 420.0)
+            // 지하차도 앞뒤에서는 천장 밑으로 내려와 굴 안을 뒤에서 본다 (입구 80 m 앞부터 서서히).
+            // 목표는 거리로 정한다 (입구 앞부터 서서히). 순간 이동(구간 건너뛰기) 때만 프레임당 한계로 부드럽게.
+            tunnelBlend += (world.tunnelView(s.distanceM) - tunnelBlend).coerceIn(-0.04, 0.04)
+            val k = tunnelBlend
+            fun mix(a: Double, b: Double) = a + (b - a) * k
+            val rig = Rig(Vec3(mix(-19.0, -8.5), 0.0, mix(11.5, 3.1)), Vec3(mix(32.0, 30.0), 0.0, mix(0.0, 1.4)), Vec3(0.0, 0.0, 1.0),
+                mix(52.0, 62.0), near = 0.3, far = 420.0)
             return rig to Mat4.multiply(CameraRig.frame(l, t, r, b), rig.viewProjection(free))
         }
 

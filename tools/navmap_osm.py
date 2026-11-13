@@ -191,9 +191,7 @@ def self_profile(frame, ways):
     for w in ways:
         t = w.get('tags', {})
         hw = t.get('highway', '')
-        if hw not in ('motorway', 'trunk', 'primary', 'secondary'):
-            continue
-        if hw in ('primary', 'secondary') and t.get('oneway') not in ('yes', '1'):
+        if hw not in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary'):
             continue
         g = w['geometry']
         oneway = t.get('oneway') in ('yes', '1') or hw == 'motorway'
@@ -225,7 +223,13 @@ def self_profile(frame, ways):
             if not 0 <= idx < n:
                 continue
             # 경로선이 반대 차도 위에 있는 구간이 있다(OSRM): 같은 방향 차도를 좌우 45 m 안에서 가장 가까운 것으로
-            if dot > 0.94 and -5 < l < 45 and abs(l) < dist_same[idx]:
+            two_way = not oneway
+            if two_way and abs(dot) > 0.94 and abs(l) < 12 and abs(l) < dist_same[idx]:
+                # 양방향 일반도로(한 줄로 그려진 길): 우리 차로들의 가운데는 길 가운데선에서 오른쪽으로 반 폭
+                dist_same[idx] = abs(l); best_same[idx] = t
+                half = int(t['lanes']) // 2 if t.get('lanes', '').isdigit() else 2
+                lat_same[idx] = float(l) + max(1, half) * 3.3 / 2 + 0.17
+            elif dot > 0.94 and -5 < l < 45 and abs(l) < dist_same[idx]:
                 dist_same[idx] = abs(l); best_same[idx] = t
                 # 차도 보정은 고속화도로(trunk/motorway)에서만: 경로선이 일반 도로 위면 그대로
                 lat_same[idx] = float(l) if hw in ('trunk', 'motorway') else 0.0
@@ -270,6 +274,23 @@ def self_profile(frame, ways):
     rate = 0.06 * SELF_STEP
     for i in range(1, n): sm[i] = min(max(sm[i], sm[i - 1] - rate), sm[i - 1] + rate)
     for i in reversed(range(n - 1)): sm[i] = min(max(sm[i], sm[i + 1] - rate), sm[i + 1] + rate)
+    # 급하게 꺾이는 곳(램프·지하차도로 90° 도는 곳)에서는 옆으로 옮긴 거리가 회전 반경보다 크면 도로가 뒤집혀 접힌다.
+    # 상한 = 회전 반경의 절반. 상한도 같은 속도로만 늘어나게 다듬어서, 앞뒤에서 천천히 줄어들었다 돌아온다.
+    seg_mid = (frame.along[:-1] + frame.along[1:]) / 2
+    head = np.unwrap(np.arctan2(frame.dir[:, 1], frame.dir[:, 0]))
+    # 접히는 건 회전 안쪽뿐: 오른쪽으로 돌면 오른쪽(+) 옮김을, 왼쪽으로 돌면 왼쪽(-) 옮김을 반경의 60 %로 제한한다.
+    cap_r = np.full(n, 1e9); cap_l = np.full(n, 1e9)
+    for i in range(n):
+        a = i * SELF_STEP
+        turn = np.interp(a + 15, seg_mid, head) - np.interp(a - 15, seg_mid, head)  # + = 왼쪽(반시계)
+        if abs(turn) > 1e-3:
+            c = max(0.0, 0.6 * 30.0 / abs(turn) - 8.0)  # 도로 반폭만큼 더 여유
+            if turn < 0: cap_r[i] = c
+            else: cap_l[i] = c
+    for cap in (cap_r, cap_l):
+        for i in range(1, n): cap[i] = min(cap[i], cap[i - 1] + rate)
+        for i in reversed(range(n - 1)): cap[i] = min(cap[i], cap[i + 1] + rate)
+    sm = np.clip(sm, -cap_l, cap_r)
     offset = []
     for i in range(0, n, 2):
         offset.append([round(i * SELF_STEP, 1), round(float(sm[i]), 2)])
@@ -293,14 +314,21 @@ def self_profile(frame, ways):
             n_ = max(1, n_ // 2)
         return n_
 
-    lanes = runs([lanes_of(t) for t in same])
-    opp_lanes = runs([lanes_of(t) for t in opp])
+    def two_way(t):
+        return bool(t) and t.get('oneway') not in ('yes', '1') and t.get('highway') != 'motorway'
+    # lanes 태그가 없는 양방향 길은 한쪽 2차로로 본다
+    # 차로 수 태그가 없는 일방 대로(서울 강남 대로는 방향별로 따로 그려져 있고 lanes 가 비어 있다): 주간선 4, 보조간선 3
+    default_oneway = {'primary': 4, 'secondary': 3, 'tertiary': 2, 'trunk': 4, 'motorway': 4}
+    lanes = runs([lanes_of(t) or (2 if two_way(t) else default_oneway.get(t.get('highway')) if t else None) for t in same])
+    city = sum(1 for t in same if t and t.get('highway') not in ('trunk', 'motorway')) > 0.5 * len(same)
+    # 반대 차로는 양방향 일반도로에서만 (고속화도로의 반대 차도는 따로 떨어져 있어 그리지 않는다)
+    opp_lanes = runs([(lanes_of(t) or 2) if two_way(t) else None for t in same])
     bridge = runs([1 if t and t.get('bridge') in ('yes', 'viaduct') else 0 for t in same])
     layer = runs([int(t.get('layer', '0')) if t and t.get('layer', '0').lstrip('-').isdigit() else 0 for t in same])
     tunnel = runs([1 if t and t.get('tunnel') in ('yes', 'building_passage') else 0 for t in same])
     speed = runs([int(t['maxspeed']) if t and t.get('maxspeed', '').isdigit() else None for t in same])
     name = runs([t.get('name') if t else None for t in same])
-    return lanes, opp_lanes, bridge, layer, tunnel, speed, name, offset
+    return lanes, opp_lanes, bridge, layer, tunnel, speed, name, offset, city
 
 
 def elevation_profile(frame, bridge_runs, layer_runs, tunnel_runs):
@@ -426,7 +454,7 @@ def main(route_id):
     rels = [e for e in data['elements'] if e['type'] == 'relation']
     nodes = [e for e in data['elements'] if e['type'] == 'node']
 
-    lanes, opp_lanes, bridge, layer, tunnel, speed, name, offset = self_profile(frame, ways)
+    lanes, opp_lanes, bridge, layer, tunnel, speed, name, offset, city = self_profile(frame, ways)
     off_a = np.array([o[0] for o in offset]); off_v = np.array([o[1] for o in offset])
     elev = elevation_profile(frame, bridge, layer, tunnel)
     print('self: lanes', lanes[:12], '\n bridge', bridge, '\n layer', layer, '\n tunnel', tunnel, '\n speed', speed[:8], file=sys.stderr)
@@ -673,7 +701,7 @@ def main(route_id):
         'fetched': datetime.date.today().isoformat(),
         'osmBase': data.get('base'),
         'note': 'a = metres from route start, l = metres right(+) of travel; road/area/building points are decimetres [a, l, a, l, ...]',
-        'offset': offset, 'elev': elev, 'lanes': lanes, 'oppLanes': opp_lanes, 'bridges': [[a, b] for a, b, v in bridge if v],
+        'city': city, 'offset': offset, 'elev': elev, 'lanes': lanes, 'oppLanes': opp_lanes, 'bridges': [[a, b] for a, b, v in bridge if v],
         'tunnels': [[a, b] for a, b, v in tunnel if v], 'maxspeed': speed, 'names': name,
         'exits': exits, 'lamps': lamps, 'labels': labels, 'roads': roads, 'areas': areas, 'buildings': buildings,
     }

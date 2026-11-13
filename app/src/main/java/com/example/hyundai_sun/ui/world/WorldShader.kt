@@ -38,6 +38,13 @@ uniform mat4 uShadowVp;
 uniform vec3 uEye;
 uniform vec3 uSun;
 uniform float uSunI;
+uniform vec3 uHaze;
+uniform vec3 uZenith;
+uniform vec3 uSunCol;
+uniform float uAmbK;
+uniform float uNightK;
+uniform float uHeadlight;
+uniform vec3 uLamps[12];
 uniform float uShadowOn;
 uniform float uTexel;
 uniform float uTime;
@@ -98,22 +105,30 @@ void main() {
     vec3 v = normalize(uEye - vP);
     if (uFade > 0.5) {
         // 내비 시점: 카메라 가까이(차 주변) 머리 위 다리·고가는 망사처럼 비워 차와 길이 보이게 (그림자는 그대로)
-        float near = 1.0 - smoothstep(75.0, 120.0, length(vP - uEye));
+        float near = 1.0 - smoothstep(95.0, 150.0, length(vP - uEye));
         vec2 c = floor(mod(gl_FragCoord.xy, 4.0));
         float bayer = fract((c.x * 4.0 + c.y * 2.0 + mod(c.x + c.y, 2.0) * 8.0) / 16.0 + c.y * 0.3125);
-        if (bayer < near * 0.9) discard;
+        if (bayer < near) discard;  // 가까이는 완전히 비운다 (도로 위에 회색 막이 깔리지 않게)
     }
     if (dot(n, v) < 0.0) n = -n;
     float m = vMat;
+    // 문형 표지 철골(27)은 강철로 그리되, 카메라와 차 사이(차 뒤)에 있으면 비운다: 방금 지나친 표지가 화면 아래를 가로막지 않게
+    if (abs(m - 27.0) < 0.5) {
+        if (vP.x < -1.0 && uEye.x < vP.x) discard;
+        m = 7.0;
+    }
     vec3 albedo;
     float spec = 0.0;
     float shin = 16.0;
     float emit = 0.0;
     float translucent = 0.0;
     float dist = length(vP - uEye);
-    vec3 haze = vec3(0.70, 0.78, 0.94);
-    vec3 zenith = vec3(0.22, 0.38, 0.78);
-    if (m < 0.5) {
+    vec3 haze = uHaze;      // 시간대별 지평선색 (낮 푸른 안개 ~ 노을 주황 ~ 밤 남색)
+    vec3 zenith = uZenith;
+    if (m > 27.5 && m < 28.5) {
+        // 켜진 신호등 (초록)
+        albedo = vec3(0.10, 0.95, 0.55); emit = 1.6;
+    } else if (m < 0.5) {
         // 자연 지형: 풀·낙엽 바닥, 가파르면 바위, 멀면 숲 지붕색
         float n1 = fbm(vUv * 0.05);
         float n2 = vnoise(vUv * 0.6);
@@ -127,7 +142,10 @@ void main() {
         // 소수부 = 도시 포장 비율 (0 자연·녹지 ~ 0.38 포장된 땅)
         float paved = clamp(m / 0.38, 0.0, 1.0);
         // 도시 땅: 어두운 회색 포장에 잔디·화단 얼룩 (밝은 회색 평면이 텅 비어 보이지 않게)
-        vec3 urban = mix(vec3(0.16, 0.165, 0.16), vec3(0.24, 0.24, 0.23), n2) * (0.9 + 0.15 * n3);
+        // 밝은 보도블록·광장 포장 (아스팔트와 헷갈리지 않게 따뜻한 밝은 회색 + 3 m 줄눈, 멀면 줄눈은 녹인다)
+        vec3 urban = mix(vec3(0.34, 0.33, 0.31), vec3(0.42, 0.41, 0.38), n2) * (0.92 + 0.12 * n3);
+        vec2 jt = abs(fract(vUv / 3.0) - 0.5);
+        urban *= 1.0 - 0.18 * smoothstep(0.47, 0.49, max(jt.x, jt.y)) * (1.0 - smoothstep(40.0, 120.0, dist));
         float patchy = smoothstep(0.45, 0.75, fbm(vUv * 0.03 + 11.0));
         albedo = mix(albedo, urban, paved * (1.0 - 0.55 * patchy));
     } else if (m < 1.5) {
@@ -156,7 +174,7 @@ void main() {
         float cx = max(abs(vP.x - 0.1) - 2.1, 0.0) / 0.9;
         float cy = max(abs(vP.y) - 0.85, 0.0) / 0.5;
         albedo *= 1.0 - 0.55 * exp(-(cx * cx + cy * cy));
-        spec = 0.10; shin = 24.0;
+        spec = 0.025; shin = 16.0;  // 해를 마주 볼 때 도로 전체가 은빛으로 번들거리지 않게
     } else if (m < 4.5) {
         albedo = vec3(0.62, 0.62, 0.60) * (0.85 + 0.15 * vnoise(vUv * 3.0));
     } else if (m < 5.5) {
@@ -184,35 +202,116 @@ void main() {
         albedo = pow(t.rgb, vec3(2.2));
         emit = 0.25;
     } else if (m < 12.5) {
-        // 건물 (uv = 가로 m, 높이 m). 소수부: 0~0.27 아파트·상가(밝은 벽, 층마다 발코니 띠), 0.30~ 고층 유리벽
-        float tint = fract(vMat) * 2.5;
+        // 건물 (uv = 가로 m, 높이 m). 소수부 x 2.5 x 7 = 외관: 0 짙은 벽돌 상가, 1 라임스톤, 2 웜 화이트 아파트, 3 차콜 사무동,
+        // 4 그레이지 아파트, 5 슬레이트 유리, 6 브론즈 유리. 그 소수부(sub)는 같은 외관 안의 색 차이.
+        // 차분한 무채·웜톤 위주. 창은 칸마다 밝기를 크게 흔들지 않고, 멀어질수록 무늬를 평균색으로 녹인다
+        // (작은 칸이 촘촘히 반짝이면 멀리서 구멍 뚫린 것처럼 보여 거북하다).
+        float tint = clamp(fract(vMat) * 2.5, 0.0, 0.9999);
+        float style = floor(tint * 7.0);
+        float sub = fract(tint * 7.0);
+        vec2 uv = vUv;
+        vec3 rf = reflect(-v, n);
+        vec3 skyRf = mix(haze, zenith, clamp(rf.z, 0.0, 1.0));
+        float detail = 1.0 - smoothstep(110.0, 360.0, dist);   // 1 가까이 무늬 그대로 ~ 0 멀리 평균색
         if (n.z > 0.7) {
-            albedo = vec3(0.30, 0.30, 0.31) * (0.9 + 0.2 * vnoise(vUv * 0.3));
-        } else if (tint > 0.72) {
-            vec2 cell = vec2(vUv.x / 1.6, vUv.y / 4.0);
+            albedo = mix(vec3(0.30, 0.30, 0.30), vec3(0.40, 0.39, 0.37), sub) * (0.94 + 0.08 * vnoise(uv * 0.3));
+        } else if (style > 4.5) {
+            // 유리 커튼월: 큰 판(3 m x 층), 가는 멀리언, 층 띠. 칸마다 무작위 밝기 없음 — 하늘 반사로만 결이 생긴다
+            bool bronze = style > 5.5;
+            vec2 cell = vec2(uv.x / 3.0, uv.y / 4.0);
             vec2 fc = fract(cell);
-            float frame = clamp(step(fc.x, 0.06) + step(fc.y, 0.08), 0.0, 1.0);
-            vec3 glass = mix(vec3(0.10, 0.15, 0.22), vec3(0.22, 0.30, 0.40), hash(floor(cell)) * 0.5 + (tint - 0.72));
-            vec3 rf = reflect(-v, n);
-            glass += mix(haze, zenith, clamp(rf.z, 0.0, 1.0)) * 0.25;
-            albedo = mix(glass, vec3(0.40, 0.42, 0.45), frame);
-            spec = 0.7 * (1.0 - frame); shin = 90.0;
+            float mull = step(fc.x, 0.03) * detail;
+            float spand = step(fc.y, 0.07) * detail;
+            vec3 g0 = bronze ? mix(vec3(0.19, 0.16, 0.12), vec3(0.25, 0.22, 0.17), sub)
+                             : mix(vec3(0.10, 0.13, 0.17), vec3(0.14, 0.18, 0.23), sub);
+            vec3 glass = g0 * (0.95 + 0.08 * vnoise(vec2(uv.x * 0.05, uv.y * 0.02))) + mix(vec3(dot(skyRf, vec3(0.3, 0.5, 0.2))), skyRf, 0.45) * (bronze ? 0.18 : 0.22);
+            vec3 frameC = bronze ? vec3(0.50, 0.45, 0.37) : vec3(0.24, 0.25, 0.27);
+            albedo = mix(glass, frameC, clamp(mull + spand * 0.8, 0.0, 1.0));
+            spec = 0.7; shin = 110.0;
+            // 밤: 유리 건물은 층마다 몇 칸씩 사무실 불이 켜져 있다 (은은한 흰빛)
+            if (uNightK > 0.01) {
+                // 층 단위로 한 줄씩: 켜진 층은 그 층 유리 전체가 가로로 길게 빛난다 (칸마다 따로 켜면 모자이크처럼 보였다)
+                float fl = floor(cell.y);
+                float on = step(0.68, hash(vec2(fl, sub * 17.0 + 3.0))) * (1.0 - spand) * (0.75 + 0.25 * vnoise(vec2(uv.x * 0.08, fl)));
+                float litM = mix(0.10, on, detail) * step(1.5, fl);   // 1·2층은 끈다 (3층부터)
+                albedo = mix(albedo, vec3(0.80, 0.68, 0.46), litM * uNightK * 0.7);
+                emit += litM * uNightK * 0.45;
+            }
         } else {
-            vec3 wall = mix(vec3(0.62, 0.60, 0.56), vec3(0.74, 0.73, 0.70), tint / 0.7) * (0.92 + 0.08 * vnoise(vUv * 0.2));
-            vec2 cell = vec2(vUv.x / 3.0, vUv.y / 2.8);
+            vec3 wall; vec3 trim; vec2 cs; vec4 wr;   // 벽색, 테두리색, 창 칸 크기(m), 창 범위(x0, x1, y0, y1)
+            if (style < 0.5) {        // 짙은 벽돌 (갈색 계열, 칸 잡음 없이)
+                wall = mix(vec3(0.33, 0.21, 0.16), vec3(0.40, 0.27, 0.21), sub) * (0.95 + 0.07 * vnoise(uv * 0.8));
+                trim = vec3(0.78, 0.76, 0.71); cs = vec2(3.4, 3.3); wr = vec4(0.22, 0.78, 0.26, 0.80);
+            } else if (style < 1.5) { // 라임스톤 + 기둥
+                wall = mix(vec3(0.70, 0.66, 0.58), vec3(0.79, 0.76, 0.69), sub) * (0.96 + 0.05 * vnoise(uv * 0.6));
+                trim = wall * 0.86; cs = vec2(2.8, 3.5); wr = vec4(0.18, 0.82, 0.24, 0.84);
+            } else if (style < 2.5) { // 웜 화이트 아파트
+                wall = mix(vec3(0.76, 0.75, 0.72), vec3(0.85, 0.84, 0.81), sub) * (0.96 + 0.05 * vnoise(uv * 0.2));
+                trim = wall * 1.05; cs = vec2(3.4, 2.9); wr = vec4(0.10, 0.90, 0.30, 0.86);
+            } else if (style < 3.5) { // 차콜 사무동 (가로 띠창)
+                wall = mix(vec3(0.20, 0.21, 0.22), vec3(0.29, 0.29, 0.30), sub) * (0.96 + 0.05 * vnoise(uv * 0.4));
+                trim = vec3(0.15, 0.15, 0.16); cs = vec2(3.0, 3.8); wr = vec4(0.0, 1.0, 0.30, 0.88);
+            } else {                  // 그레이지 아파트
+                wall = mix(vec3(0.60, 0.56, 0.51), vec3(0.69, 0.65, 0.59), sub) * (0.96 + 0.05 * vnoise(uv * 0.2));
+                trim = vec3(0.82, 0.80, 0.76); cs = vec2(3.4, 2.9); wr = vec4(0.12, 0.88, 0.30, 0.84);
+            }
+            vec2 cell = uv / cs;
             vec2 fc = fract(cell);
-            float win = step(0.10, fc.x) * step(fc.x, 0.90) * step(0.30, fc.y) * step(fc.y, 0.86);
-            float band = step(0.86, fc.y);
-            float lit = hash(floor(cell) + tint * 7.0);
-            vec3 glass = mix(vec3(0.08, 0.10, 0.13), vec3(0.30, 0.35, 0.42), lit * lit);
-            albedo = mix(wall, glass, win * 0.85);
-            albedo = mix(albedo, wall * 1.08, band);
-            spec = win * 0.4; shin = 60.0;
+            float win = step(wr.x, fc.x) * step(fc.x, wr.y) * step(wr.z, fc.y) * step(fc.y, wr.w);
+            float frac = (wr.y - wr.x) * (wr.w - wr.z);          // 창 면적 비율 (멀리서 쓸 평균)
+            float lit = hash(floor(cell) + sub * 13.0);
+            vec3 glass = vec3(0.10, 0.12, 0.14) * (0.92 + 0.16 * lit * detail) + skyRf * 0.12;
+            albedo = mix(wall, glass, mix(frac, win, detail));
+            spec = mix(frac, win, detail) * 0.4; shin = 70.0;
+            // 밤: 창문 셋에 하나꼴로 따뜻한 집 불빛 (멀리서는 고르게 반짝이는 도시 불빛)
+            if (uNightK > 0.01) {
+                // 층 단위로 한 줄씩: 켜진 층은 그 층 창문이 가로로 쭉 이어서 빛난다
+                float fl = floor(cell.y);
+                float on = step(0.66, hash(vec2(fl, sub * 23.0 + 11.0))) * (0.75 + 0.25 * vnoise(vec2(uv.x * 0.1, fl * 1.7)));
+                float warm = hash(vec2(fl, sub * 5.3));
+                vec3 litC = mix(vec3(0.90, 0.66, 0.40), vec3(0.85, 0.80, 0.68), warm);
+                float litM = mix(frac * 0.30, win * on, detail) * step(1.5, fl);   // 1·2층은 끈다 (3층부터)
+                albedo = mix(albedo, litC, litM * uNightK * 0.8);
+                emit += litM * uNightK * 0.6;
+            }
+            if (style < 0.5) {
+                float lintel = step(wr.x - 0.03, fc.x) * step(fc.x, wr.y + 0.03) * step(wr.w, fc.y) * step(fc.y, wr.w + 0.06);
+                albedo = mix(albedo, trim, lintel * detail);
+            } else if (style < 1.5) {
+                float pil = step(fract(uv.x / (cs.x * 2.0)), 0.12);
+                float cor = step(0.94, fc.y) * detail;
+                albedo = mix(albedo, trim, max(pil, cor));
+            } else if (style < 2.5 || style > 3.5) {
+                float band = step(0.86, fc.y);
+                albedo = mix(albedo, trim, band * mix(0.4, 1.0, detail));
+                float core = step(fract(uv.x / 14.0 + sub), 0.08);
+                albedo = mix(albedo, wall * 0.9, core * (1.0 - band));
+            } else {
+                albedo = mix(albedo, glass + skyRf * 0.10, win * 0.5);
+                albedo = mix(albedo, trim, win * step(fc.x, 0.04) * detail);
+                spec = win * 0.55; shin = 90.0;
+            }
+            if (style < 1.5 && uv.y < 4.9) {
+                // 1층 상가: 큰 유리 진열창 + 차분한 색 차양 (짙은 초록·남색·차콜·버건디·샌드)
+                float shop = floor(uv.x / 8.0);
+                float hs = hash(vec2(shop, sub * 31.0));
+                vec3 aw = hs < 0.2 ? vec3(0.12, 0.22, 0.17) : hs < 0.4 ? vec3(0.11, 0.14, 0.24) : hs < 0.6 ? vec3(0.17, 0.17, 0.18)
+                        : hs < 0.8 ? vec3(0.34, 0.12, 0.13) : vec3(0.66, 0.60, 0.50);
+                float fx = fract(uv.x / 8.0);
+                float pane = step(0.03, fx) * step(fx, 0.97) * step(0.9, uv.y) * step(uv.y, 3.6);
+                vec3 front = mix(trim * 0.55, vec3(0.10, 0.11, 0.12) + skyRf * 0.16 + vec3(0.12, 0.10, 0.07) * hs, pane);
+                front = mix(front, aw, step(3.75, uv.y) * step(uv.y, 4.5));
+                albedo = front;
+                spec = pane * 0.5; shin = 80.0;
+            }
         }
     } else if (m < 13.5) {
         albedo = vec3(0.30, 0.29, 0.28) * (0.9 + 0.1 * fbm(vUv * 0.5));
     } else if (m < 14.5) {
+        // 가로등 머리: 밤에는 따뜻한 빛으로 켜진다
         albedo = vec3(0.60, 0.60, 0.58); spec = 0.2; shin = 30.0;
+        albedo = mix(albedo, vec3(1.0, 0.86, 0.62), uNightK);
+        emit = 2.2 * uNightK;
     } else if (m < 15.5) {
         if (dist < 26.0) discard;
         albedo = vec3(0.32, 0.33, 0.34); spec = 0.1; shin = 20.0;
@@ -220,11 +319,20 @@ void main() {
         // 나무 카드 (알파 테스트). 비트맵은 알파가 미리 곱해져 있다.
         vec4 t = texture2D(uFoliage, vUv);
         if (t.a < 0.42) discard;
+        // 멀어지면 스르르 사라지게 (덩어리 끝에서 뚝 끊기지 않게): 디더로 점점 비운다
+        float gone = smoothstep(650.0, 1150.0, dist);
+        if (hash(floor(gl_FragCoord.xy)) < gone) discard;
         vec3 c = pow(t.rgb / max(t.a, 0.001), vec3(2.2));
         float var = fract(vMat) * 2.5;
-        c *= mix(vec3(0.85, 1.0, 0.75), vec3(1.15, 1.05, 1.0), var);
         float gray = dot(c, vec3(0.3, 0.5, 0.2));
-        c = mix(vec3(gray), c, 0.6) * 0.75;  // 채도·밝기를 낮춰 장난감 같은 초록을 피한다
+        if (vUv.y < 0.5) {
+            c *= mix(vec3(0.85, 1.0, 0.75), vec3(1.15, 1.05, 1.0), var);
+            gray = dot(c, vec3(0.3, 0.5, 0.2));
+            c = mix(vec3(gray), c, 0.6) * 0.75;  // 채도·밝기를 낮춰 장난감 같은 초록을 피한다
+        } else {
+            // 느티나무 단풍·은행나무 노랑·소나무: 색이 종을 알려 주므로 채도를 덜 낮춘다
+            c = mix(vec3(gray), c, 0.85) * (0.78 + 0.12 * var);
+        }
         albedo = c;
         n = normalize(v * 0.55 + vec3(0.0, 0.0, 0.85));
         translucent = 0.25;
@@ -244,7 +352,7 @@ void main() {
         vec3 deep = vec3(0.05, 0.10, 0.11) * (0.9 + 0.2 * vnoise(vUv * 0.004));
         vec3 col = mix(deep * (0.5 + 0.7 * uSunI), skyRef * 0.85, clamp(fres * 0.8 + 0.10, 0.0, 0.85));
         col += vec3(1.0, 0.95, 0.85) * pow(max(dot(r, uSun), 0.0), 220.0) * 1.6 * uSunI * (1.0 - smoothstep(150.0, 600.0, dist));
-        float fog = 1.0 - exp(-dist * 0.00040);
+        float fog = 1.0 - exp(-dist * 0.00022);
         gl_FragColor = vec4(tonemap(mix(col, haze, fog)), 1.0);
         return;
     } else if (m < 19.5) {
@@ -264,25 +372,68 @@ void main() {
         // 자전거도로 (적갈색 포장)
         albedo = vec3(0.30, 0.12, 0.09) * (0.85 + 0.25 * vnoise(vUv * 2.0));
         spec = 0.05;
-    } else {
+    } else if (m < 23.5) {
         // 철도: 자갈 바닥 + 침목
         float sleeper = step(0.62, fract(vUv.x / 0.6));
         albedo = mix(vec3(0.22, 0.20, 0.18), vec3(0.16, 0.13, 0.11), sleeper) * (0.8 + 0.4 * vnoise(vUv * 9.0));
+    } else if (m < 24.5) {
+        // 지하차도 흡음판: 짙은 바탕에 엇갈린 오돌토돌 돌기 (uv = 미터)
+        vec2 q = vUv * 5.0; q.x += 0.5 * floor(q.y);
+        float d = length(fract(q) - 0.5);
+        float bump = smoothstep(0.42, 0.12, d);
+        albedo = mix(vec3(0.05, 0.05, 0.055), vec3(0.17, 0.17, 0.18), bump) * (0.9 + 0.2 * vnoise(vUv * 0.7));
+        n = normalize(n + 0.35 * bump * normalize(vec3(fract(q) - 0.5, 0.0)));
+        spec = 0.08; shin = 20.0;
+    } else if (m < 25.5) {
+        // 입구 벽면 타일: 베이지 바탕, 육각으로 엇갈린 오목한 무늬 (uv = 미터)
+        vec2 q = vUv * vec2(3.2, 3.6); q.x += 0.5 * floor(q.y);
+        float d = length(fract(q) - 0.5);
+        float dimple = smoothstep(0.40, 0.18, d);
+        albedo = vec3(0.56, 0.52, 0.43) * (1.0 - 0.28 * dimple) * (0.88 + 0.2 * vnoise(vUv * 1.3));
+        albedo *= 1.0 - 0.15 * smoothstep(0.5, 1.0, vnoise(vUv * vec2(0.4, 1.5)));  // 빗물 얼룩
+        spec = 0.03; shin = 10.0;
+    } else {
+        // 흰 콘크리트 옹벽 (이음매 4 m)
+        float joint = smoothstep(0.015, 0.0, abs(fract(vUv.x / 4.0) - 0.5) - 0.48);
+        albedo = vec3(0.66, 0.66, 0.64) * (0.88 + 0.14 * fbm(vec2(vUv.x * 0.6, vP.z * 1.1))) * (1.0 - 0.25 * joint);
+        spec = 0.03; shin = 10.0;
     }
 
     float ndl = max(dot(n, uSun), 0.0);
     float sh = shadow(n, ndl);
-    vec3 sunC = vec3(1.0, 0.95, 0.86) * 2.0 * uSunI;
-    vec3 amb = mix(vec3(0.16, 0.17, 0.18), vec3(0.42, 0.50, 0.64), n.z * 0.5 + 0.5);
-    amb *= mix(1.3, 1.0, uSunI);
+    vec3 sunC = uSunCol * 2.3 * uSunI;
+    vec3 amb = mix(vec3(0.16, 0.17, 0.18), mix(vec3(0.42, 0.50, 0.64), uZenith * 0.9 + uHaze * 0.2, 0.35), n.z * 0.5 + 0.5);
+    amb *= mix(1.3, 1.0, uSunI) * uAmbK;
     float light = ndl + translucent * max(dot(-v, uSun), 0.0);
     vec3 col = albedo * (amb + sunC * light * sh);
+    // 밤: 가까운 가로등 빛 웅덩이 (따뜻한 나트륨빛, 바닥 쪽으로 퍼짐)
+    if (uNightK > 0.01) {
+        vec3 lampL = vec3(0.0);
+        for (int i = 0; i < 12; i++) {
+            vec3 dl = uLamps[i] - vP;
+            float dz = max(dl.z, 0.5);
+            float r2 = dot(dl.xy, dl.xy);
+            float fall = dz * dz / pow(r2 + dz * dz, 1.5) * 13.0;                 // 아래로 비추는 점광원 (코사인·거리 감쇠)
+            lampL += vec3(1.0, 0.80, 0.52) * fall * max(dot(n, normalize(dl)), 0.0);
+        }
+        col += albedo * lampL * uNightK;
+    }
+    // 전조등(로우빔): 차 앞 도로에 하얀 부채꼴 불빛, 미등: 차 뒤에 옅은 빨간빛 (차 좌표: x 앞, y 왼쪽)
+    if (uHeadlight > 0.01) {
+        float fx = vP.x;
+        float cone = 1.0 - smoothstep(1.0 + fx * 0.30, 2.2 + fx * 0.42, abs(vP.y));
+        float reach = smoothstep(2.0, 6.0, fx) * (1.0 - smoothstep(28.0, 55.0, fx));
+        float low = 1.0 - smoothstep(1.2, 3.5, vP.z);
+        vec3 headL = vec3(1.0, 0.97, 0.90) * cone * reach * low * 1.6 * (14.0 / (fx + 8.0));
+        float tail = smoothstep(-1.0, -2.0, fx) * (1.0 - smoothstep(2.0, 7.0, -fx)) * (1.0 - smoothstep(0.9, 2.0, abs(vP.y))) * low;
+        col += albedo * (headL + vec3(1.0, 0.08, 0.06) * tail * 0.9) * uHeadlight;
+    }
     vec3 h = normalize(uSun + v);
     col += pow(max(dot(n, h), 0.0), shin) * spec * sunC * sh;
     col += albedo * emit;
     // 대기 원근 (푸르스름한 안개)
-    float fog = 1.0 - exp(-dist * 0.00040);
-    fog = max(fog, (1.0 - exp(-dist * 0.0022)) * 0.10);
+    float fog = 1.0 - exp(-dist * 0.00022);
+    fog = max(fog, (1.0 - exp(-dist * 0.0022)) * 0.05);
     col = mix(col, haze, fog);
     gl_FragColor = vec4(tonemap(col), 1.0);
 }
@@ -337,6 +488,13 @@ uniform vec3 uSun;
 uniform float uSunI;
 uniform float uHeading;
 uniform float uTravel;
+uniform vec3 uHor;
+uniform vec3 uZen;
+uniform vec3 uSunCol;
+uniform vec3 uSkySun;
+uniform float uSunset;
+uniform float uNight;
+uniform float uAmbK;
 varying vec3 vDir;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -358,23 +516,51 @@ vec3 tonemap(vec3 x) {
 void main() {
     vec3 d = normalize(vDir);
     float e = d.z;
-    vec3 hor = vec3(0.70, 0.78, 0.94);
-    vec3 zen = vec3(0.22, 0.38, 0.78);
-    vec3 sky = mix(hor, zen, pow(clamp(e, 0.0, 1.0), 0.6));
-    if (e < 0.0) sky = hor * (1.0 - 0.25 * clamp(-e * 6.0, 0.0, 1.0));
-    float cosA = dot(d, uSun);
-    sky += vec3(1.0, 0.92, 0.75) * (0.30 * pow(max(cosA, 0.0), 24.0) + 0.9 * pow(max(cosA, 0.0), 300.0)) * uSunI;
-    sky += vec3(9.0, 8.5, 7.5) * smoothstep(0.99955, 0.99985, cosA) * uSunI;
     float ch = cos(uHeading), sh = sin(uHeading);
-    vec2 w = vec2(d.x * ch - d.y * sh, d.x * sh + d.y * ch);
+    vec2 w = vec2(d.x * ch - d.y * sh, d.x * sh + d.y * ch);   // 세계 기준 방향 (구름·별이 차와 함께 돌지 않게)
+    // 바탕: 지평선 → 천정
+    vec3 sky = mix(uHor, uZen, pow(clamp(e, 0.0, 1.0), 0.45));
+    if (e < 0.0) sky = uHor * (1.0 - 0.35 * clamp(-e * 6.0, 0.0, 1.0));
+    // 해 질 녘: 해 쪽 지평선이 주황으로 타오르고, 반대쪽은 분홍·보랏빛 띠 (지구 그림자 위 '비너스 띠')
+    vec2 dh = normalize(d.xy + vec2(1e-5));
+    vec2 sh2 = normalize(uSkySun.xy + vec2(1e-5));
+    float toward = dot(dh, sh2) * 0.5 + 0.5;                        // 0 반대쪽 ~ 1 해 쪽
+    float low = exp(-max(e, 0.0) * 5.0);                            // 지평선 가까이
+    vec3 glowC = vec3(1.45, 0.55, 0.22);
+    vec3 beltC = vec3(0.80, 0.48, 0.62);
+    sky += glowC * pow(toward, 3.0) * low * uSunset * 0.9;
+    sky += beltC * pow(1.0 - toward, 2.0) * exp(-abs(e - 0.08) * 9.0) * uSunset * 0.35;
+    float cosA = dot(d, uSkySun);
+    sky += uSunCol * (0.35 * pow(max(cosA, 0.0), 12.0) + 0.9 * pow(max(cosA, 0.0), 260.0)) * (uSunI + uSunset * 0.6);
+    // 해 원반 (지평선 위일 때)
+    sky += uSunCol * vec3(9.0, 8.0, 6.5) * smoothstep(0.99955, 0.99985, cosA) * smoothstep(-0.01, 0.01, uSkySun.z) * max(uSunI, uSunset);
+    // 별 (밤): 세계 고정 격자에 드문드문, 크기·밝기 제각각
+    if (uNight > 0.01 && e > 0.0) {
+        vec2 sp = vec2(atan(w.y, w.x) * 140.0, asin(clamp(e, 0.0, 1.0)) * 140.0);
+        vec2 cell = floor(sp);
+        float hs = hash(cell);
+        if (hs > 0.985) {
+            vec2 c = vec2(hash(cell + 3.1), hash(cell + 7.7));
+            float dd = length(fract(sp) - c);
+            float b = (hs - 0.985) / 0.015;
+            float star = smoothstep(0.16 + 0.12 * b, 0.0, dd) * (0.4 + 1.6 * b * b);
+            sky += vec3(0.9, 0.93, 1.0) * star * uNight * smoothstep(0.02, 0.15, e);
+        }
+        // 은은한 은하수 띠
+        float mw = exp(-pow((w.y * 0.8 + e - 0.35) * 3.0, 2.0)) * fbm(w / max(e, 0.1) * 0.6 + 4.0);
+        sky += vec3(0.05, 0.055, 0.08) * mw * uNight;
+    }
+    // 구름: 낮에는 흰색, 노을에는 아래가 주황·분홍으로 물들고, 밤에는 어두운 그림자처럼
     float ez = max(e, 0.03);
     vec2 uv = w / ez * 1800.0 / 3200.0 + vec2(uTravel * 0.0002, 0.0);
     float c = fbm(uv);
-    float cover = smoothstep(0.50, 0.68, c) * smoothstep(0.0, 0.10, e);
+    float cover = smoothstep(0.64, 0.80, c) * smoothstep(0.0, 0.10, e);
     float shade = smoothstep(0.55, 0.85, fbm(uv * 1.7 + 9.0));
-    vec3 cloud = mix(vec3(1.05, 1.07, 1.10), vec3(0.62, 0.64, 0.70), shade * 0.7);
-    cloud += vec3(0.5, 0.42, 0.3) * pow(max(cosA, 0.0), 6.0) * uSunI * 0.4;
-    sky = mix(sky, cloud, cover * 0.85);
+    vec3 dayCloud = mix(vec3(1.25, 1.26, 1.28), vec3(0.85, 0.88, 0.95), shade * 0.4);
+    vec3 setCloud = mix(vec3(1.35, 0.62, 0.40), vec3(0.62, 0.36, 0.48), shade) * (0.55 + 0.6 * pow(toward, 1.5));
+    vec3 cloud = mix(dayCloud * max(uAmbK, 0.15), setCloud, uSunset);
+    cloud = mix(cloud, vec3(0.025, 0.03, 0.05), uNight);
+    sky = mix(sky, cloud, cover * mix(0.8, 0.55, uNight));
     gl_FragColor = vec4(tonemap(sky), 1.0);
 }
 """

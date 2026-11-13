@@ -144,6 +144,11 @@ internal class WorldRenderer {
         val navigation: Boolean,
         val width: Int,
         val height: Int,
+        /** 실제 해 고도·상대 방위 (지평선 아래도): 시간대별 하늘색([SkyPalette])을 정한다. */
+        val sunElevDeg: Double = 45.0,
+        val sunRelDeg: Double = 0.0,
+        /** 전조등 켜짐 (차 신호, 없으면 어두울 때 자동). */
+        val headlights: Boolean = false,
     )
 
     fun draw(f: Frame) {
@@ -163,6 +168,12 @@ internal class WorldRenderer {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(skyProgram, "uSunI"), f.sunIntensity)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(skyProgram, "uHeading"), Math.toRadians(f.headingDeg).toFloat())
         GLES20.glUniform1f(GLES20.glGetUniformLocation(skyProgram, "uTravel"), (f.distanceM % 100000.0).toFloat())
+        val pal = SkyPalette(f.sunElevDeg, f.sunRelDeg)
+        fun sky3(n: String, v: FloatArray) = GLES20.glUniform3f(GLES20.glGetUniformLocation(skyProgram, n), v[0], v[1], v[2])
+        sky3("uHor", pal.horizon); sky3("uZen", pal.zenith); sky3("uSunCol", pal.sunColor); sky3("uSkySun", pal.sunDir)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(skyProgram, "uSunset"), pal.sunset)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(skyProgram, "uNight"), pal.night)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(skyProgram, "uAmbK"), pal.ambient)
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[3])
         GLES20.glEnableVertexAttribArray(kPos)
         GLES20.glVertexAttribPointer(kPos, 3, GLES20.GL_FLOAT, false, 12, 0)
@@ -181,6 +192,14 @@ internal class WorldRenderer {
         GLES20.glUniform3f(u("uCamRight"), camRight.x.toFloat(), camRight.y.toFloat(), 0f)
         GLES20.glUniform3f(u("uSun"), f.sun[0], f.sun[1], f.sun[2])
         GLES20.glUniform1f(u("uSunI"), f.sunIntensity)
+        GLES20.glUniform3f(u("uHaze"), pal.horizon[0] * 1.06f + 0.02f, pal.horizon[1] * 1.04f + 0.02f, pal.horizon[2])
+        GLES20.glUniform3f(u("uZenith"), pal.zenith[0], pal.zenith[1], pal.zenith[2])
+        GLES20.glUniform3f(u("uSunCol"), pal.sunColor[0], pal.sunColor[1], pal.sunColor[2])
+        GLES20.glUniform1f(u("uAmbK"), pal.ambient)
+        val nightK = (1f - ((pal.ambient - 0.30f) / 0.50f).coerceIn(0f, 1f))
+        GLES20.glUniform1f(u("uNightK"), nightK)
+        GLES20.glUniform1f(u("uHeadlight"), if (f.headlights) 1f else 0f)
+        GLES20.glUniform3fv(u("uLamps[0]"), 12, nearestLamps(f.chunk, model), 0)
         GLES20.glUniform1f(u("uShadowOn"), if (shadows) 1f else 0f)
         GLES20.glUniform1f(u("uTexel"), 1f / SHADOW_SIZE)
         GLES20.glUniform1f(u("uTime"), ((SystemClock.uptimeMillis() - startMs) % 600000L) / 1000f)
@@ -250,6 +269,32 @@ internal class WorldRenderer {
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, counts[i])
         }
         GLES20.glUniform1f(u("uFade"), 0f)
+    }
+
+    private val lampBuf = FloatArray(36)
+    /** 차(원점)에 가까운 가로등 12개를 차 좌표로. 모자라면 아주 먼 곳에 둔다. */
+    private fun nearestLamps(chunk: WorldChunk, model: FloatArray): FloatArray {
+        val h = chunk.lampHeads
+        val n = h.size / 3
+        val idx = IntArray(12) { -1 }; val dd = FloatArray(12) { Float.MAX_VALUE }
+        val cx = FloatArray(n); val cy = FloatArray(n); val cz = FloatArray(n)
+        for (i in 0 until n) {
+            val x = h[3 * i]; val y = h[3 * i + 1]; val z = h[3 * i + 2]
+            cx[i] = model[0] * x + model[4] * y + model[8] * z + model[12]
+            cy[i] = model[1] * x + model[5] * y + model[9] * z + model[13]
+            cz[i] = model[2] * x + model[6] * y + model[10] * z + model[14]
+            val d = (cx[i] - 15f) * (cx[i] - 15f) + cy[i] * cy[i]   // 차 조금 앞 기준
+            var k = 11
+            if (d >= dd[k]) continue
+            while (k > 0 && dd[k - 1] > d) { dd[k] = dd[k - 1]; idx[k] = idx[k - 1]; k-- }
+            dd[k] = d; idx[k] = i
+        }
+        for (k in 0 until 12) {
+            val i = idx[k]
+            if (i < 0) { lampBuf[3 * k] = 0f; lampBuf[3 * k + 1] = 0f; lampBuf[3 * k + 2] = -1e4f }
+            else { lampBuf[3 * k] = cx[i]; lampBuf[3 * k + 1] = cy[i]; lampBuf[3 * k + 2] = cz[i] }
+        }
+        return lampBuf
     }
 
     private fun shadowPass(model: FloatArray, f: Frame) {

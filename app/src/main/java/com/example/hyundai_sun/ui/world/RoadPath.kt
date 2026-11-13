@@ -18,7 +18,14 @@ class RoadPath private constructor(
     private val zs: DoubleArray,
     /** 우리 차도 가운데가 경로선에서 오른쪽(+)으로 떨어진 거리 (m). */
     private val offs: DoubleArray,
+    /** 로컬 미터 기준점 (위경도 → 로컬 변환용). */
+    private val lat0: Double = 0.0,
+    private val lon0: Double = 0.0,
+    private val kx: Double = 111320.0,
 ) {
+    /** 위경도 → 이 경로 조각의 로컬 미터 (x 동쪽, y 북쪽). 먼 랜드마크를 실제 자리에 세울 때. */
+    fun local(lat: Double, lon: Double): Pair<Double, Double> = (lon - lon0) * kx to (lat - lat0) * 111320.0
+
     val startM get() = along0
     val endM get() = along0 + step * (xs.size - 1)
 
@@ -89,7 +96,7 @@ class RoadPath private constructor(
             }
             val zs = DoubleArray(n) { elevation?.invoke(a0 + it * STEP_M) ?: 0.0 }
             val offs = DoubleArray(n) { offset?.invoke(a0 + it * STEP_M) ?: 0.0 }
-            return RoadPath(a0, STEP_M, xs, ys, zs, offs)
+            return RoadPath(a0, STEP_M, xs, ys, zs, offs, lat0, lon0, k)
         }
 
         /** centripetal Catmull-Rom, 구간 [i, i+1] 에서 t. */

@@ -9,6 +9,8 @@
     <uses-permission android:name="pleos.car.permission.CAR_DRIVE" />
     <!-- 스마트 글라스(스마트 비전 루프)·전동 블라인드 읽기/제어 -->
     <uses-permission android:name="pleos.car.permission.CAR_WINDOWS" />
+    <uses-permission android:name="pleos.car.permission.CAR_LIGHTS" />
+    <uses-permission android:name="pleos.car.permission.CONTROL_CAR_LIGHTS" />
     <uses-permission android:name="pleos.car.permission.CONTROL_CAR_WINDOWS" />
     <!-- 트렁크(뒷문) 읽기/제어 -->
     <uses-permission android:name="pleos.car.permission.CAR_DOORS" />

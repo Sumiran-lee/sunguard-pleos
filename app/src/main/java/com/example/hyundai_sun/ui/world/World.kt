@@ -45,6 +45,18 @@ internal class World {
         }
     }
 
+    /**
+     * 내비 카메라가 지하차도 안 시점으로 내려갈 정도 (0~1). 지하차도가 짧아서 입구 80 m 앞부터 내려가기 시작해 25 m 앞에서 다 내려가고,
+     * 출구 15 m 뒤부터 60 m 뒤까지 다시 올라온다.
+     */
+    fun tunnelView(distanceM: Double): Double {
+        val r = route ?: return 0.0
+        fun ss(e0: Double, e1: Double, x: Double): Double { val t = ((x - e0) / (e1 - e0)).coerceIn(0.0, 1.0); return t * t * (3 - 2 * t) }
+        var k = 0.0
+        for (t in r.tunnels) k = maxOf(k, ss(t.start - 80.0, t.start - 25.0, distanceM) * (1 - ss(t.endInclusive + 15.0, t.endInclusive + 60.0, distanceM)))
+        return k
+    }
+
     fun headingAt(distanceM: Double): Double = route?.positionAtDistance(distanceM)?.headingDeg ?: 0.0
 
     companion object { private const val TAG = "World" }

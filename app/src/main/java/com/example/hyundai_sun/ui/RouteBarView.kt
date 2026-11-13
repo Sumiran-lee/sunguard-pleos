@@ -108,10 +108,15 @@ class RouteBarView @JvmOverloads constructor(
                 val x0 = left + (s.startFraction * w).toFloat()
                 if (x0 > visible) return@forEach
                 val x1 = minOf(left + (s.endFraction * w).toFloat() + 0.8f, visible)
-                val on = if (nightMode) s.night && !s.lit && !s.tunnel else s.glare > 0f
+                // 낮: 햇빛 드는 구간은 옅게, 정면 눈부심은 진하게
+                val on = if (nightMode) s.night && !s.lit && !s.tunnel else s.glare > 0f || s.sunlit
                 if (!on) return@forEach
-                paint.color = if (nightMode) color(R.color.ivi_unlit) else color(R.color.ivi_sun)
-                paint.alpha = if (nightMode) 255 else (110 + 145 * s.glare).toInt().coerceAtMost(255)
+                paint.color = when {
+                    nightMode -> color(R.color.ivi_unlit)
+                    s.glare > 0f -> color(R.color.ivi_sun_direct)
+                    else -> color(R.color.ivi_sun)
+                }
+                paint.alpha = if (nightMode || s.glare > 0f) 255 else 140
                 canvas.drawRect(x0, glare.top, x1, glare.bottom, paint)
                 paint.alpha = 255
             }

@@ -151,6 +151,8 @@ class DrivingActivity : AppCompatActivity() {
     private var voice: VoiceGuide? = null
     /** 차에서만: 블라인드·스마트 비전 루프 제어. */
     private var shadeControl: com.example.hyundai_sun.vehicle.ShadeController? = null
+    /** 어두워지면 차 전조등·미등을 켠다 (차 SDK, 태블릿에서는 없음). */
+    private var lightControl: com.example.hyundai_sun.vehicle.LightController? = null
     private lateinit var roofPanel: com.example.hyundai_sun.ui.RoofPanelView
     /** 블라인드·비전 루프를 언제 움직일지 (와리가리 방지). */
     private val shadeScheduler = com.example.hyundai_sun.cabin.ShadeScheduler()
@@ -168,8 +170,9 @@ class DrivingActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
+            // 고정 속도(debug_speed_kmh)는 차량 시각 모드에서도 그대로 (일시정지만 따른다)
             val speed = debugSpeedMps?.takeIf { visualMode == null }
-                ?: VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
+                ?: VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) debugSpeedMps ?: VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
             if (visualMode != null && !visualPaused && distance < route.lengthM) visualClockMs += (now-lastFrame).coerceIn(0L,500L)
             distance = SpeedRoutePlayback.advance(distance, route.lengthM, speed, (now - lastFrame) / 1000.0, speed != null)
             lastFrame = now
@@ -262,6 +265,7 @@ class DrivingActivity : AppCompatActivity() {
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
             carSpeed = CarSpeedSource(this, localStore).also { it.start() }
             shadeControl = runCatching { com.example.hyundai_sun.vehicle.ShadeController(this).also { it.start() } }.getOrNull()
+            lightControl = runCatching { com.example.hyundai_sun.vehicle.LightController(this).also { it.start() } }.getOrNull()
         }
 
         // 작은 지도의 눈부심 표시: 전체 경로 분석은 무거워서 백그라운드
@@ -276,6 +280,7 @@ class DrivingActivity : AppCompatActivity() {
         scene = findViewById(R.id.scene)
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
+        navigationCar.smoothMotion = true
         navigationCar.lens = false // 주행 장면이 해를 따로 그린다: 차 그림 위에 두 번째 해를 얹지 않는다
         navigationCar.onRenderError = { scene.showVehicle = true; scene.overlayOnly = false; scene.invalidate() }
         // 3D 세계가 그려지면 2D 길은 숨기고 안내 표지만 겹친다. 세계가 없으면(터널·준비 전·실패) 예전 2D 화면 그대로.
@@ -387,7 +392,7 @@ class DrivingActivity : AppCompatActivity() {
         val vehicleScene = VehicleScene(paint = paint, interior = interior, camera = Camera.NAVIGATION,
             distanceM = distance, sunRelativeDeg = relative, sunElevationDeg = sun.elevationDeg, sunVisible = visible,
             plan = SunCareAdvisor.plan(geometry, sun, here.headingDeg, occupied, visible), cabin = s.moment.cabin, occupied = occupied)
-        val predictionSpeed = if (visualMode != null && visualPaused) VisualPlayback.plannedSpeed(route, distance) else speed
+        val predictionSpeed = if (visualMode != null && visualPaused) debugSpeedMps ?: VisualPlayback.plannedSpeed(route, distance) else speed
         val cueShades = visualMode?.manualShades ?: if (visualMode?.protection == true) vehicleScene.plan.shades else com.example.hyundai_sun.cabin.SunShades.NONE
         val cue = forecast!!.ambientCue(distance, clock, predictionSpeed, cueShades)
         // 3D 차의 루프·블라인드는 실제 차량에 보낸 차광 일정(ShadeScheduler → ShadeController)과 같게 그린다
@@ -395,6 +400,10 @@ class DrivingActivity : AppCompatActivity() {
             tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0,
             shadeOverride = com.example.hyundai_sun.ui.GrandeurTopView.toShades(shadePlan))
         visualMode?.drivingStatus = shadeLine(shadePlan) ?: "비전 루프 투명 · 블라인드 내림"
+        // 어두워지면(해 고도 2° 아래·터널) 차 전조등을 켜고, 3D 화면도 차가 알려 준 실제 상태로 그린다
+        lightControl?.update(sun.elevationDeg < 2.0 || here.inTunnel)
+        navigationCar.headlightsFromCar = lightControl?.lowBeamOn
+        visualMode?.renderer?.headlightsFromCar = lightControl?.lowBeamOn
         navigationCar.bind(visualScene.copy(road = true))
         // 3D 시각 모드가 떠 있으면 그쪽 렌더러만 세계를 만든다 (같은 덩어리를 두 번 만들지 않게)
         navigationCar.world(if (visualMode == null) route else null, roadside, distance, water)
@@ -864,6 +873,7 @@ class DrivingActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         shadeControl?.release()
+        lightControl?.release()
         relay?.stop()
         carSpeed?.release()
         voice?.release()

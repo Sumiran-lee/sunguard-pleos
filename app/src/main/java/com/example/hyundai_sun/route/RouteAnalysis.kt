@@ -24,6 +24,8 @@ data class RouteSample(
     /** 해가 진 뒤. */
     val night: Boolean,
     val lit: Boolean,
+    /** 해가 떠 있고 터널·건물·산에 가리지 않아 차에 햇빛이 드는지 (방향은 상관없음). */
+    val sunlit: Boolean = false,
 )
 
 /** 한 경로를 한 출발 시각으로 달렸을 때의 요약. */
@@ -48,10 +50,12 @@ data class RouteSummary(
     val glaringTunnelExits: Int = 0,
     /** 그런 출구 중 첫 번째를 지나는 때 (출발부터 초). */
     val firstGlaringExitS: Double? = null,
+    /** 차에 햇빛이 드는 시간 (터널·건물·산 그늘 제외, 방향 무관). */
+    val sunlitS: Double = 0.0,
 )
 
 /** 출발 시각 하나에 대한 눈부심 시간·소요 시간 (출발 시각 그래프의 막대 하나). */
-data class DepartureStat(val minuteOfDay: Int, val glareS: Double, val durationS: Double, val night: Boolean)
+data class DepartureStat(val minuteOfDay: Int, val glareS: Double, val durationS: Double, val night: Boolean, val sunlitS: Double = 0.0)
 
 object RouteAnalysis {
 
@@ -66,6 +70,7 @@ object RouteAnalysis {
         val drive = timed ?: route
         val list = ArrayList<RouteSample>(samples)
         var glareS = 0.0
+        var sunlitS = 0.0
         var unlitS = 0.0
         var daylight = false
         val seatSun = geometry.seats.associateWith { 0.0 }.toMutableMap()
@@ -86,9 +91,12 @@ object RouteAnalysis {
             val night = !sun.isUp
             val lit = drive.isLit(position.distanceM)
             var glare = 0f
+            var sunlit = false
             if (!night) {
                 daylight = true
                 if (!position.inTunnel && !drive.isTerrainShaded(position.distanceM, sun)) {
+                    sunlit = true
+                    sunlitS += dt
                     val cabin = CabinSunModel.evaluate(geometry, sun, position.headingDeg)
                     cabin.seats.forEach { (seat, s) ->
                         if (s.exposure == SunExposure.GLARE || s.exposure == SunExposure.DIRECT) seatSun[seat] = seatSun.getValue(seat) + dt
@@ -118,10 +126,10 @@ object RouteAnalysis {
                 if (longest == null || run.length > longest.length) longest = run
                 run = null
             }
-            list += RouteSample(a, b, traffic(route, timed, a, b), position.inTunnel, glare, night, lit)
+            list += RouteSample(a, b, traffic(route, timed, a, b), position.inTunnel, glare, night, lit, sunlit)
         }
         if (run != null && (longest == null || run.length > longest.length)) longest = run
-        return RouteSummary(drive, list, drive.durationS, glareS, unlitS, daylight, seatSun, rightS, leftS, longest, exits, firstExit)
+        return RouteSummary(drive, list, drive.durationS, glareS, unlitS, daylight, seatSun, rightS, leftS, longest, exits, firstExit, sunlitS)
     }
 
     /** 하루 동안 15분 간격으로 출발했을 때의 눈부심 시간. 정체 없는 시간으로 계산한다. */
@@ -132,7 +140,7 @@ object RouteAnalysis {
             val departure = start.plusMinutes(minute.toLong())
             val summary = summarize(route, null, geometry, departure, CHART_SAMPLES)
             val sun = SolarCalculator.position(departure.toInstant(), origin.latitude, origin.longitude)
-            DepartureStat(minute, summary.glareS, summary.durationS, !sun.isUp)
+            DepartureStat(minute, summary.glareS, summary.durationS, !sun.isUp, summary.sunlitS)
         }
     }
 

@@ -20,6 +20,8 @@ class NavMap(
     val buildings: List<Footprint>,
     val labels: List<Label>,
     private val speed: List<Triple<Double, Double, Int>>,
+    /** 도심 일반도로 경로: 반대 방향 차도·교차 도로도 실제 선형으로 그린다. */
+    val city: Boolean = false,
 ) {
     enum class Kind { MAJOR, LINK, ARTERIAL, LOCAL, STREET, CYCLE, RAIL }
 
@@ -127,8 +129,8 @@ class NavMap(
             } ?: emptyList()
             val lamps = o.optJSONArray("lamps")?.let { a -> (0 until a.length()).map { val r = a.getJSONArray(it); doubleArrayOf(r.getDouble(0), r.getDouble(1)) } } ?: emptyList()
             val bridges = o.optJSONArray("bridges")?.let { a -> (0 until a.length()).map { val r = a.getJSONArray(it); r.getDouble(0)..r.getDouble(1) } } ?: emptyList()
-            val map = NavMap(elevA, elevZ, offA, offV, roads.sortedBy { it.aMin }, areas, buildings.sortedBy { it.aMin }, labels, ranges("maxspeed"))
-            return RoadsideData(o.optString("source"), o.optString("fetched"), lamps, exits, bridges, ranges("lanes"), emptyList(), map)
+            val map = NavMap(elevA, elevZ, offA, offV, roads.sortedBy { it.aMin }, areas, buildings.sortedBy { it.aMin }, labels, ranges("maxspeed"), o.optBoolean("city"))
+            return RoadsideData(o.optString("source"), o.optString("fetched"), lamps, exits, bridges, ranges("lanes"), ranges("oppLanes"), map)
         }
     }
 }
