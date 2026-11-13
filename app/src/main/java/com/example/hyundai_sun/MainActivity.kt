@@ -380,6 +380,8 @@ class MainActivity : AppCompatActivity() {
         departurePanel = findViewById(R.id.departurePanel)
         dateText = findViewById(R.id.dateText)
         departureText = findViewById(R.id.departureText)
+        // 숨은 시연 설정: 새 메인 화면은 시각을 숨기므로 "출발 시각"을 길게 눌러 연다
+        departureText.setOnLongClickListener { showDemoSunDialog(); true }
         trafficBadge = findViewById(R.id.trafficBadge)
         arrivalText = findViewById(R.id.arrivalText)
         chartCaption = findViewById(R.id.chartCaption)
