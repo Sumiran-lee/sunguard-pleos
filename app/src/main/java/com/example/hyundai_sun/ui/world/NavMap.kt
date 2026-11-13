@@ -20,6 +20,10 @@ class NavMap(
     val buildings: List<Footprint>,
     val labels: List<Label>,
     private val speed: List<Triple<Double, Double, Int>>,
+    /** 산악 고속도로(navmap_osm.py --terrain): 도로 높이는 지형 자료를 따르고, 숲·산 터널을 그린다. */
+    val mountain: Boolean = false,
+    /** 왕복 2차로 지방도(navmap_osm.py --local): 중앙분리대 없이 가운데 노란 겹선, 반대 차로를 함께 그린다. */
+    val local: Boolean = false,
 ) {
     enum class Kind { MAJOR, LINK, ARTERIAL, LOCAL, STREET, CYCLE, RAIL }
 
@@ -127,7 +131,8 @@ class NavMap(
             } ?: emptyList()
             val lamps = o.optJSONArray("lamps")?.let { a -> (0 until a.length()).map { val r = a.getJSONArray(it); doubleArrayOf(r.getDouble(0), r.getDouble(1)) } } ?: emptyList()
             val bridges = o.optJSONArray("bridges")?.let { a -> (0 until a.length()).map { val r = a.getJSONArray(it); r.getDouble(0)..r.getDouble(1) } } ?: emptyList()
-            val map = NavMap(elevA, elevZ, offA, offV, roads.sortedBy { it.aMin }, areas, buildings.sortedBy { it.aMin }, labels, ranges("maxspeed"))
+            val map = NavMap(elevA, elevZ, offA, offV, roads.sortedBy { it.aMin }, areas, buildings.sortedBy { it.aMin }, labels, ranges("maxspeed"),
+                mountain = o.optString("style").startsWith("mountain"), local = o.optString("style").endsWith("_local"))
             return RoadsideData(o.optString("source"), o.optString("fetched"), lamps, exits, bridges, ranges("lanes"), emptyList(), map)
         }
     }

@@ -393,7 +393,7 @@ class MainActivity : AppCompatActivity() {
         }
         playButton.applyPressEffect()
         playButton.setOnClickListener { setPlaying(!playing) }
-        barCaption.text = "위 교통 · 아래 눈부심"
+        barCaption.text = "위 교통 · 아래 햇빛 (진하면 정면 눈부심)"
 
         routeMap.onTapped = { setMapBig(true) }
         routeMap.onScrub = { fraction ->
@@ -608,7 +608,7 @@ class MainActivity : AppCompatActivity() {
         playBar.setProgress(progress)
         startLabel.text = "${departure.format(TIME)} ${route.startName}"
         endLabel.text = "${route.endName} ${arrival.format(TIME)}"
-        barCaption.text = if (speedDriving) "속도로 경로 이동 · GPS 위치 아님" else "위 교통 · 아래 눈부심"
+        barCaption.text = if (speedDriving) "속도로 경로 이동 · GPS 위치 아님" else "위 교통 · 아래 햇빛 (진하면 정면 눈부심)"
         renderLegend()
 
         // 출발 시각 패널
@@ -618,7 +618,7 @@ class MainActivity : AppCompatActivity() {
         renderBadge(profiles[routeIndex], liveTraffic(route, departure) != null)
         val originTimes = SolarCalculator.times(date, zone, drive.nodes[0].latitude, drive.nodes[0].longitude)
         arrivalText.text = "${arrival.format(TIME)} 도착"
-        chartCaption.text = "출발 시각별 눈부심 · ${route.name} · ${season(date)} · 일출 ${originTimes.sunrise?.format(TIME) ?: "-"} 일몰 ${originTimes.sunset?.format(TIME) ?: "-"}"
+        chartCaption.text = "출발 시각별 햇빛 (진하면 눈부심) · ${route.name} · ${season(date)} · 일출 ${originTimes.sunrise?.format(TIME) ?: "-"} 일몰 ${originTimes.sunset?.format(TIME) ?: "-"}"
         val nowMinute = ZonedDateTime.now(zone).let { if (it.toLocalDate() == date) it.hour * 60 + it.minute else null }
         departureChart.setMinute(departureMinute / 15 * 15, nowMinute)
 
@@ -811,7 +811,7 @@ class MainActivity : AppCompatActivity() {
         mark("●", R.color.ivi_traffic_slow, "서행")
         mark("●", R.color.ivi_traffic_delay, "지체")
         mark("●", R.color.ivi_traffic_jam, "정체")
-        mark("━", R.color.ivi_sun, "눈부심")
+        mark("━", R.color.ivi_sun, "햇빛 · 진하면 눈부심")
         mark("▬", R.color.ivi_tunnel_casing, "터널")
         legendText.text = text
     }
@@ -1503,7 +1503,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         // 방향이 겹치지 않게 네 구간: 도심 동쪽, 장거리 서쪽, 장거리 동쪽, 장거리 남쪽
-        val TRIP_ORDER = listOf("yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
+        val TRIP_ORDER = listOf("daegwallyeong_hoenggye", "gangneung_hoenggye", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
         const val SPEED_PERMISSION = "android.car.permission.CAR_SPEED"
         const val TRAFFIC_KEY = "traffic." // 릴레이 키: traffic.<경로 id>
         const val TICK_MS = 15_000L

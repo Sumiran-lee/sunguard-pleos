@@ -183,6 +183,7 @@ internal class WorldRenderer {
         GLES20.glUniform1f(u("uSunI"), f.sunIntensity)
         GLES20.glUniform1f(u("uShadowOn"), if (shadows) 1f else 0f)
         GLES20.glUniform1f(u("uTexel"), 1f / SHADOW_SIZE)
+        GLES20.glUniform1f(u("uZBase"), f.chunk.path.pose(f.distanceM).z.toFloat())
         GLES20.glUniform1f(u("uTime"), ((SystemClock.uptimeMillis() - startMs) % 600000L) / 1000f)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textures[0])
@@ -243,9 +244,19 @@ internal class WorldRenderer {
     private var navigation = false
 
     private fun drawBatches() {
+        GLES20.glUniform1f(u("uStyle"), (uploaded?.style ?: 0).toFloat())
+        // 지형 무늬 좌표: 덩어리 원점의 실제 위치(동·북 미터)를 4 km 격자에 맞춰 뺀 값. 덩어리를 새로 만들어도 무늬가 제자리
+        val ch = uploaded
+        if (ch != null && ch.worldUv) {
+            val gx = ch.path.anchorLon * 111320.0 * WORLD_COS
+            val gy = ch.path.anchorLat * 111320.0
+            val bx = kotlin.math.floor(gx / 4096.0) * 4096.0; val by = kotlin.math.floor(gy / 4096.0) * 4096.0
+            GLES20.glUniform2f(u("uWorldOff"), (gx - bx).toFloat(), (gy - by).toFloat())
+            GLES20.glUniform1f(u("uWorldUv"), 1f)
+        } else GLES20.glUniform1f(u("uWorldUv"), 0f)
         for (i in intArrayOf(0, 1, 2, 5)) {
             if (counts[i] == 0) continue
-            GLES20.glUniform1f(u("uFade"), if (i == 5 && navigation) 1f else 0f)
+            GLES20.glUniform1f(u("uFade"), if (!navigation) 0f else if (i == 5) 1f else if (i <= 1) 2f else 0f)
             bind(i, aPos, aNrm, aUv, aMat)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, counts[i])
         }
@@ -324,3 +335,6 @@ internal class WorldRenderer {
         }
     }
 }
+
+/** 무늬 좌표용 고정 경도 축척 (한반도 가운데 위도 37.5°). 덩어리 원점마다 달라지지 않게. */
+private val WORLD_COS = kotlin.math.cos(Math.toRadians(37.5))

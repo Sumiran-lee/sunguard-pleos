@@ -407,7 +407,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 wr.draw(WorldRenderer.Frame(chunk, s.distanceM, world.headingAt(s.distanceM), vp, farViewProjection(rig, w, h, inset),
                     floatArrayOf(rig.eye.x.toFloat(), rig.eye.y.toFloat(), rig.eye.z.toFloat()),
                     floatArrayOf(rig.target.x.toFloat(), rig.target.y.toFloat(), rig.target.z.toFloat()), sun, look.sunIntensity,
-                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION, w, h))
+                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION && !chunk.nearBore(s.distanceM), w, h))
                 GLES20.glUseProgram(program)
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture[0])
@@ -431,7 +431,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 bindPart(floorIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, floor.vertexCount)
             }
-            if (!transparent && s.road && s.inTunnel) {
+            // 산 터널은 세계에 실제 아치형 터널을 만들었으니 차 주변 기본 터널 통은 그리지 않는다
+            if (!transparent && s.road && s.inTunnel && chunk?.inBore(s.distanceM) != true) {
                 GLES20.glUniform1f(u("uKind"), GrandeurShader.TUNNEL)
                 bindPart(tunnelIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, GrandeurModel.tunnel.vertexCount)
@@ -617,7 +618,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             val r = (inset.right / w).coerceIn(0.0, 0.6)
             val b = (inset.bottom / h).coerceIn(0.0, 0.6)
             val free = (w / h) * (1 - l - r) / (1 - t - b)
-            val rig = Rig(Vec3(-19.0, 0.0, 11.5), Vec3(32.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 52.0, near = 0.3, far = 420.0)
+            // 산 터널: 높은 내비 시점은 터널 천장 위라 굴이 안 보인다. 터널 안(천장 아래)으로 카메라를 내린다
+            val k = world.chunk?.boreBlend(s.distanceM) ?: 0.0
+            fun mix(x: Double, y: Double) = x + (y - x) * k
+            val rig = Rig(Vec3(mix(-19.0, -12.5), 0.0, mix(11.5, 4.4)), Vec3(mix(32.0, 40.0), 0.0, mix(0.0, 1.6)), Vec3(0.0, 0.0, 1.0), mix(52.0, 62.0), near = 0.3, far = 420.0)
             return rig to Mat4.multiply(CameraRig.frame(l, t, r, b), rig.viewProjection(free))
         }
 

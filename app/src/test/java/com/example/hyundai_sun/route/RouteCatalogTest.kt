@@ -12,7 +12,7 @@ class RouteCatalogTest {
     @Test
     fun everyTripOffersAlternatives() {
         val trips = routes.groupBy { it.trip }
-        assertEquals(setOf("yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon"), trips.keys)
+        assertEquals(setOf("yeouido_jamsil", "gangneung_incheon", "gangneung_hoenggye", "daegwallyeong_hoenggye", "seoul_gangneung", "seoul_daejeon"), trips.keys)
         trips.forEach { (trip, list) -> assertTrue("$trip 대안 경로", list.size >= 2) }
     }
 

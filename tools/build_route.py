@@ -33,6 +33,9 @@ POHANG = (129.3000, 36.0000)
 GANGNEUNG_EAST = (128.8700, 37.7600)
 IKSAN = (127.0000, 35.9500)
 INCHEON_SEOCHANG = (126.7450, 37.4300)
+GANGNEUNG_IC = (128.8617, 37.7458)     # 강릉IC 앞 경강로
+HOENGGYE = (128.6959, 37.6862)         # 횡계 대관령IC 앞 회전교차로
+OLD_DAEGWALLYEONG = (128.8250, 37.7155)  # 옛 영동고속도로(지방도 456호선) 들머리
 
 ROUTES = [
     {
@@ -199,6 +202,27 @@ ROUTES = [
         "end_name": "인천",
         "description": "영동고속도로를 끝까지 타는 길. 조금 멀지만 용인 쪽으로 남서진해 늦은 오후 눈부심이 줄 때가 있다.",
         "waypoints": [GANGNEUNG_EAST, (128.1001, 37.4473), (127.2000, 37.2450), INCHEON_SEOCHANG],
+    },
+    # 짧은 시연: 대관령. 시간은 거의 같은데 한쪽은 터널마다 해 방향이 바뀌고, 한쪽은 굽은 고갯길에서 해가 좌우로 오간다.
+    {
+        "id": "gangneung_hoenggye_yeongdong",
+        "trip": "gangneung_hoenggye",
+        "name": "영동고속도로",
+        "direction": "강릉 → 횡계",
+        "start_name": "강릉",
+        "end_name": "횡계",
+        "description": "대관령 터널들을 지나는 고속도로. 터널을 지날 때마다 남동에서 남, 다시 북서로 방향이 바뀌어 해가 오른쪽·정면·왼쪽으로 옮겨 간다.",
+        "waypoints": [GANGNEUNG_IC, HOENGGYE],
+    },
+    {
+        "id": "gangneung_hoenggye_old_road",
+        "trip": "gangneung_hoenggye",
+        "name": "옛 대관령길 (지방도 456호선)",
+        "direction": "강릉 → 횡계",
+        "start_name": "강릉",
+        "end_name": "횡계",
+        "description": "터널 없이 대관령을 굽이굽이 넘는 옛 영동고속도로. 굽은 길마다 해가 좌우로 오간다.",
+        "waypoints": [GANGNEUNG_IC, OLD_DAEGWALLYEONG, HOENGGYE],
     },
     # 출근 동쪽: 퇴근길(잠실 → 여의도)을 거꾸로 달린다. 길찾기 서버가 섞어 내는 길 대신 같은 도로를 반대로 쓴다.
     {

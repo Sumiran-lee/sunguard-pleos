@@ -105,19 +105,28 @@ class DepartureChartView @JvmOverloads constructor(
         val top = chartTop
         val bottom = chartBottom
         val step = w / 96f
-        val maxGlare = maxOf(20 * 60.0, stats.maxOfOrNull { it.glareS } ?: 0.0)
+        // 높이 = 주행 시간 중 햇빛 받는 시간 (꽉 차면 내내 햇빛). 짧은 경로도 막대가 보이게 주행 시간 기준으로 잰다.
+        val maxGlare = maxOf(60.0, stats.maxOfOrNull { maxOf(it.durationS, it.sunlitS, it.glareS) } ?: 0.0)
+        val full = bottom - top - dp(4f)
 
         stats.forEachIndexed { i, s ->
             val x = left + i * step
             if (s.night) canvas.drawRect(x, top - dp(6f), x + step + 0.5f, bottom, night)
         }
         stats.forEachIndexed { i, s ->
-            if (s.glareS <= 0) return@forEachIndexed
-            val h = ((s.glareS / maxGlare) * (bottom - top - dp(4f)) * grow).toFloat()
             val x = left + i * step
-            bar.alpha = (120 + 135 * (s.glareS / maxGlare)).toInt().coerceAtMost(255)
-            rect.set(x + step * 0.15f, bottom - h, x + step * 0.85f, bottom)
-            canvas.drawRoundRect(rect, step * 0.3f, step * 0.3f, bar)
+            if (s.sunlitS > 0) {
+                val h = ((s.sunlitS / maxGlare) * full * grow).toFloat()
+                bar.alpha = 95
+                rect.set(x + step * 0.15f, bottom - h, x + step * 0.85f, bottom)
+                canvas.drawRoundRect(rect, step * 0.3f, step * 0.3f, bar)
+            }
+            if (s.glareS > 0) {
+                val h = ((s.glareS / maxGlare) * full * grow).toFloat()
+                bar.alpha = 255
+                rect.set(x + step * 0.15f, bottom - h, x + step * 0.85f, bottom)
+                canvas.drawRoundRect(rect, step * 0.3f, step * 0.3f, bar)
+            }
         }
         canvas.drawLine(left, bottom, left + w, bottom, base)
         listOf(0, 6, 12, 18, 24).forEach { h ->

@@ -16,6 +16,9 @@ varying vec3 vP;
 varying vec3 vN;
 varying vec2 vUv;
 varying float vMat;
+uniform vec2 uWorldOff;
+varying vec2 vW;
+varying vec3 vNl;
 void main() {
     vec4 p = uModel * vec4(aPos, 1.0);
     if (aMat > 15.5 && aMat < 16.5) p.xyz += uCamRight * aNrm.x + vec3(0.0, 0.0, aNrm.y);
@@ -27,6 +30,8 @@ void main() {
     vN = ((aMat > 15.5 && aMat < 17.5) || (aMat > 20.5 && aMat < 21.5)) ? vec3(0.0, 0.0, 1.0) : mat3(uModel) * aNrm;
     vP = p.xyz;
     vUv = aUv;
+    vW = aPos.xy + uWorldOff;
+    vNl = aNrm;
     vMat = aMat;
     gl_Position = uVp * p;
 }
@@ -45,8 +50,13 @@ uniform sampler2D uAtlas;
 uniform sampler2D uShadow;
 uniform sampler2D uFoliage;
 uniform float uFade;
+uniform float uStyle;
+uniform float uZBase;
 varying vec3 vP;
 varying vec3 vN;
+varying vec2 vW;
+varying vec3 vNl;
+uniform float uWorldUv;
 varying vec2 vUv;
 varying float vMat;
 
@@ -96,7 +106,12 @@ float shadow(vec3 n, float ndl) {
 void main() {
     vec3 n = normalize(vN);
     vec3 v = normalize(uEye - vP);
-    if (uFade > 0.5) {
+    if (uFade > 1.5) {
+        // 내비 시점: 고갯길 급커브에서 차 뒤 카메라가 산비탈 속에 들어가면 카메라 가까이 카메라 높이까지 솟은 땅·나무는 비운다
+        float mm = vMat;
+        bool natural = mm < 2.5 || (mm > 7.5 && mm < 9.5) || (mm > 15.5 && mm < 17.5);
+        if (natural && length(vP - uEye) < 30.0 && vP.z > uEye.z - 2.5) discard;
+    } else if (uFade > 0.5) {
         // 내비 시점: 카메라 가까이(차 주변) 머리 위 다리·고가는 망사처럼 비워 차와 길이 보이게 (그림자는 그대로)
         float near = 1.0 - smoothstep(75.0, 120.0, length(vP - uEye));
         vec2 c = floor(mod(gl_FragCoord.xy, 4.0));
@@ -105,14 +120,29 @@ void main() {
     }
     if (dot(n, v) < 0.0) n = -n;
     float m = vMat;
+    // 맨 지형 시안: 길가 절개·성토 비탈도 같은 산 질감으로 (회색 판이 따로 놀지 않게)
+    if (uStyle > 6.5 && m > 0.5 && m < 2.5) m = 0.0;
     vec3 albedo;
     float spec = 0.0;
     float shin = 16.0;
     float emit = 0.0;
     float translucent = 0.0;
     float dist = length(vP - uEye);
+    if (m > 15.5 && m < 17.5) {
+        // 먼 나무는 거리에 따라 점점 나타난다 (덩어리를 새로 만들 때 한꺼번에 생기거나 사라지지 않게)
+        float far = smoothstep(1050.0, 1350.0, dist);
+        // 화면 픽셀마다 무작위 문턱 (규칙 격자 디더는 세로 줄무늬처럼 보인다)
+        if (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) < far) discard;
+    }
     vec3 haze = vec3(0.70, 0.78, 0.94);
     vec3 zenith = vec3(0.22, 0.38, 0.78);
+    if (m > 24.5 && m < 25.5) {
+        // 먼 산 능선: 겹겹이 푸르스름하게 옅어지는 실루엣 (가까운 고리가 더 진하고, 아래로 갈수록 안개에 묻힌다)
+        vec3 deep = mix(vec3(0.22, 0.30, 0.36), vec3(0.36, 0.44, 0.54), vUv.x);
+        vec3 c = mix(haze, deep, smoothstep(0.0, 0.85, vUv.y) * (0.85 - 0.2 * vUv.x));
+        gl_FragColor = vec4(tonemap(c * mix(0.75, 1.0, uSunI)), 1.0);
+        return;
+    }
     if (m < 0.5) {
         // 자연 지형: 풀·낙엽 바닥, 가파르면 바위, 멀면 숲 지붕색
         float n1 = fbm(vUv * 0.05);
@@ -130,6 +160,114 @@ void main() {
         vec3 urban = mix(vec3(0.16, 0.165, 0.16), vec3(0.24, 0.24, 0.23), n2) * (0.9 + 0.15 * n3);
         float patchy = smoothstep(0.45, 0.75, fbm(vUv * 0.03 + 11.0));
         albedo = mix(albedo, urban, paved * (1.0 - 0.55 * patchy));
+        if (uStyle > 6.5 && paved < 0.01) {
+            // H·I 실사 지형: 가파르면 푸르스름한 회색 암반, 완만하면 노란빛 초록 풀·이끼, 비탈 따라 흘러내린 침식 줄기,
+            // 잔 요철(가짜 범프)로 능선·골짜기 명암을 또렷하게. 무늬는 도로 기준 (진행, 가로) + 실제 높이로 고정
+            float off = smoothstep(10.0, 26.0, abs(vUv.y));
+            float fine = 1.0 - smoothstep(250.0, 900.0, dist);
+            float wz = vP.z + uZBase;
+            vec3 n0 = n;
+            float slope = 1.0 - n0.z;
+            // 절벽처럼 가파른 면은 (진행, 가로) 좌표가 위아래로 같아 무늬가 세로로 늘어진다: 높이를 섞는다
+            // 굽은 고갯길(uWorldUv): (진행, 가로) 좌표는 커브마다 접혀 무늬가 늘어진다 → 실제 위치(동, 북) 좌표
+            bool wuv = uWorldUv > 0.5;
+            vec2 T = wuv ? vW : vUv;
+            vec2 tuv = T + vec2(wz, -wz) * 0.8 * smoothstep(0.30, 0.80, slope);
+            // 내리막 방향 → 무늬 좌표 축. 도로 좌표: 차 x 앞 = 진행, y 왼쪽 = -가로 / 실제 좌표: 꼭짓점 법선 (동, 북)
+            vec2 down = wuv ? vec2(-vNl.x, -vNl.y) : vec2(-n0.x, n0.y);
+            float dl = length(down);
+            down = dl > 1e-4 ? down / dl : vec2(1.0, 0.0);
+            // 줄기 방향을 픽셀마다 돌리면 소용돌이처럼 번진다: 두 고정 방향 무늬를 내리막 방향 비율로 섞는다
+            float wA = down.x * down.x;
+            vec2 qa = vec2(T.y * 0.22, T.x * 0.018 + wz * 0.01);
+            vec2 qb = vec2(T.x * 0.22, T.y * 0.018 + wz * 0.01);
+            float slopeK = smoothstep(0.02, 0.10, slope);
+            float streak = mix(fbm(qb), fbm(qa), wA) * slopeK;
+            float lines = smoothstep(0.52, 0.72, mix(fbm(qb * vec2(2.3, 1.0) + 5.0), fbm(qa * vec2(2.3, 1.0) + 5.0), wA)) * smoothstep(0.03, 0.12, slope);
+            float big = fbm(tuv * 0.012 + 3.0);
+            float mid = fbm(tuv * 0.06);
+            // 잔 요철: 두 크기 (가까울수록 또렷)
+            float h0 = fbm(tuv * 0.09);
+            float hx = fbm(tuv * 0.09 + vec2(0.15, 0.0)) - h0;
+            float hy = fbm(tuv * 0.09 + vec2(0.0, 0.15)) - h0;
+            float k0 = vnoise(tuv * 0.5);
+            float kx = vnoise(tuv * 0.5 + vec2(0.2, 0.0)) - k0;
+            float ky = vnoise(tuv * 0.5 + vec2(0.0, 0.2)) - k0;
+            n = normalize(n + (vec3(hx, -hy, 0.0) * 9.0 + vec3(kx, -ky, 0.0) * 3.0 * fine) * off);
+            // 이 산들은 비탈이 20~35° (slope 0.06~0.18): 그 범위에서 바위가 드러나게
+            // 바위: 가파르고 볼록 솟은 곳(요철 높은 곳)에만, 가장자리는 또렷하게
+            float rockIdx = slope * 2.4 + 0.40 * (big - 0.5) + 0.30 * (mid - 0.5) + 0.20 * (streak - 0.5)
+                + 0.25 * (h0 - 0.5) + 0.12 * smoothstep(600.0, 1000.0, wz);
+            float rockAmt = smoothstep(0.50, 0.58, rockIdx);
+            float rim = smoothstep(0.44, 0.50, rockIdx) * (1.0 - rockAmt);             // 바위 둘레 흙·자갈
+            // 풀밭: 큰 얼룩(수백 m)으로 노란빛 초원 ↔ 짙은 초록, 잔결은 약하게 (카펫처럼 자글거리지 않게)
+            float meadow = fbm(T * 0.004 + 9.0);
+            vec3 grassLo = mix(vec3(0.15, 0.18, 0.055), vec3(0.085, 0.13, 0.04), smoothstep(0.35, 0.65, meadow));
+            vec3 grassHi = vec3(0.045, 0.085, 0.035);                                  // 비탈 이끼 초록
+            vec3 grass = mix(grassLo, grassHi, smoothstep(0.03, 0.16, slope) * 0.7) * (0.92 + 0.12 * k0 * fine);
+            // 해를 받는 비탈은 따뜻하게, 그늘 비탈은 푸르게
+            float sunF = clamp(dot(n0, uSun), 0.0, 1.0);
+            grass *= mix(vec3(0.88, 0.96, 1.08), vec3(1.06, 1.02, 0.90), sunF);
+            grass = mix(grass, vec3(0.08, 0.115, 0.105), lines * 0.6);                 // 흘러내린 침식 줄기(푸르스름)
+            vec3 rock = mix(vec3(0.20, 0.22, 0.25), vec3(0.34, 0.36, 0.38), streak);
+            rock *= 0.72 + 0.28 * smoothstep(0.30, 0.62, fbm(tuv * 0.22 + 2.0));       // 갈라진 틈 그늘
+            rock = mix(rock, grassHi, smoothstep(0.66, 0.82, mid) * 0.55);              // 바위 틈 이끼
+            vec3 terr = mix(grass, vec3(0.16, 0.15, 0.12), rim * 0.5);
+            terr = mix(terr, rock, rockAmt);
+            albedo = mix(albedo, terr, off);
+            spec = 0.05 * rockAmt; shin = 20.0;
+        } else if (uStyle > 3.5 && paved < 0.01) {
+            // 실사 시안: 산비탈 전체가 나무 꼭대기로 빽빽이 덮인 숲 지붕. 큰 얼룩(100 m 남짓)으로 상록수·활엽수 군락이 갈리고,
+            // 작은 무늬(3 m)는 나무 한 그루씩의 수관 (가까울수록 또렷, 멀면 고르게 — 깜빡이지 않게)
+            float off = smoothstep(12.0, 30.0, abs(vUv.y));
+            float fine = 1.0 - smoothstep(180.0, 650.0, dist);
+            float macro = fbm(vUv * 0.009 + 7.0);
+            float cr = vnoise(vUv * 0.33);
+            float cr2 = vnoise(vUv * 0.9 + 4.0);
+            float bx = vnoise(vUv * 0.33 + vec2(0.25, 0.0)) - cr;
+            float by = vnoise(vUv * 0.33 + vec2(0.0, 0.25)) - cr;
+            n = normalize(n + vec3(bx, by, 0.0) * 3.0 * off * fine);
+            vec3 ever; vec3 decid;
+            if (uStyle < 4.5) {        // E 늦가을 대관령: 잎 진 활엽수(회갈색 가지) + 소나무·잣나무·낙엽송
+                ever = vec3(0.028, 0.050, 0.026);
+                decid = mix(vec3(0.115, 0.095, 0.075), vec3(0.16, 0.12, 0.07), cr2);
+            } else if (uStyle < 5.5) { // F 한여름: 짙은 침엽수 + 밝은 활엽수
+                ever = vec3(0.022, 0.048, 0.022);
+                decid = mix(vec3(0.060, 0.110, 0.035), vec3(0.090, 0.140, 0.045), cr2);
+            } else {                   // G 단풍 절정: 붉은·주황·노란 군락 + 상록수
+                ever = vec3(0.030, 0.055, 0.028);
+                decid = mix(mix(vec3(0.26, 0.06, 0.025), vec3(0.32, 0.15, 0.03), cr2), vec3(0.30, 0.24, 0.05), smoothstep(0.55, 0.8, macro));
+            }
+            float evergreen = smoothstep(0.40, 0.60, macro + 0.18 * (cr2 - 0.5) * fine);
+            vec3 can = mix(decid, ever, evergreen);
+            can *= mix(1.0, 0.70 + 0.55 * cr, fine);   // 수관 사이 그늘·꼭대기 밝음
+            float rocky = smoothstep(0.80, 0.55, n.z);
+            albedo = mix(albedo, can, off * (1.0 - rocky * 0.6));
+        } else if (uStyle > 0.5 && paved < 0.01) {
+            // 산 꾸밈 시안: 도로에서 떨어진 땅은 풀밭 대신 숲 바닥·숲 지붕 (나무 사이 맨땅이 '탈모'처럼 보이지 않게)
+            float off = smoothstep(12.0, 30.0, abs(vUv.y));
+            vec3 floorC;
+            if (uStyle < 1.5) {
+                floorC = mix(vec3(0.035, 0.065, 0.028), vec3(0.07, 0.10, 0.04), n2) * (0.85 + 0.3 * n3);
+            } else if (uStyle < 2.5) {
+                // 늦가을: 낙엽 깔린 갈색 바닥에 상록수 짙은 초록 얼룩
+                vec3 leaves = mix(vec3(0.11, 0.075, 0.04), vec3(0.16, 0.11, 0.05), n2) * (0.85 + 0.3 * n3);
+                vec3 ever = vec3(0.035, 0.06, 0.03);
+                floorC = mix(leaves, ever, smoothstep(0.45, 0.65, fbm(vUv * 0.04 + 3.0)));
+            } else {
+                // 숲 지붕: 나무 꼭대기가 빽빽이 맞붙은 울퉁불퉁한 초록 (가짜 범프로 그늘)
+                float c1 = fbm(vUv * 0.11);
+                float c2 = vnoise(vUv * 0.42);
+                float bx = vnoise(vUv * 0.42 + vec2(0.3, 0.0)) - c2;
+                float by = vnoise(vUv * 0.42 + vec2(0.0, 0.3)) - c2;
+                n = normalize(n + vec3(bx, by, 0.0) * 2.2 * off);
+                floorC = mix(vec3(0.025, 0.05, 0.022), vec3(0.085, 0.13, 0.05), 0.55 * c1 + 0.45 * c2);
+            }
+            float rocky = smoothstep(0.80, 0.55, n.z);
+            albedo = mix(albedo, floorC, off * (1.0 - rocky));
+        }
+        // 아주 먼 산(능선 고리 2.6 km 너머): 잔무늬가 화면 픽셀보다 잘아 세로 빗금처럼 깜빡이므로 고른 숲 색으로
+        if (uStyle < 3.5) albedo = mix(albedo, vec3(0.065, 0.10, 0.045), smoothstep(1300.0, 2000.0, dist));
     } else if (m < 1.5) {
         // 절개면: 암반·숏크리트 — 가로 층리, 얼룩, 식생 패치, 요철(가짜 범프)
         vec2 q = vec2(vUv.x * 0.35, vP.z * 0.9);
@@ -225,6 +363,18 @@ void main() {
         c *= mix(vec3(0.85, 1.0, 0.75), vec3(1.15, 1.05, 1.0), var);
         float gray = dot(c, vec3(0.3, 0.5, 0.2));
         c = mix(vec3(gray), c, 0.6) * 0.75;  // 채도·밝기를 낮춰 장난감 같은 초록을 피한다
+        if (uStyle > 3.5 && uStyle < 6.5 && vUv.y > 0.5) {
+            // 실사 시안의 활엽수 카드: 숲 지붕 색과 맞춘다
+            float g2 = dot(c, vec3(0.3, 0.5, 0.2));
+            if (uStyle < 4.5) c = g2 * vec3(1.25, 1.0, 0.75);                       // 잎 진 회갈색
+            else if (uStyle > 5.5) c = g2 * mix(vec3(2.0, 0.55, 0.25), vec3(1.8, 1.4, 0.4), var * 0.4);  // 단풍
+        }
+        if (uStyle > 1.5 && uStyle < 2.5) {
+            // 늦가을 시안: 활엽수는 갈색·주황 단풍, 상록수 일부(낙엽송)는 누렇게
+            float g2 = dot(c, vec3(0.3, 0.5, 0.2));
+            if (vUv.y > 0.5) c = g2 * mix(vec3(1.9, 1.0, 0.45), vec3(1.5, 1.1, 0.6), var * 0.4);
+            else if (var > 0.75) c = g2 * vec3(1.7, 1.35, 0.55);
+        }
         albedo = c;
         n = normalize(v * 0.55 + vec3(0.0, 0.0, 0.85));
         translucent = 0.25;
@@ -264,18 +414,34 @@ void main() {
         // 자전거도로 (적갈색 포장)
         albedo = vec3(0.30, 0.12, 0.09) * (0.85 + 0.25 * vnoise(vUv * 2.0));
         spec = 0.05;
-    } else {
+    } else if (m < 23.5) {
         // 철도: 자갈 바닥 + 침목
         float sleeper = step(0.62, fract(vUv.x / 0.6));
         albedo = mix(vec3(0.22, 0.20, 0.18), vec3(0.16, 0.13, 0.11), sleeper) * (0.8 + 0.4 * vnoise(vUv * 9.0));
+    } else {
+        // 산 터널 라이닝 (uv = 진행 m, 높이 m): 아래 3 m 밝은 타일 패널, 위는 숏크리트. 조명 줄 빛으로 스스로 밝다
+        float panel = 1.0 - step(3.0, vUv.y);
+        vec2 tile = fract(vec2(vUv.x / 1.2, vUv.y / 0.6));
+        float joint = clamp(step(tile.x, 0.03) + step(tile.y, 0.05), 0.0, 1.0);
+        vec3 tiles = vec3(0.62, 0.62, 0.58) * (0.94 + 0.06 * vnoise(vUv * 3.0)) * (1.0 - 0.25 * joint);
+        vec3 crete = vec3(0.30, 0.30, 0.29) * (0.8 + 0.3 * fbm(vec2(vUv.x * 0.3, vUv.y * 0.8)));
+        albedo = mix(crete, tiles, panel);
+        // 8 m 간격 조명 아래가 조금 더 밝다
+        float pool = 0.6 + 0.4 * pow(abs(cos(3.14159 * vUv.x / 8.0)), 6.0);
+        emit = 0.55 * pool;
+        spec = 0.12 * panel; shin = 30.0;
     }
 
     float ndl = max(dot(n, uSun), 0.0);
     float sh = shadow(n, ndl);
+    // 산 그늘: 하늘빛·반사광이 많아 검게 죽지 않는다 (산비탈 전체가 시커먼 판처럼 보이지 않게)
+    if (m < 2.5) sh = mix(0.42, 1.0, sh);
     vec3 sunC = vec3(1.0, 0.95, 0.86) * 2.0 * uSunI;
     vec3 amb = mix(vec3(0.16, 0.17, 0.18), vec3(0.42, 0.50, 0.64), n.z * 0.5 + 0.5);
     amb *= mix(1.3, 1.0, uSunI);
     float light = ndl + translucent * max(dot(-v, uSun), 0.0);
+    // 자연 땅: 해 반대쪽 비탈도 하늘·주변 반사로 초록이 살아 있게 (감싸는 확산광)
+    if (m < 2.5) { light = clamp((dot(n, uSun) + 0.45) / 1.45, 0.0, 1.0); amb *= 1.25; }
     vec3 col = albedo * (amb + sunC * light * sh);
     vec3 h = normalize(uSun + v);
     col += pow(max(dot(n, h), 0.0), shin) * spec * sunC * sh;
