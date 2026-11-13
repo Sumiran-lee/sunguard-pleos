@@ -90,6 +90,7 @@ class WebPreviewExportTest {
             "driver" to (scene(Camera.DRIVER, elevation = 14.0, relative = -12.0, road = true) to road),
             "lounge" to (scene(Camera.LOUNGE, elevation = 60.0, relative = -65.0, road = true).copy(shadeOverride = SunShades.ROOF_CLEAR) to card),
             "lounge-protect" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -75.0, road = true).copy(shadeOverride = SunShades(closedCurtains = Curtain.entries.toSet())) to card),
+            "windshield" to (scene(Camera.WINDSHIELD, elevation = 40.0, relative = -60.0, road = true) to road),
             "tunnel-cue" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -70.0, road = true).copy(sunVisible = false, inTunnel = true, tunnelExitDistanceM = 120.0, ambientCue = AmbientCue(8.0, -70.0, 24.0, 120.0), shadeOverride = SunShades.ROOF_CLEAR) to road),
             "tunnel-idle" to (scene(Camera.LOUNGE, road = true).copy(sunVisible = false, inTunnel = true, tunnelExitDistanceM = 240.0) to road),
             "road-cabin" to (scene(Camera.CABIN, elevation = 14.0, relative = -12.0, road = true) to road),
@@ -100,6 +101,8 @@ class WebPreviewExportTest {
         scenes["tunnel-exit"] = tunnelCue.copy(inTunnel = false, sunVisible = true, ambientCue = null) to road
         Paint.entries.forEach { scenes["paint-${it.code}"] = scene(Camera.EXTERIOR, paint = it) to card }
         Interior.entries.forEach { scenes["interior-${it.name}"] = scene(Camera.CABIN, interior = it) to card }
+        // 주차 모드 항공 그림(ParkSprites 와 같은 장면)
+        Paint.entries.forEach { scenes["park-${it.code}"] = VehicleScene(paint = it, interior = Interior.DEFAULT, sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false, shadeOverride = SunShades.NONE, autoRoof = false) to 0 }
 
         val json = StringBuilder("{")
         scenes.entries.forEachIndexed { k, (name, pair) ->

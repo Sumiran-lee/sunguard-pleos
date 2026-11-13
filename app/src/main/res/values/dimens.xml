@@ -57,4 +57,13 @@
     <dimen name="drive_scrub_offset">60dp</dimen>
     <dimen name="drive_bar_h">10dp</dimen>
     <dimen name="drive_eta">15sp</dimen>
+
+    <!-- 주차 모드 -->
+    <dimen name="parking_panel_width">236dp</dimen>
+    <dimen name="parking_pad">10dp</dimen>
+    <dimen name="parking_title">17sp</dimen>
+    <dimen name="parking_big">20sp</dimen>
+    <dimen name="parking_card_pad">10dp</dimen>
+    <dimen name="parking_gear">34dp</dimen>
+    <dimen name="parking_gear_text">15sp</dimen>
 </resources>

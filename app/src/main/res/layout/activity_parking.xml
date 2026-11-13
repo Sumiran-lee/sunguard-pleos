@@ -1,0 +1,568 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    주차 모드. 왼쪽 패널: 둘러보기(주차장·머무는 시간·도착 시각·추천 자리) / 자동 주차 중 / 주차 완료.
+    오른쪽: 주차장 항공 화면(ParkingLotView) + 위 왼쪽 주차장 이름, 아래 그림자 미리보기 막대, 위 가운데 단계 안내.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/parkingRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ivi_background"
+    android:orientation="horizontal"
+    tools:context=".ParkingActivity">
+
+    <LinearLayout
+        android:layout_width="@dimen/parking_panel_width"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/parking_pad"
+        android:paddingTop="@dimen/parking_pad"
+        android:paddingEnd="@dimen/parking_pad"
+        android:paddingBottom="@dimen/parking_pad">
+
+        <!-- 머리: 뒤로 · 제목 · 시각 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/parkBack"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="-10dp"
+                android:background="@drawable/bg_text_button"
+                android:contentDescription="뒤로"
+                android:padding="10dp"
+                android:src="@drawable/ic_back" />
+
+            <TextView
+                android:id="@+id/parkTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="주차 모드"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/parking_title" />
+
+            <TextView
+                android:id="@+id/parkClock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/parking_title" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/parkSun"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            android:textColor="@color/ivi_text_secondary"
+            android:textSize="@dimen/small_text" />
+
+        <!-- 둘러보기 -->
+        <LinearLayout
+            android:id="@+id/overviewPanel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:overScrollMode="ifContentScrolls"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <com.example.hyundai_sun.ui.SegmentedTabs
+                        android:id="@+id/lotTabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp" />
+
+                    <TextView
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="6dp"
+                        android:text="머무는 시간" />
+
+                    <com.example.hyundai_sun.ui.SegmentedTabs
+                        android:id="@+id/stayTabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <TextView
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="6dp"
+                        android:text="도착 시각" />
+
+                    <com.example.hyundai_sun.ui.SegmentedTabs
+                        android:id="@+id/arriveTabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <TextView
+                        android:id="@+id/pickTitle"
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginBottom="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="그늘이 오래 가는 자리"
+                        android:textColor="@color/ivi_text_primary" />
+
+                    <LinearLayout
+                        android:id="@+id/pickList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:animateLayoutChanges="true"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </ScrollView>
+
+            <TextView
+                android:id="@+id/parkButton"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/start_button_height"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_primary_button"
+                android:gravity="center"
+                android:text="자동 주차"
+                android:textColor="@color/ivi_background"
+                android:textSize="@dimen/start_button_text"
+                android:textStyle="bold" />
+
+            <TextView
+                style="@style/Text.Small"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="화면 시뮬레이션이에요 · 실제 차량을 움직이지 않아요" />
+        </LinearLayout>
+
+        <!-- 자동 주차 중 -->
+        <LinearLayout
+            android:id="@+id/drivePanel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/driveTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="자동 주차 중"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/parking_big" />
+
+            <TextView
+                android:id="@+id/driveSlot"
+                style="@style/Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/ivi_text_secondary" />
+
+            <!-- 기어 -->
+            <LinearLayout
+                android:id="@+id/gearRow"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/parking_gear"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/bg_card"
+                android:orientation="horizontal"
+                android:padding="4dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="속도" />
+
+                    <TextView
+                        android:id="@+id/driveSpeed"
+                        style="@style/Text.Value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="남은 거리" />
+
+                    <TextView
+                        android:id="@+id/driveRemain"
+                        style="@style/Text.Value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <com.example.hyundai_sun.ui.SteeringWheelView
+                        android:id="@+id/driveWheel"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp" />
+
+                    <TextView
+                        android:id="@+id/driveSteer"
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/phaseList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:orientation="vertical" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <ProgressBar
+                android:id="@+id/driveProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:max="1000"
+                android:progressDrawable="@drawable/progress_parking" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/start_button_height"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/drivePause"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_search"
+                    android:gravity="center"
+                    android:text="일시정지"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="@dimen/start_button_text" />
+
+                <TextView
+                    android:id="@+id/driveCancel"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_search"
+                    android:gravity="center"
+                    android:text="취소"
+                    android:textColor="@color/ivi_sun_glare"
+                    android:textSize="@dimen/start_button_text" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 주차 완료 -->
+        <LinearLayout
+            android:id="@+id/donePanel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="주차 완료"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/parking_big" />
+
+            <TextView
+                android:id="@+id/doneSlot"
+                style="@style/Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/ivi_text_secondary" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="@dimen/parking_card_pad">
+
+                <TextView
+                    android:id="@+id/doneHeadline"
+                    style="@style/Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium" />
+
+                <com.example.hyundai_sun.ui.ExposureBarView
+                    android:id="@+id/doneBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="10dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/doneFrom"
+                        style="@style/Text.Small"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/doneTo"
+                        style="@style/Text.Small"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/Text.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="내리기 전에"
+                android:textColor="@color/ivi_text_primary" />
+
+            <LinearLayout
+                android:id="@+id/doneTips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/start_button_height"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/doneAgain"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_search"
+                    android:gravity="center"
+                    android:text="다른 자리 보기"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="@dimen/start_button_text" />
+
+                <TextView
+                    android:id="@+id/doneClose"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_primary_button"
+                    android:gravity="center"
+                    android:text="완료"
+                    android:textColor="@color/ivi_background"
+                    android:textSize="@dimen/start_button_text"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:background="@color/ivi_divider" />
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <com.example.hyundai_sun.ui.ParkingLotView
+            android:id="@+id/lotView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- 주차장 이름 + 범례 -->
+        <LinearLayout
+            android:id="@+id/lotChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="18dp"
+            android:background="@drawable/bg_floating_card"
+            android:elevation="4dp"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:id="@+id/lotName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/lotPlace"
+                style="@style/Text.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp" />
+
+            <LinearLayout
+                android:id="@+id/legend"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </LinearLayout>
+
+        <!-- 자동 주차 단계 안내 -->
+        <TextView
+            android:id="@+id/phaseChip"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_map_chip"
+            android:elevation="4dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:textColor="@color/ivi_text_primary"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <!-- 그림자 미리보기: 도착 ~ 출차 -->
+        <LinearLayout
+            android:id="@+id/scrubCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="18dp"
+            android:layout_marginEnd="18dp"
+            android:layout_marginBottom="18dp"
+            android:background="@drawable/bg_map_chip"
+            android:elevation="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Text.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="그림자 미리보기" />
+
+                <TextView
+                    android:id="@+id/scrubTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/ivi_text_primary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/scrubFrom"
+                style="@style/Text.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp" />
+
+            <com.example.hyundai_sun.ui.TimeScrubView
+                android:id="@+id/scrub"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/scrubTo"
+                style="@style/Text.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

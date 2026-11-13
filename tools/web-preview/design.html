@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>디자인 확인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+/* 확인용 모음: 앱 화면으로 가는 바로가기 + 재질·나무를 실제 축척으로. 1 CSS px = 1 dp */
+body { overflow: auto; background: #F5F6F8; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; font-weight: 500; margin: 0 0 4px; }
+.lead { color: var(--t2); font-size: 14px; margin-bottom: 28px; }
+h2 { font-size: 18px; font-weight: 500; margin: 36px 0 12px; }
+.grid { display: grid; gap: 16px; }
+.g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+.card { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: var(--elev-1); color: inherit; text-decoration: none; display: block; }
+.card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #E3E6EA; }
+.card .cap { padding: 12px 14px; font-size: 15px; font-weight: 500; }
+.card .cap span { display: block; font-size: 12px; color: var(--t2); font-weight: 400; margin-top: 2px; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 14px; }
+.links a { font-size: 13px; padding: 6px 10px; border-radius: 9px; background: var(--surface); color: var(--t1); text-decoration: none; }
+.tex { height: 200px; border-radius: 12px; background-repeat: repeat; }
+.trees { display: flex; gap: 16px; background: url(data/parking/grass.png); background-size: 96px; border-radius: 16px; padding: 28px; position: relative; height: 360px; overflow: hidden; align-items: center; justify-content: space-around; }
+.tree { position: relative; width: 200px; height: 200px; }
+.tree img { position: absolute; left: 0; top: 0; width: 200px; height: 200px; }
+.tree .sh { filter: brightness(0) blur(3px); opacity: .32; transform-origin: 100px 100px; }
+.tree .name { position: absolute; bottom: -24px; width: 100%; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.controls { display: flex; gap: 24px; align-items: center; margin-top: 12px; font-size: 14px; }
+.controls input { width: 260px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>디자인 확인</h1>
+  <div class="lead">앱과 같은 데이터·셰이더·그림으로 그린 웹 미리보기. 카드를 누르면 실제 크기(1280×800 dp) 화면이 열립니다. 주차 화면은 아래 조작 막대로 주차장·상태를 바꾸고 자동 주차를 재생할 수 있어요.</div>
+
+  <h2>주차 모드</h2>
+  <div class="grid g3" id="lots"></div>
+
+  <h2>차 실내 · 탑승자 실루엣 (실내·앞유리는 두 손가락/휠로 확대, 끌어서 돌리기)</h2>
+  <div class="grid g4" id="cabin"></div>
+
+  <h2>나무 (위에서 본 수관 · 해 쪽이 밝고 그림자는 해 반대쪽으로)</h2>
+  <div class="trees" id="trees"></div>
+  <div class="controls">
+    <label>해 방위 <input type="range" id="az" min="0" max="360" value="214"> <b id="azv" class="tnum"></b></label>
+    <label>해 고도 <input type="range" id="el" min="5" max="75" value="27"> <b id="elv" class="tnum"></b></label>
+  </div>
+
+  <h2>바닥·옥상 질감 (실제 축척, 1 m = 24 px)</h2>
+  <div class="grid g4" id="tex"></div>
+</div>
+<script>
+const LOTS = [['mart', '대형마트 옥외 주차장', '남쪽 매장 그림자'], ['park', '강변 공원 주차장', '느티나무 화단 · 강'], ['downtown', '도심 빌딩 사이 주차장', '서쪽 42 m 오피스 그림자']];
+document.getElementById('lots').innerHTML = LOTS.map(([id, name, sub]) => `<div class="card"><a href="parking.html?lot=${id}&tools=1"><img src="shots/design/${id}.png" alt=""></a>
+  <div class="cap">${name}<span>${sub}</span></div>
+  <div class="links"><a href="parking.html?lot=${id}&tools=1">둘러보기</a><a href="parking.html?lot=${id}&state=parking&t=24&tools=1">자동 주차 중</a><a href="parking.html?lot=${id}&state=done&tools=1">주차 완료</a></div></div>`).join('');
+const CABIN = [['mirror', 'app.html?screen=visual&vcam=LOUNGE', '실내 · 거울(앞좌석)'], ['mirror-rear', 'app.html?screen=visual&vcam=LOUNGE&zoom=1.9', '실내 · 거울 확대(뒷좌석)'], ['windshield', 'app.html?screen=visual&vcam=WINDSHIELD', '앞유리 · 보닛에서 들여다보기'], ['driver-up', 'app.html?screen=visual&vcam=DRIVER&orbit=70&pitch=-20', '운전석 · 머리 숨김'],
+  ['main-cabin', 'app.html?screen=main&cam=CABIN', '메인 · 실내'], ['main-top', 'app.html?screen=main&cam=TOP', '메인 · 좌석(위)'], ['cabin-render', 'render.html?scene=cabin', '실내 절개 렌더']];
+document.getElementById('cabin').innerHTML = CABIN.map(([shot, url, name]) => `<a class="card" href="${url}&w=1280&h=800"><img src="shots/design/${shot}.png" alt=""><div class="cap">${name}<span>운전자·동승자·2열 왼쪽 탑승</span></div></a>`).join('');
+const TEX = [['asphalt', 4, '아스팔트'], ['street', 4, '도로'], ['grass', 4, '잔디(11월)'], ['sidewalk', 3, '보도블록'], ['plaza', 4.8, '광장 석재'], ['water', 8, '강물'], ['roof', 6, '평지붕'], ['roof_glass', 12, '유리 옥상']];
+document.getElementById('tex').innerHTML = TEX.map(([n, m, label]) => `<div class="card"><div class="tex" style="background-image:url(data/parking/${n}.png);background-size:${m * 24}px"></div><div class="cap">${label}<span>${n}.png · 한 장 ${m} m</span></div></div>`).join('');
+const TREES = [['tree_zelkova', '느티나무(단풍 드는 중)'], ['tree_ginkgo', '은행나무'], ['tree_pine', '소나무']];
+const box = document.getElementById('trees');
+box.innerHTML = TREES.map(([n, label]) => `<div class="tree"><img class="sh" src="data/parking/${n}.png"><img class="crown" src="data/parking/${n}.png"><div class="name">${label}</div></div>`).join('');
+// ParkingLotView.drawTrees / Shadows.tree 와 같은 식: 수관 그림 위쪽 = 해 방위, 그림자는 해 반대로 (높이 - 반지름)/tan(고도) 만큼, 해 방향으로 1/sin(고도) 늘어남
+function update() {
+  const az = +document.getElementById('az').value, el = +document.getElementById('el').value;
+  document.getElementById('azv').textContent = az + '°'; document.getElementById('elv').textContent = el + '°';
+  const r = 3, h = 9, px = 100 / 0.86 / 3 * 0.86, off = (h - r) / Math.tan(el * Math.PI / 180) * (100 / r) * 0.86, a = az * Math.PI / 180;
+  for (const t of box.querySelectorAll('.tree')) {
+    t.querySelector('.crown').style.transform = `rotate(${az}deg)`;
+    const dx = -Math.sin(a) * Math.min(off, 160), dy = Math.cos(a) * Math.min(off, 160);
+    t.querySelector('.sh').style.transform = `translate(${dx}px, ${dy}px) rotate(${az}deg) scale(1, ${1 / Math.sin(el * Math.PI / 180)})`;
+  }
+}
+document.getElementById('az').oninput = update; document.getElementById('el').oninput = update; update();
+Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => { document.title = 'done'; });
+</script>
+</body>
+</html>

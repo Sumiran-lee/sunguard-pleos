@@ -68,9 +68,10 @@ object Mat4 {
 }
 
 /** 화면 하나를 찍는 카메라. */
-data class Rig(val eye: Vec3, val target: Vec3, val up: Vec3, val fovDeg: Double, val near: Double = 0.035, val far: Double = 280.0) {
+/** @param mirror 좌우를 뒤집어 거울처럼 보여준다(실내 거울 시점). 컬링을 쓰지 않아 감기 방향은 상관없다. */
+data class Rig(val eye: Vec3, val target: Vec3, val up: Vec3, val fovDeg: Double, val near: Double = 0.035, val far: Double = 280.0, val mirror: Boolean = false) {
     fun view(): FloatArray = Mat4.lookAt(eye, target, up)
-    fun projection(aspect: Double): FloatArray = Mat4.perspective(fovDeg, aspect, near, far)
+    fun projection(aspect: Double): FloatArray = Mat4.perspective(fovDeg, aspect, near, far).also { if (mirror) it[0] = -it[0] }
     fun viewProjection(aspect: Double): FloatArray = Mat4.multiply(projection(aspect), view())
 }
 
@@ -140,9 +141,20 @@ object CameraRig {
                 Vec3(-7.0, 0.0, 3.6)
             }
             Camera.LOUNGE -> {
-                target = Vec3(0.65, -0.12, 1.19)
-                fov = 84.0
-                Vec3(-1.05, 0.25, 1.04)
+                // 화면이 실내 거울이 된다: 룸미러 바로 뒤에서 뒤쪽 좌석을 본다(좌우 반전).
+                // 확대(두 손가락 벌리기)하면 앞좌석 사이로 들어가 뒷좌석을 비춘다. 축소하면 더 넓게.
+                val s = mirrorDolly(scene.zoom)
+                fov = if (scene.zoom < 1f) MIRROR_FOV / scene.zoom.coerceAtLeast(0.70f) else MIRROR_FOV + (MIRROR_REAR_FOV - MIRROR_FOV) * s
+                target = MIRROR_FRONT_TARGET + (MIRROR_REAR_TARGET - MIRROR_FRONT_TARGET) * s
+                MIRROR_FRONT_EYE + (MIRROR_REAR_EYE - MIRROR_FRONT_EYE) * s
+            }
+            Camera.WINDSHIELD -> {
+                // 보닛 위에서 앞유리 너머로 실내를 들여다본다. 끌면 좌우·위아래로 조금 돌고, 두 손가락으로 확대.
+                fov = WINDSHIELD_FOV
+                target = Vec3(-0.35, 0.0, 0.92)
+                val az = Math.toRadians(scene.orbit.toDouble().coerceIn(-55.0, 55.0))
+                val el = Math.toRadians((17.0 + scene.cameraPitch).coerceIn(4.0, 40.0))
+                target + Vec3(3.5 * cos(el) * cos(az), 3.5 * cos(el) * sin(az), 3.5 * sin(el))
             }
             Camera.DRIVER -> {
                 target = Vec3(1.3, -0.10, 1.00)
@@ -150,18 +162,37 @@ object CameraRig {
                 Vec3(0.02, 0.37, 1.17)
             }
         }
+        val mirror = scene.camera == Camera.LOUNGE
         if (scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE) {
             val look = target - eye
-            val az = atan2(look.y, look.x) + Math.toRadians(scene.orbit.toDouble().coerceIn(-110.0, 110.0))
+            // 거울은 좌우가 뒤집혀 보이므로 끄는 방향도 뒤집어야 손가락 밑 점이 따라온다.
+            val yaw = scene.orbit.toDouble().coerceIn(-110.0, 110.0) * (if (mirror) -1 else 1)
+            val az = atan2(look.y, look.x) + Math.toRadians(yaw)
             val el = (atan2(look.z, sqrt(look.x * look.x + look.y * look.y)) + Math.toRadians(scene.cameraPitch.toDouble())).coerceIn(Math.toRadians(-55.0), Math.toRadians(78.0))
             target = eye + Vec3(cos(el) * cos(az), cos(el) * sin(az), sin(el)) * look.length()
         }
-        fov = (fov / scene.zoom.coerceIn(0.70f, 1.90f)).coerceIn(14.0, 100.0)
+        // 거울 시점은 확대가 화각 대신 앞뒤 이동이다(위에서 처리).
+        if (!mirror) fov = (fov / scene.zoom.coerceIn(0.70f, 1.90f)).coerceIn(14.0, 100.0)
         // 좁은 카드에서도 5 m 차체가 다 들어오게 물러선다.
         val fit = FIT[scene.camera] ?: 0.0
         val fitted = if (aspect < fit) target + (eye - target) * (fit / aspect) else eye
         val far = if (scene.road) 320.0 else 120.0
-        return Rig(fitted, target, up, fov, far = far)
+        return Rig(fitted, target, up, fov, far = far, mirror = mirror)
+    }
+
+    // 실내 거울 시점: 앞(룸미러 뒤)과 뒤(앞좌석 사이) 두 자리. 확대 1 → 1.9 사이를 부드럽게 오간다.
+    private val MIRROR_FRONT_EYE = Vec3(0.40, 0.0, 1.25)
+    private val MIRROR_FRONT_TARGET = Vec3(-0.80, 0.0, 0.82)
+    private val MIRROR_REAR_EYE = Vec3(-0.25, 0.0, 1.16)
+    private val MIRROR_REAR_TARGET = Vec3(-1.60, 0.0, 0.98)
+    const val MIRROR_FOV = 80.0
+    private const val MIRROR_REAR_FOV = 62.0
+    const val WINDSHIELD_FOV = 34.0
+
+    /** 확대값 → 0(앞좌석) ~ 1(뒷좌석). 양 끝에서 멈칫하지 않게 smoothstep. */
+    fun mirrorDolly(zoom: Float): Double {
+        val t = ((zoom - 1.0) / 0.9).coerceIn(0.0, 1.0)
+        return t * t * (3 - 2 * t)
     }
 
     private fun orbit(azimuthDeg: Double, radius: Double, height: Double, target: Vec3): Vec3 {

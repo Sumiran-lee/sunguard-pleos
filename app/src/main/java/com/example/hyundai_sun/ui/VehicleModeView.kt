@@ -49,7 +49,8 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         isVerticalScrollBarEnabled = false
         addView(cabinControls, LayoutParams(-1, -2))
     }
-    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.LOUNGE, Camera.CABIN)
+    /** 외부 · 운전석 · 실내(거울) · 앞유리(보닛에서 들여다보기) · 전체 */
+    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.LOUNGE, Camera.WINDSHIELD, Camera.CABIN)
 
     private val speedText = text(44f, R.color.ivi_text_primary, "sans-serif-light").apply {
         includeFontPadding = false; fontFeatureSettings = "tnum"; letterSpacing = -0.02f
@@ -59,7 +60,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     private val adviceText = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val tabs = SegmentedTabs(context).apply {
         fitted = false; dark = true
-        setItems(listOf("외부", "운전석", "실내", "전체"), dp(48), sp(15f))
+        setItems(listOf("외부", "운전석", "실내", "앞유리", "전체"), dp(48), sp(15f))
         pill = true
         onSelected = { camera = cameras[it]; resetCamera(); select(it) }
     }
@@ -144,7 +145,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         // 실내 설정 시트: 오른쪽, 닫기 아래부터 독 위까지(짧은 화면은 스크롤)
         cabinPanel.visibility = GONE
         addView(cabinPanel, LayoutParams(dp(320), -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(96), dp(24), 0) })
-        renderer.contentDescription = "차량 시점. 드래그로 좌우 상하 이동, 두 손가락으로 확대 축소"
+        renderer.contentDescription = "차량 시점. 드래그로 좌우 상하 이동, 두 손가락으로 확대 축소. 실내는 거울처럼 뒤를 비추고 확대하면 뒷좌석으로 간다"
         renderer.setOnTouchListener(CameraGestures(renderer, { camera }, { CameraMotion.Pose(orbit, cameraPitch, zoom) }) {
             orbit = it.yaw; cameraPitch = it.pitch; zoom = it.zoom; refreshCamera()
         })

@@ -139,32 +139,45 @@
             android:layout_marginTop="@dimen/left_gap"
             android:orientation="horizontal">
 
+            <!-- 야외 주차장 그늘 추천 + 자동 주차 시뮬레이션 -->
+            <TextView
+                android:id="@+id/parkingButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_search"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="주차 모드"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/start_button_text" />
+
             <!-- 이 앱이 켜진 채 달리는 그랜저를 보여 주는 시뮬레이션 -->
             <TextView
                 android:id="@+id/visualButton"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="0.44"
+                android:layout_weight="1"
                 android:background="@drawable/bg_search"
                 android:gravity="center"
                 android:maxLines="1"
                 android:text="차량 시각 모드"
                 android:textColor="@color/ivi_text_primary"
                 android:textSize="@dimen/start_button_text" />
-
-            <TextView
-                android:id="@+id/startButton"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="0.56"
-                android:background="@drawable/bg_primary_button"
-                android:gravity="center"
-                android:text="주행 시작"
-                android:textColor="@color/ivi_background"
-                android:textSize="@dimen/start_button_text"
-                android:textStyle="bold" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/startButton"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/start_button_height"
+            android:layout_marginTop="@dimen/left_gap"
+            android:background="@drawable/bg_primary_button"
+            android:gravity="center"
+            android:text="주행 시작"
+            android:textColor="@color/ivi_background"
+            android:textSize="@dimen/start_button_text"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <View

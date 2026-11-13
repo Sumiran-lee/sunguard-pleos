@@ -29,7 +29,7 @@ object Occlusion {
 
     /** 빛을 막는 파트인지. */
     fun occludes(name: String): Boolean =
-        !name.startsWith("glass:") && !name.startsWith("curtain:") && !name.startsWith("visor:")
+        !name.startsWith("glass:") && !name.startsWith("curtain:") && !name.startsWith("visor:") && !name.startsWith("occupant:")
 
     /** 안팎 양면이 보이는 파트(차체 껍데기). 뒷면 AO도 굽는다. */
     fun twoSided(part: Part): Boolean = part.material.inside != part.material.color || part.material.kind == Kind.PAINT
