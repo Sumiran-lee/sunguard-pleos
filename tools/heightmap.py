@@ -24,7 +24,7 @@ import numpy as np
 from terrain import Dem, ROUTES_DIR, road_profile, PROFILE_STEP_M
 
 ARCSEC = 1.0 / 3600.0
-MARGIN_M = 1350.0      # 3D 세계는 도로 양옆 1180 m 까지 그린다
+MARGIN_M = 3800.0      # 3D 세계는 도로 옆 1180 m 는 촘촘히, 3600 m 까지 성기게 그린다
 UNIT_M = 0.1           # uint16 → 0 ~ 6553.5 m
 
 

@@ -40,7 +40,8 @@ class Heightmap(
         val i = floor(f).toInt().coerceAtMost(road.size - 2).coerceAtLeast(0)
         val t = f - i
         fun z(k: Int) = (road[k.coerceIn(0, road.size - 1)].toInt() and 0xFFFF) * unitM
-        return z(i) * (1 - t) + z(i + 1) * t
+        // 30 m 표본 사이를 부드럽게 (직선으로 이으면 표본마다 경사가 꺾여 3D 노면에 턱이 보인다)
+        return cr(z(i - 1), z(i), z(i + 1), z(i + 2), t)
     }
 
     companion object {

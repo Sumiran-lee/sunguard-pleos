@@ -276,10 +276,12 @@ internal class WorldRenderer {
         for (i in intArrayOf(0, 1, 2, 5)) {
             if (counts[i] == 0) continue
             GLES20.glUniform1f(u("uFade"), if (!navigation) 0f else if (i == 5) 1f else if (i <= 1) 2f else 0f)
+            GLES20.glUniform1f(u("uDig"), if (navigation && i <= 1 && ch?.worldUv == true) 1f else 0f)
             bind(i, aPos, aNrm, aUv, aMat)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, counts[i])
         }
         GLES20.glUniform1f(u("uFade"), 0f)
+        GLES20.glUniform1f(u("uDig"), 0f)
     }
 
     private val lampBuf = FloatArray(36)

@@ -19,8 +19,17 @@ varying float vMat;
 uniform vec2 uWorldOff;
 varying vec2 vW;
 varying vec3 vNl;
+uniform float uDig;
 void main() {
     vec4 p = uModel * vec4(aPos, 1.0);
+    if (uDig > 0.5 && (aMat < 2.5 || (aMat > 15.5 && aMat < 17.5))) {
+        // 굽은 고갯길 내비 시점: 차 뒤 카메라가 커브 안쪽 산비탈 속에 들어가지 않게, 카메라 둘레 땅만 깔때기 모양으로 낮춘다
+        // (예전처럼 카메라 둘레를 비우면 산에 하늘색 뾰족한 구멍이 뚫려 보였다)
+        float dxy = length(p.xy - uEye.xy);
+        // 가까운 면(8 m) 안으로 들어오지 않게 카메라보다 9 m 아래까지, 노면(차 높이 0) 아래로는 파지 않는다
+        float allow = max(uEye.z - 7.0 + 0.45 * max(0.0, dxy - 14.0), 0.5);
+        p.z = min(p.z, allow);
+    }
     if (aMat > 15.5 && aMat < 16.5) p.xyz += uCamRight * aNrm.x + vec3(0.0, 0.0, aNrm.y);
     if (aMat > 20.5 && aMat < 21.5) {
         // 이름표: 멀수록 키워 화면에서 크기가 거의 같게
@@ -117,7 +126,15 @@ void main() {
         // 내비 시점: 고갯길 급커브에서 차 뒤 카메라가 산비탈 속에 들어가면 카메라 가까이 카메라 높이까지 솟은 땅·나무는 비운다
         float mm = vMat;
         bool natural = mm < 2.5 || (mm > 7.5 && mm < 9.5) || (mm > 15.5 && mm < 17.5);
-        if (natural && length(vP - uEye) < 30.0 && vP.z > uEye.z - 2.5) discard;
+        if (uWorldUv > 0.5) {
+            // 굽은 고갯길: 카메라 둘레 땅은 꼭짓점 셰이더가 낮춘다. 카메라와 차 사이 시선 통로만 비운다
+            vec3 toCar = vec3(0.0, 0.0, 1.0) - uEye;
+            float tt = clamp(dot(vP - uEye, toCar) / dot(toCar, toCar), 0.0, 1.0);
+            float rr = length(vP - (uEye + toCar * tt));
+            if (natural && tt < 0.85 && rr < 2.5 + 1.5 * (1.0 - tt) && vP.z > 0.4) discard;
+            // 카메라 코앞 나무 카드는 화면 한쪽을 하얗게 덮는다: 예전처럼 비운다 (땅이 아니라 구멍이 생기지 않는다)
+            if (mm > 2.5 && natural && length(vP - uEye) < 30.0 && vP.z > uEye.z - 2.5) discard;
+        } else if (natural && length(vP - uEye) < 30.0 && vP.z > uEye.z - 2.5) discard;
     } else if (uFade > 0.5) {
         // 내비 시점: 카메라 가까이(차 주변) 머리 위 다리·고가는 망사처럼 비워 차와 길이 보이게 (그림자는 그대로)
         float near = 1.0 - smoothstep(95.0, 150.0, length(vP - uEye));

@@ -576,7 +576,7 @@ class DrivingActivity : AppCompatActivity() {
             val before = route.positionAtDistance(d - 35).headingDeg
             val after = route.positionAtDistance(d + 35).headingDeg
             val delta = (after - before + 540.0).mod(360.0) - 180
-            if (abs(delta) > 40) {
+            if (abs(delta) > 40 && isJunction(d)) {
                 val last = found.lastOrNull()
                 if (last == null || d - last.distance > 150) found += Turn(d, delta)
                 else if (abs(delta) > abs(last.delta)) found[found.lastIndex] = Turn(d, delta)
@@ -584,6 +584,28 @@ class DrivingActivity : AppCompatActivity() {
             d += 15
         }
         return found
+    }
+
+    /**
+     * 실제 갈림길인지: 지도(navmap)에 이 근처에서 경로를 벗어나 갈라지는 다른 도로가 있어야 한다.
+     * 고갯길 커브는 같은 길이라 회전 안내를 하지 않는다 (경로 모양만 보면 커브마다 좌회전·우회전이 나왔다). 지도가 없으면 모양만 본다.
+     */
+    private fun isJunction(d: Double): Boolean {
+        val map = roadside?.map ?: return true
+        return map.roads.any { r ->
+            val k = r.kind
+            if (k == com.example.hyundai_sun.ui.world.NavMap.Kind.RAIL || k == com.example.hyundai_sun.ui.world.NavMap.Kind.CYCLE) return@any false
+            // 위나 아래로 지나가기만 하는 길(고속도로 본선·고가·다리)은 갈림길이 아니다
+            if (k == com.example.hyundai_sun.ui.world.NavMap.Kind.MAJOR || r.bridge || r.layer != 0 || maxOf(r.z0, r.z1) > 3.0) return@any false
+            if (r.aMax < d - 120 || r.aMin > d + 120) return@any false
+            var touches = false; var leaves = false
+            for (k in 0 until r.pts.size - 1 step 2) {
+                val a = r.pts[k]; val l = abs(r.pts[k + 1])
+                if (abs(a - d) < 40 && l < 20) touches = true
+                if (abs(a - d) < 120 && l > 35) leaves = true
+            }
+            touches && leaves
+        }
     }
 
     // ------------------------------------------------------------ 도움
