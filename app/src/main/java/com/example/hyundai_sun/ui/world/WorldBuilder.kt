@@ -106,6 +106,8 @@ internal object WorldBuilder {
     const val M_TUNNEL = 29
     /** 먼 산 능선 (조명 없이 대기 원근 색만). */
     const val M_RIDGE = 30
+    /** 땅(0)의 소수부 0.45: 도심 경로 안의 산 (셰이더가 uStyle 7 산 질감으로). 포장 비율(0~0.38)과 겹치지 않는다. */
+    const val M_MOUNTAIN = 0.45
     /** 교차로 옆길 입구 아스팔트를 우리 도로 가장자리 바깥으로 깔 폭. */
     private const val JUNCTION_ARM = 14.0
     /** 경로별로 교차로를 그리지 않고 직진 차선만 둘 자리 (교차로 중심 거리, m). 보기 좋게 고른 것. */
@@ -224,7 +226,43 @@ internal object WorldBuilder {
         private val mountain = map?.mountain == true
         private val local = map?.local == true
         /** 산 터널 구간 (지하차도·건물 통과로는 예전처럼 상자형). */
-        val bores: List<ClosedFloatingPointRange<Double>> = if (!mountain) emptyList()
+        /** 시연 경로(demo_…): 도심 지도에 산 터널을 넣고 터널 둘레에 산을 쌓는다 (실제 지형 아님). */
+        private val demoHills = route.id.startsWith("demo_")
+        /** 시연 산 언저리 (터널 앞뒤 [pad] m): 건물·교차로·옆길·가로수를 비운다. */
+        fun nearDemoHill(a: Double, pad: Double = 400.0) = demoHills && route.tunnels.any { a > it.start - pad && a < it.endInclusive + pad }
+        /**
+         * 시연 산 높이 (노면 기준 m). 터널 위는 입구에서 50 m 안쪽으로 들어가며 솟고, 터널 앞뒤 260 m 는 길 양옆에 골짜기 벽처럼 선다.
+         * 길 위(갓길 안)는 터널 밖이면 0: 길을 막지 않는다.
+         */
+        private fun demoHill(a: Double, s: Double, overRoad: Boolean): Double {
+            if (!demoHills) return 0.0
+            fun ss(x: Double): Double { val k = x.coerceIn(0.0, 1.0); return k * k * (3 - 2 * k) }
+            var h = 0.0
+            for (t in route.tunnels) {
+                // 영동고속도로 대관령 구간처럼 큰 산: 능선이 굽이치게 큰 잡음을 섞는다
+                val hTop = 48.0 + 0.04 * (t.endInclusive - t.start) + 22.0 * Noise.fbm(a / 160.0, s / 160.0) + 8.0 * Noise.fbm(a / 45.0, s / 45.0)
+                val far = 1.0 - ss((s - 450.0) / 500.0)      // 옆으로 450 m 넘으면 서서히 낮아진다
+                val v = if (overRoad) {
+                    // 터널 안 길 위: 입구 벽 위에서 안쪽으로 40 m 동안 산비탈처럼 솟는다 (터널 위 덮개 땅과 옆 땅이 같은 비탈)
+                    if (a <= t.start || a >= t.endInclusive) 0.0 else hTop * ss((a - t.start - 3.0) / 90.0) * ss((t.endInclusive - a - 3.0) / 90.0)
+                } else {
+                    val outside = when { a < t.start -> t.start - a; a > t.endInclusive -> a - t.endInclusive; else -> 0.0 }
+                    // 길가에서 완만히 오른다 (가파르면 회색 바위 절벽처럼 보였다). 입구 바로 앞·터널 옆은 가파르게: 입구가 산 속 골짜기에 박히게
+                    val ramp = 85.0 + 90.0 * ss(outside / 200.0)
+                    hTop * (1.0 - ss(outside / 380.0)) * ss((s - 4.0) / ramp) * far
+                }
+                h = max(h, v)
+            }
+            return h
+        }
+        /** 시연 산 땅인지 (셰이더 산 질감 표시): 터널 앞뒤 400 m 안, 길가 밖. */
+        private fun mountainAt(a: Double, l: Double): Boolean {
+            if (!nearDemoHill(a, 400.0)) return false
+            if (inBore(a)) return true
+            val sec = secAt(a)
+            return l > sec.shR + 2.0 || l < sec.shL - 2.0
+        }
+        val bores: List<ClosedFloatingPointRange<Double>> = if (!mountain && !demoHills) emptyList()
             else route.tunnels.filterIndexed { i, _ -> route.coverOf(i) == Route.Cover.TUNNEL }
         /** 터널 안(입구 경계 제외): 도로 위가 산이다. */
         fun inBore(a: Double) = bores.any { a > it.start + 0.01 && a < it.endInclusive - 0.01 }
@@ -354,9 +392,9 @@ internal object WorldBuilder {
                 // 산 터널: 도로 위는 터널 덮개 높이, 옆은 덮개에서 실제 산 높이로 이어진다 (산을 깎지 않는다)
                 kindOut?.set(0, M_GROUND)
                 val top = BORE_CROWN + BORE_SHELL
-                if (s <= 0.0) return top
+                if (s <= 0.0) return top + demoHill(along, 0.0, overRoad = true)
                 val nat = (corridor?.detailed(along, lateral) ?: top) - e
-                return nat.coerceIn(top - 0.6 * s, top + 1.3 * s)
+                return nat.coerceIn(top - 0.6 * s, top + 1.3 * s) + max(demoHill(along, s, overRoad = true), demoHill(along, s, overRoad = false))
             }
             if (wet) {
                 kindOut?.set(0, M_WATER)
@@ -381,7 +419,12 @@ internal object WorldBuilder {
                 val keep = ((60.0 - s) / 30.0).coerceIn(0.0, 1.0)
                 naturalRel = naturalRel * (1 - keep) + max(naturalRel, -0.06) * keep
             }
-            return groundRel(along, lateral, s, naturalRel, sec, kindOut)
+            val hill = demoHill(along, s, overRoad = false)
+            if (demoHills) naturalRel = max(naturalRel, naturalRel + hill)
+            val g = groundRel(along, lateral, s, naturalRel, sec, kindOut)
+            // 시연 산: 절개·성토면 대신 산 땅 그대로 (셰이더가 대관령 산 질감으로 칠한다)
+            if (demoHills && hill > 0.8 && kindOut != null && (kindOut[0] == M_FILL || kindOut[0] == M_CUT)) kindOut[0] = M_GROUND
+            return g
         }
 
         private fun groundRel(along: Double, lateral: Double, s: Double, natural: Double, sec: Section, kindOut: IntArray?): Double {
@@ -538,7 +581,9 @@ internal object WorldBuilder {
                 // 산 터널 위 도로 띠: 터널 덮개(머리 위 구조물)가 대신한다
                 // 굴 단면(벽·아치·껍데기) 안쪽 땅도 비운다: 입구에서 지형이 굴 안으로 비스듬히 파고들지 않게
                 val midA = (alongs[i] + alongs[i + 1]) / 2
-                if (inBore(midA)) {
+                // 시연 산: 터널 안쪽(입구 2 m 안)은 길 위 땅도 깐다 — 산이 터널 위를 덮는다 (비워 두면 입구 위가 V 자로 갈라져 보였다)
+                val demoCover = demoHills && inBore(alongs[i] - 2.0) && inBore(alongs[i + 1] + 2.0)
+                if (inBore(midA) && !demoCover) {
                     if (j >= bandL && j + 1 <= bandR) continue
                     val sm = secAt(midA)
                     val bl = sm.shL - 0.8 - BORE_SHELL - 1.5; val br = sm.shR + 0.8 + BORE_SHELL + 1.5
@@ -587,7 +632,8 @@ internal object WorldBuilder {
                 val n00 = if (m == M_WATER) up else norms[i][j]; val n10 = if (m == M_WATER) up else norms[i + 1][j]
                 val n11 = if (m == M_WATER) up else norms[i + 1][j + 1]; val n01 = if (m == M_WATER) up else norms[i][j + 1]
                 if (m == M_GROUND) {
-                    fun v(ii: Int, jj: Int, p: P, nn: P) = solid.vertexF(p, nn, u(alongs[ii]), lat[ii][jj], M_GROUND + 0.38 * paved[ii][jj])
+                    fun v(ii: Int, jj: Int, p: P, nn: P) = solid.vertexF(p, nn, u(alongs[ii]), lat[ii][jj],
+                        if (demoHills && mountainAt(alongs[ii], lat[ii][jj])) M_MOUNTAIN else M_GROUND + 0.38 * paved[ii][jj])
                     v(i, j, a00, n00); v(i + 1, j, a10, n10); v(i + 1, j + 1, a11, n11)
                     v(i, j, a00, n00); v(i + 1, j + 1, a11, n11); v(i, j + 1, a01, n01)
                 } else solid.quadV(a00, n00, u(alongs[i]), lat[i][j], a10, n10, u(alongs[i + 1]), lat[i + 1][j],
@@ -702,10 +748,12 @@ internal object WorldBuilder {
                 val c = arrayOf(intArrayOf(j, i), intArrayOf(j, i + 1), intArrayOf(j + 1, i + 1), intArrayOf(j + 1, i))
                 if (c.any { z[it[0]][it[1]].isNaN() }) continue
                 // 도로 띠 땅이 그려진 곳은 띠에 맡긴다 (격자 칸은 굵어 가까운 절개 비탈 위로 튀어나온다): 띠가 헤어핀에서 빠진 곳만 메운다
+                // 띠가 덮은 곳도 6 m 아래에 한 장 더 깐다: 띠 칸이 접혀 빠지거나 틈이 생긴 자리로 하늘이 비치지 않게 (노을 때 주황 조각으로 보였다)
+                var sink = 0.0
                 if (rIn == 0.0) {
                     var all = true
                     for (fu in 0..2) for (fv in 0..2) if (all && !covered(x0 + (i + fu * 0.5) * step, y0 + (j + fv * 0.5) * step)) all = false
-                    if (all) continue
+                    if (all) sink = 6.0
                 }
                 if (rIn > 0 && c.all { dd[it[0]][it[1]] < rIn }) continue
                 val ks = c.map { kind[it[0]][it[1]] }
@@ -714,7 +762,7 @@ internal object WorldBuilder {
                     ks.count { it == M_FILL } >= 2 -> M_FILL
                     else -> M_GROUND
                 }
-                val pts = c.map { P(x0 + it[1] * step, y0 + it[0] * step, z[it[0]][it[1]]) }
+                val pts = c.map { P(x0 + it[1] * step, y0 + it[0] * step, z[it[0]][it[1]] - sink) }
                 val ns = c.map { nrm(it[0], it[1]) }
                 fun v(n: Int) = solid.vertex(pts[n], ns[n], u(ua[c[n][0]][c[n][1]]), la[c[n][0]][c[n][1]], m)
                 // 위에서 반시계: (i,j) → (i+1,j) → (i+1,j+1)
@@ -891,6 +939,7 @@ internal object WorldBuilder {
             val skip = JUNCTION_SKIP[route.id]
             for (j in junctions) {
                 if (skip != null && skip.any { abs(it - j.a) < 30.0 }) continue
+                if (nearDemoHill(j.a, 300.0)) continue
                 val aE = j.a - j.half - 35.0; val aX = j.a + j.half + 35.0  // 경로가 아직 곧은 자리에서 교차로 도로로 넘어간다 (휘기 시작한 자리면 선이 어긋난다)
                 if (aE < from + 2 || aX > to - 2) continue
                 val sE = section(aE); val sX = section(aX)
@@ -1346,7 +1395,7 @@ internal object WorldBuilder {
             var a = ceil((from + 20) / 24.0) * 24.0  // 고정 격자: 덩어리를 새로 만들어도 같은 자리
             while (a < to - 20) {
                 val sec = section(a)
-                if (sec.urban && !bridge(a) && !inJunction(a, 10.0) && !inJunctionLines(a, 8.0)) {
+                if (sec.urban && !bridge(a) && !inJunction(a, 10.0) && !inJunctionLines(a, 8.0) && !nearDemoHill(a, 120.0)) {
                     val rel = a - from - WorldChunk.BEHIND_M
                     for (side in intArrayOf(-1, 1)) {
                         val l = if (side > 0) sec.shR + 3.4 else sec.shL - 3.4
@@ -1371,7 +1420,7 @@ internal object WorldBuilder {
             val k = IntArray(1)
             var a = floor(from / 40.0) * 40.0 + 20.0
             while (a < to - 20) {
-                if (a > from + 20) {
+                if (a > from + 20 && !nearDemoHill(a, 200.0)) {
                     val sec = secAt(a)
                     val rel = a - from - WorldChunk.BEHIND_M
                     var l = -300.0
@@ -1493,6 +1542,7 @@ internal object WorldBuilder {
             val m = map ?: return
             for (r in m.roads) {
                 if (r.aMax < from || r.aMin > to) continue
+                if (demoHills && route.tunnels.any { r.aMax > it.start - 300 && r.aMin < it.endInclusive + 300 }) continue
                 // 램프(link)는 실제 높이(층) 정보가 없어 분기점마다 같은 높이로 겹쳐 엉킨다: 그리지 않는다
                 if (r.kind == NavMap.Kind.LINK) continue
                 // 그림자를 만드는 것만 남긴다: 우리 도로 위를 가로지르는 다리·고가. 땅 위 도로·나란한 도로·반대 차도는 그리지 않는다.
@@ -1687,7 +1737,7 @@ internal object WorldBuilder {
         private fun footprints() {
             val m = map ?: return
             val carA = from + WorldChunk.BEHIND_M
-            val pick = m.buildings.filter { b -> b.aMin > from + 2 && b.aMax < to - 2 && clearOfRoad(b) }
+            val pick = m.buildings.filter { b -> b.aMin > from + 2 && b.aMax < to - 2 && !nearDemoHill(b.aMin) && !nearDemoHill(b.aMax) && clearOfRoad(b) }
                 .sortedBy { b -> abs((b.aMin + b.aMax) / 2 - carA) * 0.5 + abs(b.lMid) - b.heightM * 3 }
                 .take(1500)
             for (b in pick) footprint(b)
@@ -1815,7 +1865,7 @@ internal object WorldBuilder {
         private fun tunnels() {
             for (t in bores) bore(t)
             for ((i, t) in route.tunnels.withIndex()) {
-                if (mountain && route.coverOf(i) == Route.Cover.TUNNEL) continue
+                if ((mountain || demoHills) && route.coverOf(i) == Route.Cover.TUNNEL) continue
                 val a0 = max(t.start, from + 1); val a1 = min(t.endInclusive, to - 1)
                 // 빨간 유도선: 입구 40 m 앞부터 출구 10 m 뒤까지
                 run {
@@ -2075,12 +2125,33 @@ internal object WorldBuilder {
                 var a = kotlin.math.ceil((from + 12) / 20.0) * 20.0
                 while (a < to - 12) {
                     val right = ((a / 20.0).roundToInt() % 2 == 0)
-                    if (!bridge(a) && !inJunction(a, 12.0) && !inJunctionLines(a, 12.0)) {
+                    if (!bridge(a) && !inJunction(a, 12.0) && !inJunctionLines(a, 12.0) && !nearDemoHill(a, 15.0)) {
                         val sec = section(a)
                         val lat = if (right) sec.shR + 1.6 else sec.shL - 1.6
                         lamp(sec, lat, ground(a, lat, sec, k), if (right) -1 else 1, double = false)
                     }
                     a += 20.0
+                }
+                return
+            }
+            if (data.lamps.isEmpty() && map != null && mountain) {
+                // 산악 경로 꾸밈 가로등 (실제 자료 없음): 고속도로는 중앙분리대 위 양팔 등 50 m 간격,
+                // 왕복 2차로 옛길은 오른쪽 길가 외팔 등 35 m 간격. 터널 안·옛길 다리 위는 건너뛴다
+                val step = if (local) 35.0 else 50.0
+                var a = ceil((from + 12) / step) * step
+                while (a < to - 12) {
+                    val inBore = bores.any { a >= it.start - 25 && a <= it.endInclusive + 25 } ||
+                        route.tunnels.any { a >= it.start - 25 && a <= it.endInclusive + 25 }
+                    if (!inBore && !(local && bridge(a))) {
+                        val sec = section(a)
+                        if (local) {
+                            val lat = sec.shR + 1.2
+                            lamp(sec, lat, ground(a, lat, sec, k), -1, double = false)
+                        } else {
+                            lamp(sec, sec.medC, 0.0, 0, double = true)
+                        }
+                    }
+                    a += step
                 }
                 return
             }

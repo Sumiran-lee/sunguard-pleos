@@ -96,4 +96,7 @@
     <color name="ivi_sensor_far">#F2C230</color>
     <color name="ivi_sensor_mid">#F2872F</color>
     <color name="ivi_sensor_near">#E5484D</color>
+    <!-- 주행 화면 어두운 유리 카드 위 글씨 -->
+    <color name="glass_text">#E6FFFFFF</color>
+    <color name="glass_sub">#A6FFFFFF</color>
 </resources>

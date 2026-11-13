@@ -58,6 +58,8 @@ class DriveSceneView @JvmOverloads constructor(
         set(value) { if (field != value) { field = value; invalidate() } }
     /** true 면 GL 세계가 산 터널(실제 3D 굴)까지 그린다: 터널 안에서도 2D 터널 그림을 덮지 않는다. */
     var worldTunnels = false
+    /** 길 위 주황 말풍선 ("출구 160 m", "여기부터 정면 눈부심") 표시. */
+    var showTags = false
     private var frame: Frame? = null
 
     fun bind(frame: Frame) {
@@ -896,6 +898,7 @@ class DriveSceneView @JvmOverloads constructor(
 
     /** 도로 위 표시: 눈부심 시작 지점(주황) 또는 터널 출구(흰색). */
     private fun drawTag(canvas: Canvas, f: Frame, dark: Boolean) {
+        if (!showTags) return  // 주황 말풍선(출구·정면 눈부심 등)은 끈다 (사용자 요청)
         val m = f.tagM ?: return
         val label = f.tagText ?: return
         if (m < f.distanceM + 15) return

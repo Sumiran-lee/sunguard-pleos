@@ -233,6 +233,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.hyundai_sun.sun.DemoSun.load(this)
         val appearance = getSharedPreferences("grandeur", MODE_PRIVATE)
         paint = com.example.hyundai_sun.model3d.Paint.byCode(appearance.getString("paint", null))
         interior = com.example.hyundai_sun.model3d.Interior.resolve(paint, com.example.hyundai_sun.model3d.Interior.byName(appearance.getString("interior", null)))
@@ -342,6 +343,8 @@ class MainActivity : AppCompatActivity() {
         cabinChip = findViewById(R.id.cabinChip)
         placeText = findViewById(R.id.placeText)
         clockText = findViewById(R.id.clockText)
+        // 숨은 시연 설정: 시각을 길게 누르면 시연 경로(복정역→수지)의 해 방향을 정한다
+        clockText.setOnLongClickListener { showDemoSunDialog(); true }
         stateText = findViewById(R.id.stateText)
         factText = findViewById(R.id.factText)
         mapCard = findViewById(R.id.mapCard)
@@ -562,7 +565,7 @@ class MainActivity : AppCompatActivity() {
             ticker.removeCallbacks(requestPrediction)
             ticker.postDelayed(requestPrediction, PREDICTION_DELAY_MS)
         }
-        val key = listOf(trip.id, departure, geometry, profiles.map { it?.measuredAtMs })
+        val key = listOf(trip.id, departure, geometry, profiles.map { it?.measuredAtMs }, com.example.hyundai_sun.sun.DemoSun.version)
         if (key != summariesKey && key != pendingKey) {
             // 긴 경로는 계산이 무거워서 백그라운드에서 하고, 끝나면 다시 그린다
             pendingKey = key
@@ -855,6 +858,54 @@ class MainActivity : AppCompatActivity() {
         summariesKey = null
     }
 
+    /** 시연 경로 해 방향 설정 (숨은 창). 터널 전·후 해 방향 넷과 고도. */
+    private fun showDemoSunDialog() {
+        val demo = com.example.hyundai_sun.sun.DemoSun
+        val dirs = com.example.hyundai_sun.sun.DemoSun.Dir.entries
+        val picked = demo.phases.toMutableList()
+        var elev = demo.elevationDeg
+        val pad = dp(20f).toInt()
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val onSwitch = android.widget.Switch(this).apply { text = "시연 해 방향 쓰기"; isChecked = demo.enabled; textSize = 16f }
+        box.addView(onSwitch)
+        val titles = listOf("1번 터널 들어가기 전", "1번 터널 나온 뒤", "2번 터널 들어가기 전", "2번 터널 나온 뒤")
+        titles.forEachIndexed { i, title ->
+            box.addView(TextView(this).apply { text = title; textSize = 14f; setPadding(0, pad / 2, 0, 0) })
+            val group = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
+            dirs.forEach { d ->
+                val rb = android.widget.RadioButton(this).apply { text = d.label; id = View.generateViewId(); isChecked = picked[i] == d }
+                rb.setOnCheckedChangeListener { _, on -> if (on) picked[i] = d }
+                group.addView(rb)
+            }
+            box.addView(group)
+        }
+        val elevText = TextView(this).apply { textSize = 14f; setPadding(0, pad / 2, 0, 0) }
+        fun showElev() { elevText.text = "해 고도 ${elev.toInt()}° (낮을수록 눈부심이 세다)" }
+        showElev()
+        box.addView(elevText)
+        box.addView(android.widget.SeekBar(this).apply {
+            max = 50; progress = (elev - 5).toInt().coerceIn(0, 50)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, fromUser: Boolean) { elev = 5.0 + v; showElev() }
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+            })
+        })
+        android.app.AlertDialog.Builder(this)
+            .setTitle("시연 햇빛 (복정역 → 수지)")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("적용") { _, _ ->
+                demo.enabled = onSwitch.isChecked
+                demo.phases = picked.toList()
+                demo.elevationDeg = elev
+                demo.save(this)
+                chartKey = null
+                render()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
     private fun setCardSelected(card: CardViews, selected: Boolean) {
         if (card.selected == selected && card.animator != null) return
         card.selected = selected
@@ -917,7 +968,7 @@ class MainActivity : AppCompatActivity() {
         val r = route
         val g = geometry
         val d = date
-        val key = listOf(r.id, d, g)
+        val key = listOf(r.id, d, g, com.example.hyundai_sun.sun.DemoSun.version)
         if (key == chartKey || worker.isShutdown) return
         chartKey = key
         worker.execute {
@@ -1514,8 +1565,8 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         // 방향이 겹치지 않게 네 구간: 도심 동쪽, 장거리 서쪽, 장거리 동쪽, 장거리 남쪽
         /** 화면에 보일 여정 (1차: 청담→잠실, 대관령→횡계만). 다른 경로 파일은 그대로 두고 목록에서만 뺀다. */
-        val SHOWN_TRIPS = setOf("cheongdam_jamsil", "daegwallyeong_hoenggye")
-        val TRIP_ORDER = listOf("cheongdam_jamsil", "daegwallyeong_hoenggye", "gangneung_hoenggye", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
+        val SHOWN_TRIPS = setOf("cheongdam_jamsil", "daegwallyeong_hoenggye", "bokjeong_suji")
+        val TRIP_ORDER = listOf("cheongdam_jamsil", "bokjeong_suji", "daegwallyeong_hoenggye", "gangneung_hoenggye", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
         const val SPEED_PERMISSION = "android.car.permission.CAR_SPEED"
         const val TRAFFIC_KEY = "traffic." // 릴레이 키: traffic.<경로 id>
         const val TICK_MS = 15_000L

@@ -675,11 +675,11 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             val rig = if (bore > tunnelBlend) {
                 val k = bore
                 fun mix(x: Double, y: Double) = x + (y - x) * k
-                Rig(Vec3(mix(-19.0, -12.5), 0.0, mix(11.5, 4.4)), Vec3(mix(32.0, 40.0), 0.0, mix(0.0, 1.6)), Vec3(0.0, 0.0, 1.0), mix(52.0, 62.0), near = 0.3, far = 420.0)
+                Rig(Vec3(mix(-19.0, -12.5), 0.0, mix(11.5, 4.4)), Vec3(mix(25.0, 40.0), 0.0, mix(0.0, 1.6)), Vec3(0.0, 0.0, 1.0), mix(52.0, 62.0), near = 0.3, far = 420.0)
             } else {
                 val k = tunnelBlend
                 fun mix(a: Double, b: Double) = a + (b - a) * k
-                Rig(Vec3(mix(-19.0, -8.5), 0.0, mix(11.5, 3.1)), Vec3(mix(32.0, 30.0), 0.0, mix(0.0, 1.4)), Vec3(0.0, 0.0, 1.0),
+                Rig(Vec3(mix(-19.0, -8.5), 0.0, mix(11.5, 3.1)), Vec3(mix(25.0, 30.0), 0.0, mix(0.0, 1.4)), Vec3(0.0, 0.0, 1.0),
                     mix(52.0, 62.0), near = 0.3, far = 420.0)
             }
             return rig to Mat4.multiply(CameraRig.frame(l, t, r, b), rig.viewProjection(free))

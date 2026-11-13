@@ -186,8 +186,9 @@ void main() {
         albedo = mix(grass, forest, far * 0.85 + 0.15 * step(0.5, n1));
         vec3 rock = vec3(0.26, 0.25, 0.23) * (0.8 + 0.4 * n2);
         albedo = mix(albedo, rock, smoothstep(0.80, 0.55, n.z));
-        // 소수부 = 도시 포장 비율 (0 자연·녹지 ~ 0.38 포장된 땅)
-        float paved = clamp(m / 0.38, 0.0, 1.0);
+        // 소수부 = 도시 포장 비율 (0 자연·녹지 ~ 0.38 포장된 땅). 0.45 는 도심 경로 안의 산 (대관령 산 질감)
+        bool mtn = m > 0.42;
+        float paved = mtn ? 0.0 : clamp(m / 0.38, 0.0, 1.0);
         // 도시 땅: 어두운 회색 포장에 잔디·화단 얼룩 (밝은 회색 평면이 텅 비어 보이지 않게)
         // 밝은 보도블록·광장 포장 (아스팔트와 헷갈리지 않게 따뜻한 밝은 회색 + 3 m 줄눈, 멀면 줄눈은 녹인다)
         vec3 urban = mix(vec3(0.34, 0.33, 0.31), vec3(0.42, 0.41, 0.38), n2) * (0.92 + 0.12 * n3);
@@ -195,7 +196,7 @@ void main() {
         urban *= 1.0 - 0.18 * smoothstep(0.47, 0.49, max(jt.x, jt.y)) * (1.0 - smoothstep(40.0, 120.0, dist));
         float patchy = smoothstep(0.45, 0.75, fbm(vUv * 0.03 + 11.0));
         albedo = mix(albedo, urban, paved * (1.0 - 0.55 * patchy));
-        if (uStyle > 6.5 && paved < 0.01) {
+        if ((uStyle > 6.5 || mtn) && paved < 0.01) {
             // H·I 실사 지형: 가파르면 푸르스름한 회색 암반, 완만하면 노란빛 초록 풀·이끼, 비탈 따라 흘러내린 침식 줄기,
             // 잔 요철(가짜 범프)로 능선·골짜기 명암을 또렷하게. 무늬는 도로 기준 (진행, 가로) + 실제 높이로 고정
             float off = smoothstep(10.0, 26.0, abs(vUv.y));
@@ -581,7 +582,7 @@ void main() {
     float ndl = max(dot(n, uSun), 0.0);
     float sh = shadow(n, ndl);
     // 산 그늘: 하늘빛·반사광이 많아 검게 죽지 않는다 (산비탈 전체가 시커먼 판처럼 보이지 않게)
-    if (uStyle > 0.5 && m < 2.5) sh = mix(0.42, 1.0, sh);
+    if ((uStyle > 0.5 && m < 2.5) || (m > 0.42 && m < 0.5)) sh = mix(0.42, 1.0, sh);
     vec3 sunC = uSunCol * 2.3 * uSunI;
     vec3 amb = mix(vec3(0.16, 0.17, 0.18), mix(vec3(0.42, 0.50, 0.64), uZenith * 0.9 + uHaze * 0.2, 0.35), n.z * 0.5 + 0.5);
     amb *= mix(1.3, 1.0, uSunI) * uAmbK;
@@ -608,8 +609,11 @@ void main() {
         float reach = smoothstep(2.0, 6.0, fx) * (1.0 - smoothstep(28.0, 55.0, fx));
         float low = 1.0 - smoothstep(1.2, 3.5, vP.z);
         vec3 headL = vec3(1.0, 0.97, 0.90) * cone * reach * low * 1.6 * (14.0 / (fx + 8.0));
-        float tail = smoothstep(-1.0, -2.0, fx) * (1.0 - smoothstep(2.0, 7.0, -fx)) * (1.0 - smoothstep(0.9, 2.0, abs(vP.y))) * low;
-        col += albedo * (headL + vec3(1.0, 0.08, 0.06) * tail * 0.9) * uHeadlight;
+        // 미등: 차 뒤 범퍼(x ≈ -2.0) 바로 뒤에 차 폭(±0.95 m)만큼 납작한 띠 (둥근 빨간 웅덩이처럼 퍼지지 않게)
+        // 미등: 뒤 범퍼(x ≈ -2.0) 뒤로 은은하게 번지는 빨간빛 (가장자리 없이 부드럽게 사라짐)
+        float bx = max(-fx - 2.0, 0.0);
+        float tail = smoothstep(-1.6, -2.2, fx) * exp(-bx * bx / 3.2) * exp(-vP.y * vP.y / 1.1) * low;
+        col += albedo * (headL + vec3(1.0, 0.10, 0.07) * tail * 0.32) * uHeadlight;
     }
     vec3 h = normalize(uSun + v);
     col += pow(max(dot(n, h), 0.0), shin) * spec * sunC * sh;

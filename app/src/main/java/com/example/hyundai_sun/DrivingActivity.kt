@@ -147,6 +147,9 @@ class DrivingActivity : AppCompatActivity() {
     private var snapshotAtMs = 0L
     private var snapshotAtM = -1.0
     private var mapSamples: List<RouteSample> = emptyList()
+    private lateinit var routeRail: com.example.hyundai_sun.ui.RouteRailView
+    /** 마지막 속도 (m/s): 앞으로 햇빛 구간(초)을 경로 위치로 바꿀 때. */
+    private var lastSpeedMps: Double? = null
     private val announcer = DriveAnnouncer()
     private var voice: VoiceGuide? = null
     /** 차에서만: 블라인드·스마트 비전 루프 제어. */
@@ -184,6 +187,7 @@ class DrivingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.hyundai_sun.sun.DemoSun.load(this)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_driving)
@@ -191,7 +195,12 @@ class DrivingActivity : AppCompatActivity() {
         val pad = resources.getDimensionPixelSize(R.dimen.drive_pad)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left + pad, bars.top + pad, bars.right + pad, bars.bottom + pad)
+            // 왼쪽 3D 화면은 가장자리까지 꽉 채우고(상태 표시줄 밑까지), 오른쪽 열만 여백을 둔다
+            v.setPadding(bars.left, 0, bars.right, bars.bottom)  // 아래 작업 표시줄 위까지
+            findViewById<View>(R.id.rightColumn).setPadding(0, bars.top + resources.getDimensionPixelSize(R.dimen.drive_chip_margin), 0, resources.getDimensionPixelSize(R.dimen.drive_chip_margin))
+            (findViewById<View>(R.id.navChip).layoutParams as android.view.ViewGroup.MarginLayoutParams).topMargin =
+                bars.top + resources.getDimensionPixelSize(R.dimen.drive_chip_margin)
+            findViewById<View>(R.id.navChip).requestLayout()
             insets
         }
 
@@ -279,7 +288,7 @@ class DrivingActivity : AppCompatActivity() {
 
     private fun bindViews() {
         scene = findViewById(R.id.scene)
-        scene.worldTunnels = roadside?.map?.mountain == true
+        scene.worldTunnels = roadside?.map?.mountain == true || route.id.startsWith("demo_")  // 시연 경로도 실제 3D 산 터널
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
         navigationCar.smoothMotion = true
@@ -294,9 +303,26 @@ class DrivingActivity : AppCompatActivity() {
         com.example.hyundai_sun.ui.CarSprite.prepare(paint, interior)
         findViewById<View>(R.id.visualModeButton).setOnClickListener { openVisualMode() }
         scrubBar = findViewById(R.id.scrubBar)
+        routeRail = findViewById(R.id.routeRail)
+        // 내비 | 차량 버튼은 오른쪽 유리 패널을 뺀 왼쪽 빈 곳의 가운데에
+        findViewById<View>(R.id.rightColumn).addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+            val free = (v.parent as View).width - (r - l) - (v.layoutParams as android.view.ViewGroup.MarginLayoutParams).marginEnd
+            findViewById<View>(R.id.modeToggle).translationX = (free - (v.parent as View).width) / 2f
+        }
+        // 세로 막대를 위아래로 끌면 경로 위 그 지점으로 옮긴다 (예전 위치 끌기 막대처럼)
+        routeRail.onSeek = { f, dragging ->
+            scrubbing = dragging
+            jumpTo(route.lengthM * f)
+        }
         scrub = findViewById(R.id.scrub)
         scrubText = findViewById(R.id.scrubText)
         setUpScrub()
+        // 디자인 시안·촬영용: 화면 위 안내(내비 카드·속도·버튼·세로 막대)를 모두 숨긴 3D 장면만
+        if (intent.getBooleanExtra(EXTRA_CLEAN_UI, false)) {
+            for (id in intArrayOf(R.id.navChip, R.id.speedChip, R.id.modeToggle, R.id.routeRail, R.id.topScrim)) findViewById<View>(id).visibility = View.GONE
+        }
+        // 디자인 시안용: 오른쪽 열을 숨겨 3D 화면을 가로 전체로
+        if (intent.getBooleanExtra(EXTRA_NO_PANEL, false)) findViewById<View>(R.id.rightColumn).visibility = View.GONE
         roofPanel = findViewById(R.id.roofPanel)
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
@@ -317,7 +343,7 @@ class DrivingActivity : AppCompatActivity() {
         aheadEvents = findViewById(R.id.aheadEvents)
         etaText = findViewById(R.id.etaText)
         restText = findViewById(R.id.restText)
-        findViewById<View>(R.id.sceneFrame).clipToOutline = true
+        findViewById<View>(R.id.sceneFrame).clipToOutline = false
         findViewById<View>(R.id.miniMapFrame).clipToOutline = true
         miniMap.navigationMode = true
         findViewById<View>(R.id.endButton).setOnClickListener {
@@ -326,7 +352,7 @@ class DrivingActivity : AppCompatActivity() {
             finish()
         }
         repeat(5) {
-            aheadTicks.addView(text("", R.dimen.drive_small, R.color.ivi_text_tertiary).apply {
+            aheadTicks.addView(text("", R.dimen.drive_small, R.color.glass_sub).apply {
                 gravity = when (it) { 0 -> Gravity.START; 4 -> Gravity.END; else -> Gravity.CENTER }
                 fontFeatureSettings = "tnum"
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -353,6 +379,7 @@ class DrivingActivity : AppCompatActivity() {
     private fun clock(now: Long): ZonedDateTime = if (visualMode != null) Instant.ofEpochMilli(visualClockMs).atZone(zone) else startClock.plusNanos((now - startWallMs) * 1_000_000)
 
     private fun render(now: Long, speed: Float?) {
+        lastSpeedMps = speed?.toDouble()
         val clock = clock(now)
         val occupied = occupiedSeats()
         if (forecast == null || occupied != forecastSeats) {
@@ -425,7 +452,7 @@ class DrivingActivity : AppCompatActivity() {
             visualMode?.renderer?.cluster(drawCluster(speed, clock, s, cue))
         }
         speedText.text = speed?.let { "${(it * 3.6f).roundToInt().coerceAtLeast(0)}" } ?: "—"
-        speedUnit.text = if (visualMode != null) "km/h · 시뮬레이션" else if (speed == null) "속도 대기" else "km/h"
+        speedUnit.text = "km/h"
         renderNav()
 
         if (BuildConfig.DEBUG && now - lastLog >= 1000) {
@@ -541,30 +568,41 @@ class DrivingActivity : AppCompatActivity() {
         // 도착
         val leftS = route.durationS - here.elapsedS
         etaText.text = if (here.distanceM >= route.lengthM - 1) "도착" else "${clock.plusSeconds(leftS.toLong()).format(TIME)} 도착"
+        findViewById<TextView>(R.id.navEta).text = etaText.text
         restText.text = "남은 거리 ${km(route.lengthM - here.distanceM)}"
 
         miniMap.bind(listOf(route), 0, mapSamples, !sun.isUp, here.distanceM / route.lengthM, sun.azimuthDeg.takeIf { sun.isUp && !here.inTunnel })
+        // 오른쪽 세로 막대: 앞으로 20분 햇빛 구간(초)을 지금 속도(없으면 계획 평균 속도)로 경로 위치로 옮긴다
+        run {
+            val v = lastSpeedMps?.takeIf { it > 1.0 } ?: (route.lengthM / route.durationS.coerceAtLeast(1.0))
+            val len = route.lengthM
+            val sunKinds = setOf(DriveKind.FRONT, DriveKind.AHEAD, DriveKind.LEFT, DriveKind.RIGHT)
+            val suns = s.spans.filter { it.kind in sunKinds }
+                .map { com.example.hyundai_sun.ui.RouteRailView.Sun((here.distanceM + it.startS * v) / len, (here.distanceM + it.endS * v) / len, it.kind) }
+            val next = s.spans.firstOrNull { it.kind in sunKinds }
+            val label = next?.let { "${com.example.hyundai_sun.ui.RouteRailView.whenText(it.startS)} · ${com.example.hyundai_sun.ui.RouteRailView.sideText(it.kind)}" }
+            routeRail.bind(mapSamples, here.distanceM / len, suns, null, next?.kind)  // 글 없이 색 띠만 (사용자 요청)
+        }
     }
 
     private fun renderNav() {
         val left = route.lengthM - distance
         val turn = turns.firstOrNull { it.distance > distance + 10 }
         if (left < 5) {
-            turnIcon.setImageResource(R.drawable.ic_turn_arrive)
-            navDistance.text = "도착"
+            turnIcon.setImageResource(R.drawable.ic_nav_arrive)
+            showDistance("도착")
             navWhere.text = route.endName
             return
         }
         if (turn != null && turn.distance - distance < NAV_TURN_RANGE_M) {
             val sharp = abs(turn.delta) >= 100
-            turnIcon.setImageResource(if (turn.delta > 0) R.drawable.ic_turn_right else R.drawable.ic_turn_left)
-            navDistance.text = meters(turn.distance - distance)
-            navWhere.text = (if (turn.delta > 0) if (sharp) "우회전" else "오른쪽 방향" else if (sharp) "좌회전" else "왼쪽 방향") +
-                " · ${route.endName} 방향"
+            turnIcon.setImageResource(if (turn.delta > 0) R.drawable.ic_nav_right else R.drawable.ic_nav_left)
+            showDistance(meters(turn.distance - distance))
+            navWhere.text = "${route.endName} 방면"
         } else {
-            turnIcon.setImageResource(if (left < NAV_TURN_RANGE_M) R.drawable.ic_turn_arrive else R.drawable.ic_turn_straight)
-            navDistance.text = meters(turn?.let { it.distance - distance } ?: left)
-            navWhere.text = if (turn == null) "${route.endName}까지" else "직진 · ${route.name}"
+            turnIcon.setImageResource(if (left < 300.0) R.drawable.ic_nav_arrive else R.drawable.ic_nav_straight)
+            showDistance(meters(turn?.let { it.distance - distance } ?: left))
+            navWhere.text = if (turn == null) "${route.endName}까지" else "직진"
         }
     }
 
@@ -643,6 +681,13 @@ class DrivingActivity : AppCompatActivity() {
             a < 160 -> "$side 뒤"
             else -> "뒤"
         }
+    }
+
+    /** "4.2 km" → 숫자는 크게, 단위는 작게 나눠 보인다. */
+    private fun showDistance(t: String) {
+        val i = t.lastIndexOf(' ')
+        navDistance.text = if (i > 0) t.substring(0, i) else t
+        findViewById<TextView>(R.id.navUnit).text = if (i > 0) t.substring(i + 1) else ""
     }
 
     private fun meters(m: Double): String = when {
@@ -833,7 +878,7 @@ class DrivingActivity : AppCompatActivity() {
      */
     private fun setUpScrub() {
         if (!BuildConfig.DEBUG) return
-        scrubBar.visibility = View.VISIBLE
+        scrubBar.visibility = if (SHOW_SCRUB) View.VISIBLE else View.GONE  // 상단 시뮬레이션 막대: 지금은 숨김
         scrub.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
@@ -913,6 +958,8 @@ class DrivingActivity : AppCompatActivity() {
         const val EXTRA_ROUTE = "route_id"
         const val EXTRA_DEPARTURE = "departure_ms"
         const val EXTRA_START_M = "start_m"
+        const val EXTRA_CLEAN_UI = "clean_ui"
+        const val EXTRA_NO_PANEL = "no_panel"
         const val EXTRA_START_CLOCK = "start_clock_ms"
         const val EXTRA_VEHICLE = "vehicle"
         const val EXTRA_OCCUPIED = "occupied"
@@ -920,6 +967,8 @@ class DrivingActivity : AppCompatActivity() {
         private const val TAG = "DriveScreen"
         private const val FRAME_MS = 50L
         private const val NAV_TURN_RANGE_M = 3000.0
+        /** 테스트용 상단 위치 끌기 막대를 보일지 (지금은 숨김). */
+        private const val SHOW_SCRUB = false
         private val GLARE = 0xFFE8731A.toInt()
         private val TIME = DateTimeFormatter.ofPattern("HH:mm")
     }
