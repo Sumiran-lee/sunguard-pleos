@@ -1503,7 +1503,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         // 방향이 겹치지 않게 네 구간: 도심 동쪽, 장거리 서쪽, 장거리 동쪽, 장거리 남쪽
-        val TRIP_ORDER = listOf("cheongdam_jamsil", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
+        val TRIP_ORDER = listOf("cheongdam_jamsil", "daegwallyeong_hoenggye", "gangneung_hoenggye", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
         const val SPEED_PERMISSION = "android.car.permission.CAR_SPEED"
         const val TRAFFIC_KEY = "traffic." // 릴레이 키: traffic.<경로 id>
         const val TICK_MS = 15_000L

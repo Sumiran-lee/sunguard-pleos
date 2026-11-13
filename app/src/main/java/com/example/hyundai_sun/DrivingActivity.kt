@@ -202,6 +202,7 @@ class DrivingActivity : AppCompatActivity() {
         geometry = VehicleGeometries.GRANDEUR // 사용자 차량 고정
         paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
         interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
+        if (BuildConfig.DEBUG) com.example.hyundai_sun.ui.world.WorldBuilder.mountainStyle = intent.getIntExtra("debug_mountain_style", 0)
         if (BuildConfig.DEBUG) debugSpeedMps = intent.getFloatExtra("debug_speed_kmh", 0f).takeIf { it > 0f }?.div(3.6f)
         if (BuildConfig.DEBUG) debugOccupied = intent.getStringArrayExtra("debug_occupied")
             ?.mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }?.toSet()
@@ -278,6 +279,7 @@ class DrivingActivity : AppCompatActivity() {
 
     private fun bindViews() {
         scene = findViewById(R.id.scene)
+        scene.worldTunnels = roadside?.map?.mountain == true
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
         navigationCar.smoothMotion = true

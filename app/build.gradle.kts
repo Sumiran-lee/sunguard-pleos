@@ -48,6 +48,10 @@ android {
     useLibrary("android.car", false)
 
     buildTypes {
+        debug {
+            // 같은 태블릿에 다른 작업 빌드를 나란히 설치할 때: ./gradlew installDebug -PappIdSuffix=.route
+            (project.findProperty("appIdSuffix") as String?)?.let { applicationIdSuffix = it }
+        }
         release {
             optimization {
                 enable = false

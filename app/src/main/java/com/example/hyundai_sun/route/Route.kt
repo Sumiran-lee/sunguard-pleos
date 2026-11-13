@@ -50,6 +50,8 @@ class Route(
     val terrainHorizon: Horizon? = null,
     /** [tunnels]와 같은 순서로, 무엇이 머리 위를 덮는지. 비어 있으면 모두 터널. */
     val tunnelKinds: List<Cover> = emptyList(),
+    /** 위경도 그대로의 지형 높이 (굽은 고갯길용). 있으면 3D 세계가 [corridor] 대신 쓴다. */
+    val heightmap: Heightmap? = null,
 ) {
     /** 해를 가린 것. */
     enum class Shade { MOUNTAIN, BUILDING }
@@ -75,7 +77,7 @@ class Route(
     }
 
     /** 같은 경로를 시간만 바꿔 다시 만든다 (실시간 교통 반영). */
-    fun withNodes(nodes: List<Node>) = Route(id, name, direction, startName, endName, nodes, tunnels, trip, tollWon, lighting, horizon, scenery, corridor, buildings, terrainHorizon, tunnelKinds)
+    fun withNodes(nodes: List<Node>) = Route(id, name, direction, startName, endName, nodes, tunnels, trip, tollWon, lighting, horizon, scenery, corridor, buildings, terrainHorizon, tunnelKinds, heightmap)
 
     fun isLit(distanceM: Double) = lighting.any { distanceM in it }
 
@@ -155,6 +157,7 @@ class Route(
                 buildings = Buildings.parse(o.optJSONObject("buildings")),
                 terrainHorizon = Horizon.parse(o.optJSONObject("terrainHorizon")),
                 tunnelKinds = covers(o.optJSONArray("tunnels")),
+                heightmap = Heightmap.parse(o.optJSONObject("heightmap")),
             )
         }
 

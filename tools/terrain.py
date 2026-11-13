@@ -30,6 +30,7 @@ FAR_M = 25_000        # 이보다 먼 산은 거의 영향이 없다
 EYE_M = 1.2           # 운전자 눈 높이
 PROFILE_STEP_M = 30   # 도로 높이를 구하는 간격
 MAX_GRADE = 0.07      # 도로 경사 상한. 다리(계곡 위)와 깎은 길(언덕 속)을 지형 높이에서 걸러 낸다
+LOCAL_MAX_GRADE = 0.16   # 옛 대관령길 같은 고갯길 (급커브 구간 실제 경사)
 EARTH_R = 6_371_000
 REFRACTION = 0.13     # 대기 굴절로 먼 곳이 조금 덜 낮아 보인다
 # 저장: (각도 + OFFSET) * SCALE 을 0~255 한 바이트로 (0.2° 단위, -2° ~ 49°)
@@ -128,7 +129,25 @@ def road_profile(route, dem):
     ds = np.arange(0, length + PROFILE_STEP_M, PROFILE_STEP_M)
     ll = np.array([point_at(route["points"], min(d, length)) for d in ds])
     z = dem.height(ll[:, 0], ll[:, 1]).astype(np.float64)
-    rise = MAX_GRADE * PROFILE_STEP_M
+    # 터널(산 속)과 다리(계곡 위)는 지형 높이가 도로가 아니다: 양 끝(입구 밖 60 m) 높이를 곧게 잇는다.
+    # 다리 구간은 내비 지도(navmap/<id>.json, OSM bridge)가 있을 때만 안다.
+    spans = [(t[0], t[1]) for t in route.get("tunnels", []) if len(t) == 2]
+    navmap = os.path.join(ROUTES_DIR, "..", "navmap", route["id"] + ".json")
+    grade = MAX_GRADE
+    if os.path.exists(navmap):
+        with open(navmap, encoding="utf-8") as fp:
+            nav = json.load(fp)
+        spans += [(b[0], b[1]) for b in nav.get("bridges", []) if b[1] - b[0] >= 60]
+        # 고갯길 지방도(navmap --local): 고속도로보다 훨씬 가파르다. 고속도로 경사 제한을 쓰면 길이 지형 위로 수십 m 뜬다
+        if str(nav.get("style", "")).endswith("_local"):
+            grade = LOCAL_MAX_GRADE
+    for a, b in spans:
+        i0 = int(np.searchsorted(ds, a - 60)) - 1
+        i1 = int(np.searchsorted(ds, b + 60))
+        if i0 < 0 or i1 >= len(z) or i1 - i0 < 2:
+            continue
+        z[i0:i1 + 1] = np.linspace(z[i0], z[i1], i1 - i0 + 1)
+    rise = grade * PROFILE_STEP_M
     for i in range(1, len(z)):          # 메우기
         z[i] = max(z[i], z[i - 1] - rise)
     for i in range(len(z) - 2, -1, -1):

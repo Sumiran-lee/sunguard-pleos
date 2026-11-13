@@ -19,6 +19,8 @@ Sources (all real positions; nothing is placed on a fixed interval):
     buildings real footprint polygons + height
 
 Usage: python tools/navmap_osm.py olympic_daero_eastbound [more route ids]
+       python tools/navmap_osm.py --terrain gangneung_hoenggye_yeongdong   (mountain highway)
+       python tools/navmap_osm.py --terrain --local gangneung_hoenggye_old_road   (two-way mountain road)
 """
 import datetime
 import glob
@@ -162,6 +164,8 @@ def fetch(route_id, pts):
             for qi, body in qi_list:
               q = '[out:json][timeout:200];(' + body.replace('{bn}', bbox(REACH_MINOR + 50)).replace('{bw}', bbox(2600)).replace('{b}', bbox(REACH_MAJOR)) + ');out body geom;'
               part = os.path.join(CACHE, '%s.%05d.%d.json' % (route_id, int(a), qi))
+              if qi == 3 and os.environ.get('NAVMAP_SKIP_LANDMARKS') and not os.path.exists(part):
+                  continue  # distant named tall buildings: optional, skip when Overpass keeps timing out
               if os.path.exists(part):  # resume: chunks already downloaded are kept on disk
                   with open(part, encoding='utf-8') as f:
                       res = json.load(f)
@@ -182,7 +186,7 @@ def fetch(route_id, pts):
 
 
 # ---------------------------------------------------------------- own carriageway
-def self_profile(frame, ways):
+def self_profile(frame, ways, local=False):
     """Per SELF_STEP along the route: tags of the matching same-direction / opposite carriageway segments."""
     n = int(frame.length / SELF_STEP) + 1
     best_same = [None] * n; dist_same = [1e9] * n
@@ -191,7 +195,11 @@ def self_profile(frame, ways):
     for w in ways:
         t = w.get('tags', {})
         hw = t.get('highway', '')
-        if hw not in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary'):
+        if local:
+            # 왕복 2차로 지방도: 경로선이 도로 가운데 위에 있다. 방향과 상관없이 가까운 같은 길을 쓴다
+            if hw not in ('primary', 'secondary', 'tertiary', 'unclassified'):
+                continue
+        elif hw not in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary'):
             continue
         g = w['geometry']
         oneway = t.get('oneway') in ('yes', '1') or hw == 'motorway'
@@ -223,6 +231,10 @@ def self_profile(frame, ways):
             if not 0 <= idx < n:
                 continue
             # 경로선이 반대 차도 위에 있는 구간이 있다(OSRM): 같은 방향 차도를 좌우 45 m 안에서 가장 가까운 것으로
+            if local:
+                if abs(dot) > 0.94 and abs(l) < 12 and abs(l) < dist_same[idx]:
+                    dist_same[idx] = abs(l); best_same[idx] = t; lat_same[idx] = 0.0
+                continue
             two_way = not oneway
             if two_way and abs(dot) > 0.94 and abs(l) < 12 and abs(l) < dist_same[idx]:
                 # 양방향 일반도로(한 줄로 그려진 길): 우리 차로들의 가운데는 길 가운데선에서 오른쪽으로 반 폭
@@ -444,7 +456,7 @@ def enc(v):
     return int(round(v * 10))
 
 
-def main(route_id):
+def main(route_id, terrain=False, local=False):
     with open(os.path.join(ROUTES, route_id + '.json'), encoding='utf-8') as f:
         route = json.load(f)
     pts = route['points']
@@ -454,9 +466,16 @@ def main(route_id):
     rels = [e for e in data['elements'] if e['type'] == 'relation']
     nodes = [e for e in data['elements'] if e['type'] == 'node']
 
-    lanes, opp_lanes, bridge, layer, tunnel, speed, name, offset, city = self_profile(frame, ways)
+    lanes, opp_lanes, bridge, layer, tunnel, speed, name, offset, city = self_profile(frame, ways, local)
+    if local:
+        # 왕복 도로: 우리 차로는 가운데 선 오른쪽, 반대 차로는 왼쪽 (차는 오른쪽 차로 가운데)
+        offset = [[a, 1.8] for a, _ in offset]
+        opp_lanes = [[a, b, n] for a, b, n in lanes]
+        city = False
     off_a = np.array([o[0] for o in offset]); off_v = np.array([o[1] for o in offset])
-    elev = elevation_profile(frame, bridge, layer, tunnel)
+    # terrain: mountain highway. The road height already follows the real DEM road profile (terrain.py corridor is relative
+    # to it, bridges span real valleys), so no extra layer lift.
+    elev = [[0.0, 0.0], [round(frame.length, 1), 0.0]] if terrain else elevation_profile(frame, bridge, layer, tunnel)
     print('self: lanes', lanes[:12], '\n bridge', bridge, '\n layer', layer, '\n tunnel', tunnel, '\n speed', speed[:8], file=sys.stderr)
 
     # ---- roads
@@ -701,7 +720,8 @@ def main(route_id):
         'fetched': datetime.date.today().isoformat(),
         'osmBase': data.get('base'),
         'note': 'a = metres from route start, l = metres right(+) of travel; road/area/building points are decimetres [a, l, a, l, ...]',
-        'city': city, 'offset': offset, 'elev': elev, 'lanes': lanes, 'oppLanes': opp_lanes, 'bridges': [[a, b] for a, b, v in bridge if v],
+        'city': city, 'style': ('mountain' if terrain else 'city') + ('_local' if local else ''),
+        'offset': offset, 'elev': elev, 'lanes': lanes, 'oppLanes': opp_lanes, 'bridges': [[a, b] for a, b, v in bridge if v],
         'tunnels': [[a, b] for a, b, v in tunnel if v], 'maxspeed': speed, 'names': name,
         'exits': exits, 'lamps': lamps, 'labels': labels, 'roads': roads, 'areas': areas, 'buildings': buildings,
     }
@@ -713,5 +733,7 @@ def main(route_id):
 
 
 if __name__ == '__main__':
-    for rid in sys.argv[1:] or ['olympic_daero_eastbound']:
-        main(rid)
+    # --terrain: mountain/rural highway (forest, real-height bridges and tunnels from the DEM profile)
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    for rid in args or ['olympic_daero_eastbound']:
+        main(rid, terrain='--terrain' in sys.argv, local='--local' in sys.argv)

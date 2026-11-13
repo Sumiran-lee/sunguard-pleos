@@ -18,13 +18,19 @@ class RoadPath private constructor(
     private val zs: DoubleArray,
     /** 우리 차도 가운데가 경로선에서 오른쪽(+)으로 떨어진 거리 (m). */
     private val offs: DoubleArray,
-    /** 로컬 미터 기준점 (위경도 → 로컬 변환용). */
-    private val lat0: Double = 0.0,
-    private val lon0: Double = 0.0,
-    private val kx: Double = 111320.0,
+    /** 차가 차도 가운데에서 오른쪽(+)으로 비켜 달리는 거리 (m): 차로 수가 짝수면 차선 위가 아니라 가운데 오른쪽 차로 가운데로. */
+    private val drives: DoubleArray = DoubleArray(xs.size),
+    /** 로컬 미터 원점의 위경도: 로컬 좌표를 실제 위치(지형 높이 격자)로 되돌릴 때. */
+    val anchorLat: Double = 0.0,
+    val anchorLon: Double = 0.0,
 ) {
+    private val metresPerDegLon = 111320.0 * cos(Math.toRadians(anchorLat))
+
+    /** 로컬 미터 (x 동쪽, y 북쪽) → 위도, 경도. */
+    fun latOf(y: Double) = anchorLat + y / 111320.0
+    fun lonOf(x: Double) = anchorLon + x / metresPerDegLon
     /** 위경도 → 이 경로 조각의 로컬 미터 (x 동쪽, y 북쪽). 먼 랜드마크를 실제 자리에 세울 때. */
-    fun local(lat: Double, lon: Double): Pair<Double, Double> = (lon - lon0) * kx to (lat - lat0) * 111320.0
+    fun local(lat: Double, lon: Double): Pair<Double, Double> = (lon - anchorLon) * metresPerDegLon to (lat - anchorLat) * 111320.0
 
     val startM get() = along0
     val endM get() = along0 + step * (xs.size - 1)
@@ -58,7 +64,10 @@ class RoadPath private constructor(
     fun toCarMatrix(alongM: Double): FloatArray {
         val q = pose(alongM)
         // 차는 실제 같은 방향 차도 가운데(경로선에서 off 만큼 오른쪽)에 있다
-        val p = Pose(q.x + q.rx * q.off, q.y + q.ry * q.off, q.tx, q.ty, q.z)
+        val f = ((alongM - along0) / step).coerceIn(0.0, xs.size - 1.001)
+        val i = f.toInt(); val t = f - i
+        val side = q.off + drives[i] * (1 - t) + drives[i + 1] * t
+        val p = Pose(q.x + q.rx * side, q.y + q.ry * side, q.tx, q.ty, q.z)
         val m = FloatArray(16)
         // car.x = tx*(x-px) + ty*(y-py); car.y = -ty*(x-px) + tx*(y-py); car.z = z
         m[0] = p.tx.toFloat(); m[4] = p.ty.toFloat(); m[8] = 0f; m[12] = (-(p.tx * p.x + p.ty * p.y)).toFloat()
@@ -71,7 +80,7 @@ class RoadPath private constructor(
     companion object {
         const val STEP_M = 2.0
 
-        fun build(route: Route, fromM: Double, toM: Double, elevation: ((Double) -> Double)? = null, offset: ((Double) -> Double)? = null): RoadPath {
+        fun build(route: Route, fromM: Double, toM: Double, elevation: ((Double) -> Double)? = null, offset: ((Double) -> Double)? = null, smoothSamples: Int = 6, drive: ((Double) -> Double)? = null): RoadPath {
             val nodes = route.nodes
             val a0 = fromM.coerceIn(0.0, route.lengthM)
             val a1 = toM.coerceIn(a0 + STEP_M, route.lengthM).coerceAtLeast(a0 + STEP_M)
@@ -94,9 +103,24 @@ class RoadPath private constructor(
                 val (x, y) = catmull(px, py, seg, t)
                 xs[i] = x; ys[i] = y
             }
+            // 경로선(OSRM)이 30~40 m 마다 좌우로 몇 도씩 꺾이는 잔떨림이 있어 도로가 출렁여 보인다: 그림용 중심선만 이동 평균 두 번
+            // (기본 ±12 m: 헤어핀 꼭짓점은 2 m 안쪽으로만 움직인다. 커브가 완만한 산악 고속도로는 ±34 m. 차광 계산은 원래 경로선을 쓴다)
+            repeat(2) { smooth(xs, smoothSamples); smooth(ys, smoothSamples) }
             val zs = DoubleArray(n) { elevation?.invoke(a0 + it * STEP_M) ?: 0.0 }
             val offs = DoubleArray(n) { offset?.invoke(a0 + it * STEP_M) ?: 0.0 }
-            return RoadPath(a0, STEP_M, xs, ys, zs, offs, lat0, lon0, k)
+            val drives = DoubleArray(n) { drive?.invoke(a0 + it * STEP_M) ?: 0.0 }
+            return RoadPath(a0, STEP_M, xs, ys, zs, offs, drives, lat0, lon0)
+        }
+
+        /** 반지름 [r] 샘플 이동 평균. 끝에서는 창을 대칭으로 줄여 끝점이 제자리에 남는다. */
+        private fun smooth(v: DoubleArray, r: Int) {
+            val src = v.copyOf()
+            for (i in v.indices) {
+                val w = minOf(r, i, v.lastIndex - i)
+                var s = 0.0
+                for (k in -w..w) s += src[i + k]
+                v[i] = s / (2 * w + 1)
+            }
         }
 
         /** centripetal Catmull-Rom, 구간 [i, i+1] 에서 t. */

@@ -453,7 +453,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 wr.draw(WorldRenderer.Frame(chunk, s.distanceM, world.headingAt(s.distanceM), vp, farViewProjection(rig, w, h, inset),
                     floatArrayOf(rig.eye.x.toFloat(), rig.eye.y.toFloat(), rig.eye.z.toFloat()),
                     floatArrayOf(rig.target.x.toFloat(), rig.target.y.toFloat(), rig.target.z.toFloat()), sun, worldSun,
-                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION && tunnelBlend < 0.5, w, h,
+                    s.camera == com.example.hyundai_sun.model3d.Camera.NAVIGATION && tunnelBlend < 0.5 && !chunk.nearBore(s.distanceM), w, h,
                     s.sunElevationDeg, s.sunRelativeDeg, headlights ?: (s.sunElevationDeg < 2.0 || s.inTunnel)))
                 GLES20.glUseProgram(program)
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -478,7 +478,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 bindPart(floorIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, floor.vertexCount)
             }
-            if (!transparent && s.road && s.inTunnel) {
+            // 산 터널은 세계에 실제 아치형 터널을 만들었으니 차 주변 기본 터널 통은 그리지 않는다
+            if (!transparent && s.road && s.inTunnel && chunk?.inBore(s.distanceM) != true) {
                 GLES20.glUniform1f(u("uKind"), GrandeurShader.TUNNEL)
                 bindPart(tunnelIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, GrandeurModel.tunnel.vertexCount)
@@ -669,10 +670,18 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             // 지하차도 앞뒤에서는 천장 밑으로 내려와 굴 안을 뒤에서 본다 (입구 80 m 앞부터 서서히).
             // 목표는 거리로 정한다 (입구 앞부터 서서히). 순간 이동(구간 건너뛰기) 때만 프레임당 한계로 부드럽게.
             tunnelBlend += (world.tunnelView(s.distanceM) - tunnelBlend).coerceIn(-0.04, 0.04)
-            val k = tunnelBlend
-            fun mix(a: Double, b: Double) = a + (b - a) * k
-            val rig = Rig(Vec3(mix(-19.0, -8.5), 0.0, mix(11.5, 3.1)), Vec3(mix(32.0, 30.0), 0.0, mix(0.0, 1.4)), Vec3(0.0, 0.0, 1.0),
-                mix(52.0, 62.0), near = 0.3, far = 420.0)
+            // 산 터널: 높은 내비 시점은 터널 천장 위라 굴이 안 보인다. 터널 안(천장 아래)으로 카메라를 내린다
+            val bore = world.chunk?.boreBlend(s.distanceM) ?: 0.0
+            val rig = if (bore > tunnelBlend) {
+                val k = bore
+                fun mix(x: Double, y: Double) = x + (y - x) * k
+                Rig(Vec3(mix(-19.0, -12.5), 0.0, mix(11.5, 4.4)), Vec3(mix(32.0, 40.0), 0.0, mix(0.0, 1.6)), Vec3(0.0, 0.0, 1.0), mix(52.0, 62.0), near = 0.3, far = 420.0)
+            } else {
+                val k = tunnelBlend
+                fun mix(a: Double, b: Double) = a + (b - a) * k
+                Rig(Vec3(mix(-19.0, -8.5), 0.0, mix(11.5, 3.1)), Vec3(mix(32.0, 30.0), 0.0, mix(0.0, 1.4)), Vec3(0.0, 0.0, 1.0),
+                    mix(52.0, 62.0), near = 0.3, far = 420.0)
+            }
             return rig to Mat4.multiply(CameraRig.frame(l, t, r, b), rig.viewProjection(free))
         }
 
