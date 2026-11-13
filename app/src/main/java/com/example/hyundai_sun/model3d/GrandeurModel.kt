@@ -325,6 +325,12 @@ object GrandeurModel {
     @Volatile var timings: Map<String, Long> = emptyMap()
         private set
 
+    /** 실내(좌석·대시·문 안쪽·탑승자·커튼·선바이저)만. 싼타페 모델이 높이를 옮겨 쓴다. */
+    internal fun buildInterior(b: MeshBuilder) {
+        interior(b)
+        GrandeurCabinDetails.build(b)
+    }
+
     private fun build(): Model3D {
         val times = LinkedHashMap<String, Long>()
         var t = System.nanoTime()

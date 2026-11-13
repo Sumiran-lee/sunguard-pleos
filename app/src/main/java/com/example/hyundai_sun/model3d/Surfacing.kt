@@ -349,6 +349,8 @@ class Shell(
     private val skeleton: (Double) -> Frame,
     private val reach: Double = 1.6,
     private val step: Double = 0.03,
+    /** 법선을 잴 면(없으면 [field]). 합집합의 날 선 이음 근처 점이 다른 면의 법선을 갖지 않게 한다. */
+    private val normalField: Field? = null,
 ) {
     /** @param a 아래 점, b 위 점(둘 다 솔리드 안쪽), n 수평 바깥 단위 방향(x, y), spine 윗면에서 모이는 평면 점(x, y) */
     class Frame(val a: Vec3, val b: Vec3, val nx: Double, val ny: Double, val sx: Double, val sy: Double)
@@ -357,6 +359,7 @@ class Shell(
 
     fun normal(p: Vec3): Vec3 {
         val h = 1e-4
+        val field = normalField ?: this.field
         val gx = field.at(p.x + h, p.y, p.z) - field.at(p.x - h, p.y, p.z)
         val gy = field.at(p.x, p.y + h, p.z) - field.at(p.x, p.y - h, p.z)
         val gz = field.at(p.x, p.y, p.z + h) - field.at(p.x, p.y, p.z - h)

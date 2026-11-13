@@ -361,10 +361,8 @@ class DrivingActivity : AppCompatActivity() {
             tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0)
         navigationCar.bind(visualScene)
         cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
-        if (cue != null) {
-            adviceTitle.text = cue.label
-            adviceDetail.text = "터널 밖 햇빛 방향을 조명으로 미리 알려요"
-        } else if (cueWasActive) renderPanels(s, clock, occupied)
+        // 앰비언트 예고는 글로 알리지 않는다(조명 자체로 보여 준다)
+        if (cue == null && cueWasActive) renderPanels(s, clock, occupied)
         cueWasActive = cue != null
         visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
         if (visualMode != null && now - captureAtMs >= 500) {

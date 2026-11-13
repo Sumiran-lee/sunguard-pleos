@@ -14,7 +14,11 @@ import android.view.TextureView
 import com.example.hyundai_sun.cabin.AmbientZone
 import com.example.hyundai_sun.cabin.Vec3
 import com.example.hyundai_sun.model3d.CameraRig
+import com.example.hyundai_sun.model3d.CityScene
 import com.example.hyundai_sun.model3d.GrandeurModel
+import com.example.hyundai_sun.model3d.Model3D
+import com.example.hyundai_sun.model3d.SantaFeModel
+import com.example.hyundai_sun.model3d.Vehicle
 import com.example.hyundai_sun.model3d.GrandeurShader
 import com.example.hyundai_sun.model3d.Inset
 import com.example.hyundai_sun.model3d.Mat4
@@ -57,6 +61,13 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     @Volatile var lens: Boolean = true
         set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
 
+    /** 그릴 차. 화면을 붙이기 전에 정한다(렌더 스레드가 만들어질 때 모델을 고른다). */
+    var vehicle: Vehicle = Vehicle.GRANDEUR
+        set(value) {
+            field = value
+            if (value == Vehicle.SANTA_FE && !isInEditMode) useSantaFe(context)
+        }
+
     var onRenderError: (() -> Unit)? = null
     var onFirstFrame: (() -> Unit)? = null
     private var presented = false
@@ -87,6 +98,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }.getOrDefault("0")
 
     fun bind(value: VehicleScene) {
+        if (value.vehicle != vehicle) vehicle = value.vehicle
         if (frame == value) return
         frame = value
         renderThread?.requestFrame()
@@ -178,7 +190,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 window = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
                 check(window != EGL14.EGL_NO_SURFACE) { "EGL surface failed" }
                 check(EGL14.eglMakeCurrent(display, window, window, context)) { "EGL make current failed" }
-                val renderer = Renderer(stencil, es3)
+                var current = vehicle
+                var renderer = Renderer(stencil, es3, current.model)
                 try {
                     while (alive) {
                         synchronized(lock) {
@@ -197,6 +210,12 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                             if (gauge != null) renderer.upload(gauge, cluster = true)
                         } finally {
                             gauge?.recycle()
+                        }
+                        // 차종이 바뀌면(메인에서 그랜저↔싼타페) 이 GL 문맥에서 모델 버퍼를 새로 올린다
+                        if (frame.vehicle != current) {
+                            renderer.release()
+                            current = frame.vehicle
+                            renderer = Renderer(stencil, es3, current.model)
                         }
                         renderer.draw(frame, width.coerceAtLeast(1), height.coerceAtLeast(1), backdrop, inset, lens = lens)
                         if (!EGL14.eglSwapBuffers(display, window)) {
@@ -251,7 +270,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     /** GL 스레드 전용. */
-    private class Renderer(private val stencil: Boolean, private val es3: Boolean = false) {
+    private class Renderer(private val stencil: Boolean, private val es3: Boolean = false, private val model: Model3D = GrandeurModel.model) {
         private val program = link(GrandeurShader.VERTEX, GrandeurShader.FRAGMENT)
         private val uniforms = HashMap<String, Int>()
         private fun u(name: String) = uniforms.getOrPut(name) { GLES20.glGetUniformLocation(program, name) }
@@ -259,13 +278,14 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private val aNormal = GLES20.glGetAttribLocation(program, "aNormal")
         private val aUv = GLES20.glGetAttribLocation(program, "aUv")
         private val aAo = GLES20.glGetAttribLocation(program, "aAo")
-        private val model = GrandeurModel.model
         private val floor = GrandeurModel.floor
         private val sky = GrandeurModel.sky
-        private val parts: List<Part> = model.parts + floor + sky + GrandeurModel.tunnel
+        private val parts: List<Part> = model.parts + floor + sky + GrandeurModel.tunnel + CityScene.part
         private val floorIndex = model.parts.size
         private val skyIndex = model.parts.size + 1
         private val tunnelIndex = model.parts.size + 2
+        private val cityIndex = model.parts.size + 3
+        private fun cityAt(offset: Double) = Mat4.identity().also { it[12] = offset.toFloat() }
         private val centres: List<Vec3> = parts.map { SceneLook.centroid(it) }
         private val buffers = IntArray(parts.size)
         private val texture = IntArray(2) // 0: 17인치 화면, 1: 클러스터
@@ -339,6 +359,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform1f(u("uOutdoor"), if (s.road) 1f else 0f)
             GLES20.glUniform1f(u("uRoad"), if (s.road) 1f else 0f)
             GLES20.glUniform1f(u("uTravel"), (s.distanceM % 11000.0).toFloat())
+            GLES20.glUniform3f(u("uSunTint"), look.sunTint[0], look.sunTint[1], look.sunTint[2])
+            GLES20.glUniform1f(u("uCarLit"), look.carLit)
+            GLES20.glUniform1f(u("uCabinLift"), look.cabinLift)
+            GLES20.glUniform1f(u("uCity"), if (s.city) 1f else 0f)
             GLES20.glUniform3f(u("uBg"), look.floorLinear[0], look.floorLinear[1], look.floorLinear[2])
             GLES20.glUniform3f(u("uRoofA"), look.roofFront[0], look.roofFront[1], look.roofFront[2])
             GLES20.glUniform3f(u("uRoofB"), look.roofRear[0], look.roofRear[1], look.roofRear[2])
@@ -374,6 +398,14 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 bindPart(tunnelIndex, identity)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, GrandeurModel.tunnel.vertexCount)
             }
+            val city = !transparent && s.road && s.city && !s.inTunnel
+            if (city) {
+                GLES20.glUniform1f(u("uKind"), GrandeurShader.CITY)
+                for (off in CityScene.offsets(s.distanceM)) {
+                    bindPart(cityIndex, cityAt(off))
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CityScene.part.vertexCount)
+                }
+            }
             // 2) 해 방향 바닥 그림자: 스텐실로 픽셀마다 한 번만 어둡게
             if (stencil && look.groundShadow) {
                 GLES20.glEnable(GLES20.GL_STENCIL_TEST)
@@ -384,6 +416,11 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDepthMask(false)
                 GLES20.glUniform1f(u("uFlat"), 1f)
                 GLES20.glUniform1f(u("uKind"), GrandeurShader.SHADOW)
+                // 건물 그림자도 같은 평면 그림자(스텐실이라 차 그림자와 겹쳐도 한 번만 어둡다)
+                if (city) for (off in CityScene.offsets(s.distanceM)) {
+                    bindPart(cityIndex, cityAt(off))
+                    GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CityScene.part.vertexCount)
+                }
                 for (i in model.parts.indices) {
                     val p = model.parts[i]
                     if (!look.castsShadow(p)) continue
@@ -432,6 +469,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                     }
                     if (!transparent) depth(floorIndex, identity, floor.vertexCount)
                     if (!transparent && s.road && s.inTunnel) depth(tunnelIndex, identity, GrandeurModel.tunnel.vertexCount)
+                    if (city) for (off in CityScene.offsets(s.distanceM)) depth(cityIndex, cityAt(off), CityScene.part.vertexCount)
                     for (i in model.parts.indices) {
                         val st = styles[i]
                         if (st.visible && st.alpha >= 0.9f) depth(i, transformFor(model.parts[i], s), model.parts[i].vertexCount)
@@ -499,6 +537,18 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     companion object {
+        /** 싼타페 모델: APK 에 구워 둔 파일을 쓰고(없거나 낡았으면 직접 만든다) 백그라운드에서 미리 읽는다. */
+        fun useSantaFe(context: Context) {
+            val assets = context.applicationContext.assets
+            SantaFeModel.useBundled {
+                runCatching {
+                    val revision = assets.open("models/santafe.sha256").bufferedReader().use { it.readText().trim() }
+                    if (revision == BuildConfig.GRANDEUR_MODEL_REVISION) ModelCache.read(GZIPInputStream(assets.open("models/santafe.mesh"))) else null
+                }.getOrNull()
+            }
+            SantaFeModel.prepareAsync()
+        }
+
         internal fun link(vertex: String, fragment: String): Int {
             fun compile(type: Int, source: String): Int {
                 val shader = GLES20.glCreateShader(type)
@@ -540,7 +590,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
 
         private fun offscreen(scene: VehicleScene, shots: List<Shot>): List<Bitmap> {
-            GrandeurModel.model // 준비될 때까지 이 스레드에서 기다린다
+            scene.vehicle.model // 준비될 때까지 이 스레드에서 기다린다
             val pw = shots.maxOf { it.width } * 2
             val ph = shots.maxOf { it.height } * 2
             val display = DisplayPool.acquire()
@@ -559,7 +609,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 surface = EGL14.eglCreatePbufferSurface(display, configs[0], intArrayOf(EGL14.EGL_WIDTH, pw, EGL14.EGL_HEIGHT, ph, EGL14.EGL_NONE), 0)
                 check(context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE) { "Pbuffer failed" }
                 check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "make current failed" }
-                val renderer = Renderer(stencil = true)
+                val renderer = Renderer(stencil = true, model = scene.vehicle.model)
                 try {
                     return shots.map { shot ->
                         val w = shot.width * 2

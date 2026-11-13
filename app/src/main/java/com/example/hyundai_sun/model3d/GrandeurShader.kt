@@ -24,6 +24,8 @@ object GrandeurShader {
     const val SHADOW = 21f
     const val SKY = 22f
     const val TUNNEL = 23f
+    /** 촬영용 도심 건물([CityScene]). */
+    const val CITY = 24f
 
     const val VERTEX = """
 attribute vec3 aPosition;
@@ -141,6 +143,11 @@ uniform vec3 uRoofB;
 uniform vec3 uCurtain;
 uniform vec4 uVisor;
 uniform sampler2D uScreen;
+// 해 색(아침·석양은 붉게), 차가 건물 그림자 속이면 0(차에만), 실내를 올린 높이(싼타페), 도심 보도
+uniform vec3 uSunTint;
+uniform float uCarLit;
+uniform float uCabinLift;
+uniform float uCity;
 """
 
     private const val FRAGMENT_BODY = """
@@ -307,6 +314,27 @@ float fresnel(float ndv, float f0) {
 
 void main() {
     vec3 v = normalize(uEye - vPos);
+    if (uKind > 23.5) {
+        // 도심 건물: 콘크리트·석재·유리 커튼월. 창 격자(층 3.4 m, 간격 2.4 m), 해 쪽 면은 밝고 창은 해를 반사, 멀면 배경색으로 녹는다.
+        vec3 n = normalize(vNormal);
+        float tone = vAo.x;
+        bool tower = tone > 0.8;
+        vec3 wallC = tower ? vec3(0.20, 0.27, 0.34) : mix(vec3(0.42, 0.43, 0.45), vec3(0.70, 0.64, 0.56), tone / 0.8);
+        vec2 cell = fract(vUv / vec2(tower ? 1.6 : 2.4, 3.4));
+        float win = vAo.y > 0.5 || vUv.y < 3.6 ? 0.0 : step(0.14, cell.x) * step(cell.x, 0.86) * step(0.30, cell.y) * step(cell.y, 0.86);
+        vec3 l = normalize(uSun);
+        vec3 sunColor = vec3(1.0, 0.95, 0.86) * 1.9 * uSunTint;
+        float ndl = max(dot(n, l), 0.0);
+        vec3 glassC = mix(vec3(0.10, 0.13, 0.17), vec3(0.42, 0.52, 0.64), 0.5 + 0.5 * vnoise(floor(vec3(vUv / vec2(2.4, 3.4), tone * 9.0))));
+        vec3 base = vAo.y > 0.5 ? vec3(0.36, 0.37, 0.38) : mix(wallC, glassC, win * (tower ? 0.35 : 0.9));
+        vec3 amb = mix(vec3(0.16, 0.17, 0.19), vec3(0.42, 0.45, 0.50), n.z * 0.5 + 0.5) * mix(vec3(1.0), uSunTint, 0.35);
+        vec3 col = base * (amb + sunColor * ndl * uSunI * 0.85);
+        vec3 hh = normalize(l + v);
+        col += sunColor * pow(max(dot(n, hh), 0.0), 220.0) * (win + (tower ? 0.6 : 0.0)) * uSunI * 1.4;
+        col = mix(col, uBg, smoothstep(70.0, 230.0, length(vPos.xy - vec2(25.0, 0.0))));
+        gl_FragColor = vec4(tonemap(col), 1.0);
+        return;
+    }
     if (uKind > 22.5) {
         if (vPos.x > uTunnelExit) discard;
         float stripe = 1.0 - smoothstep(0.32, 0.40, abs(mod(vPos.x + uTravel + 6.0, 12.0) - 6.0));
@@ -319,10 +347,10 @@ void main() {
     if (uKind > 21.5) {
         // 하늘: 지평선은 배경색(바닥이 녹아드는 색), 위로 갈수록 맑은 하늘색. 톤매핑 없이 그대로.
         float t = smoothstep(0.0, 0.45, -v.z);
-        vec3 sky = mix(tonemap(uBg), vec3(0.60, 0.73, 0.88), t);
+        vec3 sky = mix(tonemap(uBg), vec3(0.60, 0.73, 0.88) * mix(vec3(1.0), uSunTint, 0.3), t);
         // 실제 해 위치의 해 원반과 번짐(운전석에서 보면 앞유리 너머 눈부심)
         float s = max(dot(-v, normalize(uSun)), 0.0);
-        sky += vec3(1.0, 0.93, 0.78) * (smoothstep(0.99955, 0.99975, s) + 0.35 * pow(s, 300.0) + 0.12 * pow(s, 12.0)) * uSunI;
+        sky += vec3(1.0, 0.93, 0.78) * uSunTint * (smoothstep(0.99955, 0.99975, s) + 0.35 * pow(s, 300.0) + 0.12 * pow(s, 12.0)) * uSunI;
         gl_FragColor = vec4(min(sky, vec3(1.0)), 1.0);
         return;
     }
@@ -344,7 +372,16 @@ void main() {
             float asphaltN = vnoise(vec3(q * 7.0, 0.0)) * 0.5 + vnoise(vec3(q * 31.0, 1.0)) * 0.5;
             vec3 asphalt = vec3(0.115, 0.12, 0.13) * (0.88 + 0.24 * asphaltN);
             float roadMask = 1.0 - smoothstep(5.3, 5.6, abs(q.y));
-            c = mix(vec3(0.62, 0.66, 0.62), asphalt, roadMask);
+            vec3 shoulder = vec3(0.62, 0.66, 0.62);
+            if (uCity > 0.5) {
+                // 보도블록(0.5 m) + 연석
+                vec2 qs = vec2(q.x + uTravel, q.y);
+                vec2 tile = abs(fract(qs / 0.5) - 0.5);
+                float joint = smoothstep(0.46, 0.49, max(tile.x, tile.y));
+                shoulder = vec3(0.50, 0.50, 0.49) * (0.92 + 0.12 * vnoise(vec3(floor(qs / 0.5), 3.0))) * (1.0 - 0.18 * joint);
+                shoulder = mix(shoulder, vec3(0.70, 0.70, 0.68), 1.0 - smoothstep(0.08, 0.14, abs(abs(q.y) - 5.45)));
+            }
+            c = mix(shoulder, asphalt, roadMask);
             float dash = step(5.0, mod(q.x + uTravel, 11.0));
             float lane = (1.0 - smoothstep(0.05, 0.08, abs(abs(q.y) - 1.8))) * dash;
             float edge = 1.0 - smoothstep(0.06, 0.09, abs(abs(q.y) - 5.0));
@@ -378,9 +415,10 @@ void main() {
     vec3 l = normalize(uSun);
 
     // 이 면에 닿는 햇빛: 바깥 면은 그대로, 실내 면은 창·루프를 지난 빛만.
-    float lit = uSunI;
+    float lit = uSunI * uCarLit;
+    vec3 cp = vPos - vec3(0.0, 0.0, uCabinLift);
     bool interior = (uCabin > 0.5 && uCabin < 1.5) || (uCabin > 1.5 && back);
-    if (interior && inCabin(vPos)) lit *= cabinSun(vPos, l);
+    if (interior && inCabin(cp)) lit *= cabinSun(cp, l);
 
     // 가죽 결: 법선을 미세하게 흔든다
     if (abs(kind - 7.0) < 0.1) {
@@ -415,7 +453,7 @@ void main() {
     vec3 h = normalize(l + v);
     float ndh = max(dot(n, h), 0.0);
     vec3 r = reflect(-v, n);
-    vec3 sunColor = vec3(1.0, 0.95, 0.86) * 1.9;
+    vec3 sunColor = vec3(1.0, 0.95, 0.86) * 1.9 * uSunTint;
     vec3 ambient = uOutdoor > 0.5 ? mix(vec3(0.15, 0.15, 0.16), vec3(0.50, 0.52, 0.56), n.z * 0.5 + 0.5)
         : mix(vec3(0.30, 0.30, 0.31), vec3(0.62, 0.63, 0.65), n.z * 0.5 + 0.5);
     if (interior) ambient = mix(vec3(0.27, 0.27, 0.275), vec3(0.40, 0.405, 0.41), n.z * 0.5 + 0.5);
@@ -424,7 +462,7 @@ void main() {
     if (interior) ao = 0.45 + 0.55 * ao;
     ambient *= ao;
     vec3 diffuseLight = ambient + sunColor * ndl * lit;
-    if (interior) diffuseLight += ambientLight(vPos) * ao;
+    if (interior) diffuseLight += ambientLight(cp) * ao;
     vec3 col;
     float alpha = uAlpha;
 
@@ -440,6 +478,10 @@ void main() {
         float glint = step(0.986, hash(floor(vPos * 900.0))) * pow(ndh, 60.0) * ndl * lit * metal * (matte ? 0.0 : 4.0);
         col += vec3(glint);
         float F = fresnel(ndv, 0.045) * (matte ? 0.35 : 1.0);
+        // 밝은 도장(흰색)은 환경 반사가 흰 바탕에 묻혀 광택이 안 보인다. 실차 사진처럼 반사(지평선·조명 띠·땅)가 보이게
+        // 클리어코트 비중을 바탕 밝기만큼 올린다. 은색·짙은 색은 그대로.
+        float light = smoothstep(0.45, 0.80, dot(base, vec3(0.333)));
+        F = mix(F, min(1.0, F * 2.6 + 0.04), light * (matte ? 0.25 : 1.0));
         vec3 coat = env(r, matte ? 0.55 : 0.0) * mix(0.35, 1.0, ao);
         col = col * (1.0 - F) + coat * F;
         col += sunColor * pow(ndh, matte ? 30.0 : 900.0) * ndl * lit * (matte ? 0.05 : 3.0);

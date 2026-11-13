@@ -162,7 +162,7 @@ function main() {
   tabs.style.right = '14px'; tabs.style.top = '14px';
   const s = Grandeur.data.scenes[sceneName];
   const bottom = el('div', 'abs', `<div class="toggle ${q.get('protect') ? 'on' : ''}"><i></i>차광 미리보기</div>
-    ${q.get('protect') ? `<div class="care">${(s.actions.join(' · ') || '추가 차광 권고 없음') + ' · 실제 차량 제어 아님'}</div>` : ''}`);
+    ${q.get('protect') && s.actions.length ? `<div class="care">${s.actions.join(' · ') + ' · 실제 차량 제어 아님'}</div>` : ''}`);
   bottom.style.left = '14px'; bottom.style.bottom = '14px'; bottom.style.maxWidth = (w - 2 * m - miniW - 40) + 'px';
   big.append(info, tabs, bottom);
   requestAnimationFrame(() => {
@@ -289,7 +289,7 @@ function visual() {
     const head = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;padding:12px 22px 12px 20px">
       <div class="tnum" style="font-size:44px;font-weight:300;line-height:1;letter-spacing:-1px">62</div>
       <div style="margin:0 20px 0 8px;line-height:1.25"><div class="t3" style="font-size:13px">km/h</div><div style="font-size:13px;font-weight:700">D</div></div>
-      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">그랜저</div>
+      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">${q.get('vehicle') === 'santafe' ? '싼타페' : '그랜저'}</div>
       <div class="t2 tnum" style="font-size:13px;margin-top:2px">${q.has('tunnel') ? '터널' : '경로 시뮬레이션'} · 07:38</div></div></div>`);
     head.style.left = head.style.top = '24px'; scr.appendChild(head);
     // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기
@@ -304,10 +304,10 @@ function visual() {
     const shown = scene.actions.filter(a => !a.startsWith('스마트 비전 루프'));
     const tone = scene.cue ? 'var(--direct)' : shown.length ? 'var(--glare)' : 'var(--shade)';
     const advice = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;height:48px;padding:0 22px 0 18px;font-size:15px;font-weight:500"><b style="width:10px;height:10px;border-radius:50%;background:${tone};margin-right:12px;flex:none"></b><span style="overflow:hidden;text-overflow:ellipsis;max-width:${Math.max(160, Math.min(520, W - 2 * 340 - 62))}px">${scene.cue || shown.join(' · ') || '추가 차광 권고 없음'}</span></div>`);
-    Object.assign(advice.style, { left: '50%', transform: 'translateX(-50%)', top: '36px', whiteSpace: 'nowrap', borderRadius: '24px' }); scr.appendChild(advice);
+    Object.assign(advice.style, { left: '50%', transform: 'translateX(-50%)', top: '36px', whiteSpace: 'nowrap', borderRadius: '24px' }); if (scene.cue || shown.length) scr.appendChild(advice); // 알릴 것이 없으면 판을 띄우지 않는다
     // 아래: 독 하나(시점 | 차광 | 설정 · 일시정지)
     const bar = el('div', 'abs dock glass', `<div class="seg dockseg">${[['CHASE', '외부'], ['DRIVER', '운전석'], ['LOUNGE', '실내'], ['WINDSHIELD', '앞유리'], ['CABIN', '전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}" onclick="const u=new URL(location);u.searchParams.set('vcam','${c}');['scene','orbit','pitch','zoom'].forEach(k=>u.searchParams.delete(k));location=u">${l}</span>`).join('')}</div>
-      <i class="dockdiv"></i><div class="toggle flat"><i></i>차광 미리보기</div><i class="dockdiv"></i>
+      <i class="dockdiv"></i>
       <div class="iconbtn flat settings" title="실내 설정">${SVG.sliders('#15181D')}</div><div class="iconbtn flat" title="일시정지">${SVG.pause}</div>`);
     Object.assign(bar.style, { left: '50%', transform: 'translateX(-50%)', bottom: '24px' }); scr.appendChild(bar);
     // 실내 설정 시트

@@ -24,3 +24,10 @@ with zipfile.ZipFile(apk) as archive:
 header = struct.unpack('>4i', gzip.decompress(payload)[:16])
 assert header[:3] == (0x47524E44, 2, 10), 'Invalid model header'
 print(f'APK model verified: {header[3]} parts, {len(payload)} compressed bytes; source fingerprint matches')
+sf_payload = (assets / 'santafe.mesh').read_bytes()
+assert (assets / 'santafe.sha256').read_bytes() == revision, 'Santa Fe model is stale; run sh tools/bake-model.sh'
+with zipfile.ZipFile(apk) as archive:
+    assert archive.read('assets/models/santafe.mesh') == sf_payload, 'APK Santa Fe model differs from baked source'
+sf_header = struct.unpack('>4i', gzip.decompress(sf_payload)[:16])
+assert sf_header[:3] == (0x47524E44, 2, 10), 'Invalid Santa Fe model header'
+print(f'APK Santa Fe model verified: {sf_header[3]} parts, {len(sf_payload)} compressed bytes')

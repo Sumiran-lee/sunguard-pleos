@@ -111,7 +111,7 @@ object CameraRig {
         var target = Vec3(-0.05, 0.0, 0.62)
         var up = Vec3(0.0, 0.0, 1.0)
         var fov = 32.0
-        val eye: Vec3 = when (scene.camera) {
+        var eye: Vec3 = when (scene.camera) {
             Camera.EXTERIOR -> {
                 // 차 사진처럼 망원으로 멀리서: 원근 왜곡(긴 보닛)을 줄인다.
                 fov = 25.0
@@ -162,6 +162,13 @@ object CameraRig {
                 Vec3(0.02, 0.37, 1.17)
             }
         }
+        // 싼타페: 실내 카메라는 실내를 올린 만큼, 바깥 카메라는 차 높이 차이만큼 올린다
+        val lift = when (scene.camera) {
+            Camera.DRIVER, Camera.LOUNGE, Camera.WINDSHIELD -> scene.vehicle.cabinLift
+            Camera.TOP -> 0.0
+            else -> scene.vehicle.cabinLift * 0.6
+        }
+        if (lift != 0.0) { eye = eye + Vec3(0.0, 0.0, lift); target = target + Vec3(0.0, 0.0, lift) }
         val mirror = scene.camera == Camera.LOUNGE
         if (scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE) {
             val look = target - eye

@@ -54,6 +54,8 @@ data class VehicleScene(
     val road: Boolean = false,
     val ambient: Int = AMBIENT_WHITE,
     val ambientCue: AmbientCue? = null,
+    /** 앰비언트 기본 밝기(0..1)를 직접 정한다(촬영용: 터널에서 또렷이 켜지는 연출). null 이면 평소 값. */
+    val ambientPower: Float? = null,
     val inTunnel: Boolean = false,
     val tunnelExitDistanceM: Double = 120.0,
     val cameraPitch: Float = 0f,
@@ -68,8 +70,15 @@ data class VehicleScene(
     val autoRoof: Boolean = true,
     /** 바닥 그림자를 그릴지. 주차장 항공 그림처럼 그림자를 따로 그리는 곳에서는 끈다. */
     val groundShadow: Boolean = true,
+    /** 촬영용 도심: 도로 양옆 건물과 그 그림자([CityScene]). */
+    val city: Boolean = false,
+    /** 차가 받는 햇빛(0 = 건물 그림자 속). 도심 장면만 쓴다. */
+    val carLight: Float = 1f,
 ) {
     val cutaway get() = camera == Camera.CABIN || camera == Camera.TOP
+
+    /** 그릴 차: 외장색이 차종을 정한다(싼타페 색이면 싼타페). */
+    val vehicle: Vehicle get() = paint.vehicle
 
     /** 블랙 잉크 트림이면 실내는 블랙 모노톤으로 고정. */
     val trim: Interior get() = Interior.resolve(paint, interior)
@@ -96,11 +105,13 @@ data class VehicleScene(
             (driverVisor != Visor.NONE && name == "visor:DRIVER:${driverVisor.name}") ||
                 (passengerVisor != Visor.NONE && name == "visor:PASSENGER:${passengerVisor.name}")
         cutaway && (name.startsWith("roof:") || name == "in:ambient:ROOF") -> showRoof
-        cutaway && (name == "body:top" || name == "pillar" || name == "dlo" || name.startsWith("glass:") || name == "in:roofFrame") -> false
+        cutaway && (name == "body:top" || name == "pillar" || name == "dlo" || name == "rail" || name == "spoiler" || name.startsWith("glass:") || name == "in:roofFrame") -> false
         // 내비 위 작은 차(180x130dp)는 짙은 유리 너머 실내가 거의 안 보인다. 좌석 윤곽만 남기고 실내 꼭짓점(약 1/4)을 아낀다.
         camera == Camera.NAVIGATION && (name.startsWith("in:") || name.startsWith("occupant:") || name == "screen" || name == "cluster") -> false
         // 운전석 시점의 눈은 운전자 머리 안이다: 머리·목은 숨긴다
         camera == Camera.DRIVER && name == "occupant:${Seat.DRIVER.name}:head" -> false
+        // 싼타페는 패스트백 뒷유리가 없어 그랜저 뒷유리 커튼을 쓰지 않는다
+        vehicle == Vehicle.SANTA_FE && name == "curtain:REAR_GLASS" -> false
         // 탑승자 실루엣: 탑승한 좌석만
         name.startsWith("occupant:") -> occupied.any { name == "occupant:${it.name}" || name == "occupant:${it.name}:head" }
         else -> true
@@ -177,7 +188,7 @@ data class VehicleScene(
     }
 
     fun ambientLevel(zone: AmbientZone): Float =
-        ((if (inTunnel) 0.06f else 0.18f) + (ambientCue?.let { it.weight(zone) * it.strength * 0.94f } ?: 0f)).coerceIn(0f, 1f)
+        ((ambientPower ?: if (inTunnel) 0.06f else 0.18f) + (ambientCue?.let { it.weight(zone) * it.strength * 0.94f } ?: 0f)).coerceIn(0f, 1f)
 
     fun ambientColor(zone: AmbientZone): Int {
         val amount = ambientCue?.let { it.weight(zone) * it.strength } ?: 0f

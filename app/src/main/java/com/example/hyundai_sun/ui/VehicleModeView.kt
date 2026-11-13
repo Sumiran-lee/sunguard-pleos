@@ -32,7 +32,8 @@ import kotlin.math.roundToInt
 class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> Unit) : FrameLayout(context) {
     val renderer = GrandeurView(context)
     var camera = Camera.CHASE
-    var protection = false
+    /** 차광 미리보기: 보통 켜 두고 보므로 기본값은 켬. 스위치는 실내 설정 시트 안에 있다. */
+    var protection = true
     var orbit = 0f
     var cameraPitch = 0f
     var zoom = 1f
@@ -41,6 +42,9 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     var autoRoof = true
     var ambient = AMBIENT_WHITE
     private var lastScene: VehicleScene? = null
+    /** 촬영용 대본이 정하는 알림 문구·점 색(없으면 장면에서 고른다). */
+    var adviceOverride: String? = null
+    var adviceTintOverride: Int? = null
     private var controlsOpen = false
     private val cabinControls = CabinControlsView(context) { shades, color, auto -> manualShades = shades; ambient = color; autoRoof = auto; refreshCamera() }
     private val cabinPanel = ScrollView(context).apply {
@@ -55,6 +59,13 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     }
     private val subtitle = text(13f, R.color.ivi_text_secondary).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum" }
     private val adviceDot = View(context)
+    /** 위 가운데 알림 판. 알릴 것이 없으면 숨긴다("추가 차광 권고 없음" 같은 빈 알림은 띄우지 않는다). */
+    private lateinit var advice: View
+    private val nameText = text(17f, R.color.ivi_text_primary).apply { text = "그랜저"; typeface = Typeface.DEFAULT_BOLD }
+    /** 왼쪽 위 차 이름(촬영용은 싼타페). */
+    var carName: String
+        get() = nameText.text.toString()
+        set(value) { nameText.text = value }
     private val adviceText = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val tabs = SegmentedTabs(context).apply {
         fitted = false; dark = true
@@ -99,7 +110,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
             addView(View(context).apply { setBackgroundColor(color(R.color.ivi_divider)) }, LinearLayout.LayoutParams(dp(1), dp(40)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(17f, R.color.ivi_text_primary).apply { text = "그랜저"; typeface = Typeface.DEFAULT_BOLD })
+                addView(nameText)
                 addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(20) })
         }
@@ -115,7 +126,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         addView(corner, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(24), dp(24), 0) })
 
         // 위 가운데: 지금 알림(선바이저·블라인드 권고, 터널 햇빛 예고). 운전자 눈높이에서 가장 먼저 보이는 자리.
-        val advice = LinearLayout(context).apply {
+        advice = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), 0, dp(22), 0)
             background = panel(GLASS, 24); elevation = dp(6).toFloat()
@@ -124,15 +135,15 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         }
         addView(advice, LayoutParams(-2, dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(36) })
 
-        // 아래: 독(시점 | 차광 | 설정 · 일시정지)
+        // 차광 미리보기 스위치는 실내 설정 시트 맨 위(제목 아래)에 둔다
+        cabinControls.addView(protectionButton, 1, LinearLayout.LayoutParams(-2, dp(44)).apply { topMargin = dp(12) })
+        // 아래: 독(시점 | 설정 · 일시정지)
         val footer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false }
         val dock = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(8), 0)
             background = panel(GLASS, 32); elevation = dp(8).toFloat()
             addView(tabs, LinearLayout.LayoutParams(-2, -2))
-            addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { setMargins(dp(6), 0, dp(6), 0) })
-            addView(protectionButton, LinearLayout.LayoutParams(-2, dp(48)))
             addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { setMargins(dp(6), 0, dp(6), 0) })
             addView(settingsButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
             addView(pauseButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
@@ -165,6 +176,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
 
     fun bind(scene: VehicleScene, speed: Float?, paused: Boolean, time: String, arrived: Boolean) {
         lastScene = scene
+        nameText.text = scene.vehicle.label
         refreshCamera()
         if (controlsOpen) cabinControls.update(scene.copy(previewProtection = protection, shadeOverride = override(scene)).shades, ambient, autoRoof)
         speedText.text = "${((speed ?: 0f) * 3.6f).roundToInt().coerceAtLeast(0)}"
@@ -174,17 +186,22 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         tabs.select(cameras.indexOf(camera))
         protectionButton.on = protection
         val actions = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR && !(autoRoof && it.kind == SunCareAction.Kind.ROOF) }.joinToString(" · ") { it.text }
-        adviceText.text = when {
-            scene.ambientCue != null -> scene.ambientCue.label
+        val message = when {
+            adviceOverride != null -> adviceOverride?.ifBlank { null }
+            // 앰비언트 예고는 글로 알리지 않는다: 조명이 켜지는 것으로 보여 준다
+            scene.ambientCue != null -> null
             manualShades != null && !autoRoof -> "루프·블라인드 수동 미리보기 · 실제 차량 제어 아님"
-            protection -> (if (actions.isBlank()) "추가 차광 권고 없음" else actions) + " · 실제 차량 제어 아님"
-            actions.isBlank() -> "추가 차광 권고 없음"
+            actions.isBlank() -> null
+            protection -> "$actions · 실제 차량 제어 아님"
             else -> actions
         }
+        advice.visibility = if (message == null) GONE else VISIBLE
+        adviceText.text = message ?: ""
         // 점 색: 운전자 눈부심이면 빨강, 누군가 햇빛이면 주황, 아니면 초록
         val seats = scene.cabin?.seats
         val exposures = scene.occupied.mapNotNull { seats?.get(it)?.exposure }
         val tint = when {
+            adviceTintOverride != null -> adviceTintOverride!!
             scene.ambientCue != null -> R.color.ivi_sun_direct
             !scene.sunVisible -> R.color.ivi_sun_shade
             seats?.get(Seat.DRIVER)?.exposure == SunExposure.GLARE -> R.color.ivi_sun_glare
