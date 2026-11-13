@@ -321,6 +321,7 @@ class MainActivity : AppCompatActivity() {
             Route.parse(assets.open("routes/$name").bufferedReader().use { it.readText() })
         }
         return all.groupBy { it.trip }
+            .filterKeys { it in SHOWN_TRIPS }
             .map { (id, routes) -> Trip(id, routes.first().startName, routes.first().endName, routes.sortedBy { it.durationS }) }
             .sortedBy { TRIP_ORDER.indexOf(it.id).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
     }
@@ -1512,6 +1513,8 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         // 방향이 겹치지 않게 네 구간: 도심 동쪽, 장거리 서쪽, 장거리 동쪽, 장거리 남쪽
+        /** 화면에 보일 여정 (1차: 청담→잠실, 대관령→횡계만). 다른 경로 파일은 그대로 두고 목록에서만 뺀다. */
+        val SHOWN_TRIPS = setOf("cheongdam_jamsil", "daegwallyeong_hoenggye")
         val TRIP_ORDER = listOf("cheongdam_jamsil", "daegwallyeong_hoenggye", "gangneung_hoenggye", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
         const val SPEED_PERMISSION = "android.car.permission.CAR_SPEED"
         const val TRAFFIC_KEY = "traffic." // 릴레이 키: traffic.<경로 id>
