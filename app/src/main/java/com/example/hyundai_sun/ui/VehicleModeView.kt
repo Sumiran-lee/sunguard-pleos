@@ -16,7 +16,7 @@ import com.example.hyundai_sun.R
 import com.example.hyundai_sun.cabin.SunShades
 import com.example.hyundai_sun.cabin.SunCareAction
 import com.example.hyundai_sun.cabin.SunExposure
-import com.example.hyundai_sun.model3d.AMBIENT_WHITE
+import com.example.hyundai_sun.model3d.AMBIENT_SUN
 import com.example.hyundai_sun.model3d.CameraMotion
 import com.example.hyundai_sun.model3d.Camera
 import com.example.hyundai_sun.model3d.VehicleScene
@@ -40,7 +40,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     var manualShades: SunShades? = null
     /** 스마트 비전 루프 자동(기본). 수동 블라인드가 있어도 루프는 햇빛을 따라간다. */
     var autoRoof = true
-    var ambient = AMBIENT_WHITE
+    var ambient = AMBIENT_SUN
     private var lastScene: VehicleScene? = null
     /** 촬영용 대본이 정하는 알림 문구·점 색(없으면 장면에서 고른다). */
     var adviceOverride: String? = null
@@ -73,7 +73,8 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         pill = true
         onSelected = { camera = cameras[it]; resetCamera(); select(it) }
     }
-    private val protectionButton = SwitchPill(context, "차광 미리보기", 15f, flat = true).apply {
+    private val protectionButton = SwitchPill(context, "", 15f, flat = true).apply {
+        contentDescription = "차광 미리보기"
         setOnClickListener { protection = !protection; manualShades = null; on = protection; refreshCamera() }
     }
     private val settingsButton = IconButton(context, IconButton.Icon.SLIDERS, glass = false).apply {
@@ -100,7 +101,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         val head = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(12), dp(22), dp(12))
-            background = panel(GLASS, 20); elevation = dp(6).toFloat()
+            background = panel(GLASS, 20)
             addView(speedText)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -129,20 +130,20 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         advice = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), 0, dp(22), 0)
-            background = panel(GLASS, 24); elevation = dp(6).toFloat()
+            background = panel(GLASS, 24)
             addView(adviceDot, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(12) })
             addView(adviceText)
         }
         addView(advice, LayoutParams(-2, dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(36) })
 
         // 차광 미리보기 스위치는 실내 설정 시트 맨 위(제목 아래)에 둔다
-        cabinControls.addView(protectionButton, 1, LinearLayout.LayoutParams(-2, dp(44)).apply { topMargin = dp(12) })
+        cabinControls.switchRow("차광 미리보기", protectionButton, 1)
         // 아래: 독(시점 | 설정 · 일시정지)
         val footer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false }
         val dock = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), 0, dp(8), 0)
-            background = panel(GLASS, 32); elevation = dp(8).toFloat()
+            background = panel(GLASS, 32)
             addView(tabs, LinearLayout.LayoutParams(-2, -2))
             addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { setMargins(dp(6), 0, dp(6), 0) })
             addView(settingsButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
@@ -190,9 +191,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
             adviceOverride != null -> adviceOverride?.ifBlank { null }
             // 앰비언트 예고는 글로 알리지 않는다: 조명이 켜지는 것으로 보여 준다
             scene.ambientCue != null -> null
-            manualShades != null && !autoRoof -> "루프·블라인드 수동 미리보기 · 실제 차량 제어 아님"
             actions.isBlank() -> null
-            protection -> "$actions · 실제 차량 제어 아님"
             else -> actions
         }
         advice.visibility = if (message == null) GONE else VISIBLE
@@ -225,13 +224,14 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         textSize = sizeSp; setTextColor(color(colorRes)); typeface = Typeface.create(family, Typeface.NORMAL)
     }
     private fun divider() = View(context).apply { setBackgroundColor(color(R.color.ivi_divider)) }
-    private fun panel(c: Int, radiusDp: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(radiusDp).toFloat() }
+    private fun panel(c: Int, radiusDp: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(radiusDp).toFloat(); setStroke(dp(1), 0x80FFFFFF.toInt()) }
     private fun color(res: Int) = ContextCompat.getColor(context, res)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
     private fun sp(v: Float) = v * resources.displayMetrics.scaledDensity
 
     companion object {
         /** 3D 위 떠 있는 판의 반투명 흰색(웹 .glass 와 같은 값). */
-        private const val GLASS = 0xE6FFFFFF.toInt()
+        /** 반투명 유리 판(뒤 3D 가 비친다). 그림자 대신 밝은 테 한 줄. */
+        private const val GLASS = 0xBFFFFFFF.toInt()
     }
 }

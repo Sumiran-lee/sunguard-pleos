@@ -104,3 +104,5 @@ enum class Interior(
 
 /** 앰비언트 무드 램프 색(공식 10색 중 기본 화이트). */
 const val AMBIENT_WHITE = 0xE5F2FA
+/** 앰비언트 색(고정): 해가 오는 것을 알리는 따뜻한 햇빛색. 사용자가 고르지 않는다. */
+const val AMBIENT_SUN = 0xFFB454

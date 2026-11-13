@@ -276,6 +276,26 @@ function visual() {
   g.font = '500 30px Roboto'; g.fillStyle = '#fff'; g.fillText('D', 56, 76); g.textAlign = 'right'; g.font = '500 22px Roboto'; g.fillText('07:38', 616, 46);
   g.font = '19px "Noto Sans KR"'; g.fillStyle = '#F0A53C'; g.fillText('정면 눈부심 · 5분 더', 616, 92);
   const go = img => {
+    if (q.get('vehicle') === 'santafe') {
+      // 싼타페: 12.3인치 두 장(8:3). 앱의 DashArt 와 같은 그림: 넓은 계기판, 주행 화면은 늘이지 않고 잘라 채운다.
+      cluster.width = 960; cluster.height = 360;
+      g.fillStyle = '#06080B'; g.fillRect(0, 0, 960, 360); g.lineWidth = 9; g.lineCap = 'round';
+      for (const [cx, k] of [[214, 62 / 220], [746, 0]]) {
+        g.strokeStyle = '#232830'; g.beginPath(); g.arc(cx, 180, 138, Math.PI * 0.75, Math.PI * 2.25); g.stroke();
+        if (k) { g.strokeStyle = '#E9EDF2'; g.beginPath(); g.arc(cx, 180, 138, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * k)); g.stroke(); }
+      }
+      g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '300 120px Roboto, sans-serif'; g.fillText('62', 214, 216);
+      g.font = '26px Roboto, sans-serif'; g.fillStyle = '#8C939C'; g.fillText('km/h', 214, 258);
+      g.font = '500 104px Roboto, sans-serif'; g.fillStyle = '#fff'; g.fillText('D', 746, 212);
+      g.font = '500 24px Roboto, sans-serif'; 'PRND'.split('').forEach((ch, i) => { g.fillStyle = ch === 'D' ? '#fff' : '#5E6670'; g.fillText(ch, 746 + (i - 1.5) * 34, 258); });
+      g.fillStyle = '#fff'; g.font = '500 34px Roboto, sans-serif'; g.fillText('07:38', 480, 120);
+      g.font = '27px "Noto Sans KR", sans-serif'; g.fillStyle = '#F0A53C'; g.fillText('정면 눈부심', 480, 206);
+      if (img) {
+        const wide = document.createElement('canvas'); wide.width = 1024; wide.height = 384;
+        const band = Math.min(img.height, img.width * 384 / 1024), top = (img.height - band) * 0.45;
+        wide.getContext('2d').drawImage(img, 0, top, img.width, band, 0, 0, 1024, 384); img = wide;
+      }
+    }
     const v = view3d(scr, sceneName, { screen: img, cluster, distance: 120, orbit: +(q.get('orbit') || 0), pitch: +(q.get('pitch') || 0), zoom: +(q.get('zoom') || 1) });
     const scene = Grandeur.data.scenes[sceneName];
     const SVG = {
@@ -314,14 +334,14 @@ function visual() {
     const settings = el('div', 'vpanel glass cabin-settings');
     Object.assign(settings.style, { right: '24px', top: '96px', width: '320px', maxHeight: Math.max(120, H - 96 - 104) + 'px', display: q.has('settings') ? 'block' : 'none' });
     settings.innerHTML = `<div class="sheet-title">실내</div>
-      <div class="sect-head"><span>스마트 비전 루프</span><span class="t3 roof-count"></span></div>
+      <div class="sect-head" style="align-items:center"><span>차광 미리보기</span><div class="toggle flat on"><i></i></div></div>
+      <div style="height:1px;background:rgba(0,0,0,.08);margin:10px 0"></div>
+      <div class="sect-head" style="align-items:center"><span>스마트 비전 루프 자동</span><div class="toggle flat auto on"><i></i></div><span class="roof-count" style="display:none"></span></div>
       <div class="roofmap"><div class="roof-glass"><i class="front"></i><div class="roof-controls"></div></div>
-        <div class="roof-side"><span class="all-clear">모두 투명하게</span><span class="all-dim">모두 불투명하게</span>
-          <div class="autorow"><span class="t3">빛에 따라<br>자동</span><div class="toggle flat auto on"><i></i>자동</div></div></div></div>
-      <div class="t3 roof-hint">줄을 눌러 하나씩 바꿀 수 있어요</div>
+        <div class="roof-side"><span class="all-clear">모두 투명</span><span class="all-dim">모두 불투명</span></div></div>
+      <div style="height:1px;background:rgba(0,0,0,.08);margin:14px 0 4px"></div>
       <div class="sect-head"><span>전동 커튼</span></div><div class="blind-controls chips"></div>
-      <div class="sect-head"><span>앰비언트 무드램프</span><span class="t3 amb-name"></span></div><div class="ambient-controls dots"></div>
-      <div class="foot">터널에서 햇빛이 들기 10초 전, 그 방향 조명이 앰버로 먼저 밝아집니다 · 화면 미리보기</div>`;
+      <div style="display:none"><span class="amb-name"></span><div class="ambient-controls dots"></div></div>`;
     const linear = rgb => [16, 8, 0].map(b => Math.pow((rgb >> b & 255) / 255, 2.2));
     // 실차 스마트 비전 루프: 앞에서 뒤로 가로 띠 6줄(RoofZone.ROW_1..6). 1~3줄 uRoofA, 4~6줄 uRoofB.
     const zoneNames = ['ROW_1', 'ROW_2', 'ROW_3', 'ROW_4', 'ROW_5', 'ROW_6'];

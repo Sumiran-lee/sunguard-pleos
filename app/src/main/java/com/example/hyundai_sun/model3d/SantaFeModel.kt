@@ -46,7 +46,7 @@ object SantaFeModel {
         val wheels = GrandeurWheels.build(b, straight = true).mapValues { (_, c) -> wheelCentre(c).second }
         // 실내를 올리고, 트렁크(뒷좌석 뒤)는 싼타페 테일게이트 안으로 조금 당긴다(그랜저 트렁크 끝이 뒤 얼굴 밖으로 나오지 않게)
         b.warp = { p -> Vec3(if (p.x < -1.9) -1.9 + (p.x + 1.9) * 0.86 else p.x, p.y, p.z + INTERIOR_DZ) }
-        GrandeurModel.buildInterior(b)
+        GrandeurModel.buildInterior(b, santaFe = true)
         b.warp = null
         val built = b.build(wheels)
         // 싼타페 21인치 휠: 절삭 가공 면은 밝은 금속, 홈은 짙게(실차 캘리그래피 휠처럼 대비가 크다)

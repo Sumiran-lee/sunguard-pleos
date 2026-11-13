@@ -326,8 +326,8 @@ object GrandeurModel {
         private set
 
     /** 실내(좌석·대시·문 안쪽·탑승자·커튼·선바이저)만. 싼타페 모델이 높이를 옮겨 쓴다. */
-    internal fun buildInterior(b: MeshBuilder) {
-        interior(b)
+    internal fun buildInterior(b: MeshBuilder, santaFe: Boolean = false) {
+        interior(b, santaFe)
         GrandeurCabinDetails.build(b)
     }
 
@@ -772,7 +772,7 @@ object GrandeurModel {
         rbox(b, interior("line", 0xB9BCC0, Kind.SATIN), at(m, 0.80) + Vec3(0.0, -side * 0.012, 0.0), 0.045, 0.010, 0.012, e = 0.3)
     }
 
-    private fun interior(b: MeshBuilder) {
+    private fun interior(b: MeshBuilder, santaFe: Boolean = false) {
         val g = VehicleGeometries.GRANDEUR
         val carpet = interior("floor", 0x2B2B2D, Kind.FABRIC)
         val dark = interior("dark", UPPER, Kind.GLOSS)
@@ -810,6 +810,7 @@ object GrandeurModel {
             Vec3(x, side * (min(0.72, (GrandeurBody.sidePoint(NOSE_X - x, z)?.y ?: 0.72) - 0.035)), z)
         }
 
+        if (santaFe) santaFeDash(b, dark, upper, lower, line, ambient) else {
         // 대시보드: 옆 단면을 폭 방향으로 뽑는다. 윗면, 은색 선, 앰비언트 띠, 가니시, 아랫면 순서. 양 끝은 도어 쪽으로 감싼다.
         val dash = arrayOf(
             doubleArrayOf(1.06, 0.990), doubleArrayOf(0.72, 1.005), doubleArrayOf(0.640, 0.988), doubleArrayOf(0.618, 0.957),
@@ -884,6 +885,8 @@ object GrandeurModel {
         rbox(b, garnish, Vec3(0.05, 0.0, 0.612), 0.07, 0.098, 0.006, e = 0.3)
         rbox(b, interior("armrest", SEAT, Kind.LEATHER), Vec3(-0.28, 0.0, 0.640), 0.22, 0.108, 0.036, e = 0.35)
 
+        }
+
         // 룸미러
         rbox(b, dark, Vec3(0.47, 0.0, 1.275), 0.022, 0.130, 0.034, e = 0.35)
         rbox(b, dark, Vec3(0.50, 0.0, 1.330), 0.012, 0.014, 0.030, e = 0.5)
@@ -933,5 +936,97 @@ object GrandeurModel {
                 Vec3(p.x, p.y - side * 0.15 * dz, p.z)
             }
         }
+    }
+
+    /**
+     * 싼타페(MX5) 대시보드 · 화면 · 운전대 · 콘솔. 실차 실내 사진을 보고 맞춘 근사:
+     * 평평한 윗면 앞에 선 파노라믹 커브드 디스플레이(계기판 + 내비 한 장), 밝은 패드 · 가로 송풍구 띠 · 앰비언트 선이 층층이 쌓인 수평 대시,
+     * 화면 아래 공조 패널(다이얼 둘), 조수석 열린 선반, 넓고 평평한 밝은 콘솔(듀얼 무선충전 · 컵홀더), 둥근 운전대와 칼럼식 변속 레버.
+     */
+    private fun santaFeDash(b: MeshBuilder, dark: Tag, upper: Tag, lower: Tag, line: Tag, ambient: Tag) {
+        val bezel = interior("bezel", 0x050506, Kind.GLOSS)
+        val dash = arrayOf(
+            doubleArrayOf(1.06, 1.000), doubleArrayOf(0.74, 1.012), doubleArrayOf(0.690, 0.998), doubleArrayOf(0.668, 0.968),
+            doubleArrayOf(0.655, 0.905), doubleArrayOf(0.664, 0.872), doubleArrayOf(0.650, 0.866), doubleArrayOf(0.648, 0.857),
+            doubleArrayOf(0.655, 0.790), doubleArrayOf(0.710, 0.620), doubleArrayOf(0.860, 0.400),
+        )
+        val dashTags = arrayOf(upper, upper, upper, lower, dark, line, ambient, lower, lower, lower)
+        b.grid(48, dash.size - 1, hint = { _, _, _ -> Vec3(-1.0, 0.0, 0.7) }, tag = { _, j -> dashTags[j] }) { i, j ->
+            val y = 0.78 - 1.56 * i / 48
+            Vec3(dash[j][0] + 0.05 * (abs(y) / 0.78).pow(4), y, dash[j][1])
+        }
+        // 대시 윗면 가운데 스피커 그릴, 조수석 패드의 송풍구 손잡이, 조수석 열린 선반
+        rbox(b, interior("grille", 0x1C1C1E, Kind.FABRIC), Vec3(0.90, 0.0, 1.0065), 0.085, 0.19, 0.003, e = 0.3)
+        rbox(b, line, Vec3(0.656, -0.235, 0.936), 0.004, 0.006, 0.022, e = 0.4)
+        rbox(b, dark, Vec3(0.672, -0.44, 0.812), 0.024, 0.215, 0.026, e = 0.25)
+
+        // 파노라믹 커브드 디스플레이: 운전대 왼쪽 끝부터 가운데 오른쪽까지 한 장의 검은 유리. 양 끝이 운전자 쪽으로 살짝 휜다.
+        // 실차: 12.3인치 계기판 + 12.3인치 내비(각 292 × 110 mm, 1920 × 720 = 8:3)가 한 유리 아래 나란히. 계기판은 운전대 정면.
+        val yc = 0.214
+        val half = 0.340
+        fun curve(y: Double) = 0.652 - 0.045 * ((y - yc) / half).pow(2)
+        rbox(b, bezel, Vec3(0.013, yc, 1.065), 0.013, half, 0.075, e = 0.3, maxNu = 64) { p -> Vec3(curve(p.y) + p.x, p.y, p.z) }
+        rbox(b, dark, Vec3(0.045, yc, 1.010), 0.030, 0.27, 0.040, e = 0.3) { p -> Vec3(curve(p.y) + p.x, p.y, p.z) } // 뒤 받침
+        // 화면 판: 유리 면에 거의 붙이고(1.5 mm), 네 꼭짓점은 검은 조각으로 둥글게 덮는다(실차 화면처럼 둥근 모서리)
+        fun panel(tag: Tag, y0: Double, y1: Double, z0: Double, z1: Double) {
+            val out = Vec3(-1.0, 0.0, 0.0)
+            b.quad(tag, Vec3(curve(y0) - 0.0015, y0, z1), Vec3(curve(y1) - 0.0015, y1, z1), Vec3(curve(y1) - 0.0015, y1, z0), Vec3(curve(y0) - 0.0015, y0, z0), out)
+            val r = 0.009
+            for ((cy, sy) in listOf(y0 to -1.0, y1 to 1.0)) for ((cz, sz) in listOf(z1 to -1.0, z0 to 1.0)) {
+                fun at(y: Double, z: Double) = Vec3(curve(y) - 0.0022, y, z)
+                val corner = at(cy - sy * 0.0008, cz - sz * 0.0008)
+                val oy = cy + sy * r; val oz = cz + sz * r
+                var prev = at(oy, cz - sz * 0.0008)
+                for (k in 1..8) {
+                    val a = PI / 2 * k / 8
+                    val q = at(oy - sy * r * sin(a), oz - sz * r * cos(a)).let { if (k == 8) at(cy - sy * 0.0008, oz) else it }
+                    b.tri(bezel, corner, prev, q, out, out, out)
+                    prev = q
+                }
+            }
+        }
+        panel(Tag("cluster", Material(Kind.SCREEN, 0x0A0C10)), 0.516, 0.224, 1.010, 1.120)
+        panel(Tag("screen", Material(Kind.SCREEN, 0x0B0D10)), 0.204, -0.088, 1.010, 1.120)
+
+        // 화면 아래 공조 패널: 검은 유광, 다이얼 둘, 가운데 비상등
+        rbox(b, bezel, Vec3(0.628, 0.0, 0.752), 0.012, 0.150, 0.052, e = 0.25) { p -> Vec3(p.x + (0.752 - p.z) * 0.35, p.y, p.z) }
+        for (side in intArrayOf(1, -1)) rbox(b, line, Vec3(0.612, side * 0.108, 0.742), 0.012, 0.022, 0.022, e = 1.0)
+        rbox(b, interior("hazard", 0xC8242B, Kind.GLOSS), Vec3(0.608, 0.0, 0.790), 0.004, 0.014, 0.007, e = 0.4)
+
+        // 운전대: 둥근 림(아래가 살짝 평평), 밝은 가운데 패드와 점 넷, 가로 살 둘, 아래 쌍살(새틴)
+        val tilt = Math.toRadians(24.0)
+        val centre = Vec3(0.40, 0.37, 0.885) // 그랜저보다 1.5 cm 낮게: 림 위로 계기판이 다 보인다
+        val axis = Vec3(-cos(tilt), 0.0, sin(tilt))
+        val e1 = Vec3(0.0, 1.0, 0.0)
+        val e2 = Vec3(sin(tilt), 0.0, cos(tilt))
+        val wheelTag = interior("wheel", UPPER, Kind.LEATHER)
+        fun se(value: Double) = sign(value) * abs(value).pow(2 / 2.5)
+        fun rimCentre(a: Double) = centre + e1 * (0.186 * se(cos(a))) + e2 * (0.176 * se(sin(a)) + 0.004)
+        b.grid(72, 12, hint = { i, _, p -> p - rimCentre(2 * PI * i / 72) }, tag = { _, _ -> wheelTag }) { i, j ->
+            val a = 2 * PI * i / 72
+            val q = 2 * PI * j / 12
+            val tangent = (rimCentre(a + 0.01) - rimCentre(a - 0.01)).normalized()
+            val outward = tangent.cross(axis).normalized()
+            rimCentre(a) + outward * (0.016 * cos(q)) + axis * (0.018 * sin(q))
+        }
+        val local: (Vec3) -> Vec3 = { p -> centre + axis * p.x + e1 * p.y + e2 * p.z }
+        rbox(b, lower, Vec3(-0.012, 0.0, 0.004), 0.030, 0.082, 0.056, e = 0.35, xf = local)
+        for (k in 0 until 4) rbox(b, line, Vec3(0.019, (k - 1.5) * 0.014, 0.006), 0.002, 0.004, 0.004, e = 1.0, xf = local)
+        for (side in intArrayOf(1, -1)) {
+            rbox(b, lower, Vec3(0.0, side * 0.128, 0.006), 0.012, 0.050, 0.024, e = 0.4, xf = local)
+            rbox(b, dark, Vec3(0.012, side * 0.118, 0.006), 0.003, 0.030, 0.014, e = 0.4, xf = local) // 버튼 판
+            rbox(b, line, Vec3(0.0, side * 0.026, -0.108), 0.010, 0.010, 0.060, e = 0.5, xf = local)
+        }
+        rbox(b, dark, Vec3(-0.11, 0.0, 0.0), 0.11, 0.035, 0.035, e = 0.8, xf = local)
+        // 칼럼식 변속 레버(운전대 오른쪽 뒤)
+        rbox(b, dark, Vec3(-0.060, -0.165, 0.030), 0.016, 0.075, 0.014, e = 0.6, xf = local)
+        rbox(b, line, Vec3(-0.060, -0.245, 0.030), 0.020, 0.016, 0.018, e = 0.7, xf = local)
+
+        // 센터 콘솔: 넓고 평평한 밝은 다리형. 앞에 듀얼 무선충전 트레이, 컵홀더 둘, 넓은 암레스트
+        rbox(b, lower, Vec3(0.08, 0.0, 0.500), 0.54, 0.140, 0.135, e = 0.28)
+        rbox(b, dark, Vec3(0.37, 0.0, 0.634), 0.150, 0.110, 0.006, e = 0.3)
+        rbox(b, line, Vec3(0.37, 0.0, 0.641), 0.135, 0.003, 0.002, e = 0.5)
+        for (side in intArrayOf(1, -1)) rbox(b, dark, Vec3(0.125, side * 0.058, 0.634), 0.042, 0.042, 0.006, e = 1.0)
+        rbox(b, interior("armrest", SEAT, Kind.LEATHER), Vec3(-0.28, 0.0, 0.662), 0.22, 0.128, 0.038, e = 0.35)
     }
 }

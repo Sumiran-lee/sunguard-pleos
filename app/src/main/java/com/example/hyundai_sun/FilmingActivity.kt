@@ -159,14 +159,14 @@ class FilmingActivity : AppCompatActivity() {
     // ---------- 재생
     private fun play(s: Script, camera: Camera) {
         stop()
-        script = s; t = 0.0; paused = false; lastFrame = 0L; carLight = 1f; lightCheckAt = -1.0; lookAhead = null
+        script = s; t = 0.0; paused = false; lastFrame = 0L; carLight = 1f; lightCheckAt = -1.0; lookAhead = null; screensAt = -1.0
         val view = VehicleModeView(this, close = { stop() }, pause = {
             // 터널 대본이 끝나 멈춘 뒤 재생을 누르면 처음부터
             if (script is Script.Tunnel && t >= TUNNEL_END_S) { t = 0.0; paused = false } else paused = !paused
         })
         view.renderer.vehicle = Vehicle.SANTA_FE
         view.camera = camera
-        view.ambient = AMBIENT_BLUE
+        view.ambient = com.example.hyundai_sun.model3d.AMBIENT_SUN
         // 촬영 장면에서는 선바이저·커튼을 화면에서 내리지 않는다(알림 카드로만 알린다). 필요하면 실내 설정에서 켤 수 있다.
         view.protection = false
         if (s is Script.City) view.renderer.backdrop = s.time.backdrop
@@ -203,7 +203,7 @@ class FilmingActivity : AppCompatActivity() {
 
     private fun base(camera: Camera) = VehicleScene(
         paint = Paint.SANTA_FE_CREAMY_WHITE, interior = Interior.SANTA_FE_GRAY,
-        camera = camera, occupied = setOf(Seat.DRIVER, Seat.PASSENGER), road = true, ambient = AMBIENT_BLUE,
+        camera = camera, occupied = setOf(Seat.DRIVER, Seat.PASSENGER), road = true, ambient = com.example.hyundai_sun.model3d.AMBIENT_SUN,
     )
 
     private fun render() {
@@ -242,6 +242,8 @@ class FilmingActivity : AppCompatActivity() {
         )
         view.adviceOverride = "" // 위 한 줄 알림은 띄우지 않는다(선바이저 알림 카드만)
         view.bind(scene, speed.toFloat(), paused, "07:52", false)
+        val note = when { inside && secs <= 10 -> "${ceil(secs).toInt().coerceIn(1, 10)}초 뒤 정면 햇빛"; inside -> null; else -> "선바이저를 내리세요" }
+        screens(view, 60, "07:52", if (inside) "터널 출구" else "터널 통과", if (inside) "${left.toInt()} m" else "직진", note, !inside, d)
         // 위 알림: 출구 10초 전부터 출구 뒤 3초까지
         popup?.let { p ->
             val show = secs <= 10.0 && secs > -3.0
@@ -277,6 +279,16 @@ class FilmingActivity : AppCompatActivity() {
         view.adviceTintOverride = if (target > 0.5f) R.color.ivi_sun_direct else R.color.ivi_sun_shade
         val scene = probe.copy(distanceM = d, city = true, carLight = carLight, sunVisible = true)
         view.bind(scene, speed.toFloat(), paused, time.clock, false)
+        screens(view, 45, time.clock, "도심 주행", time.label, lookAhead ?: "지금 $state", false, d)
+    }
+
+    /** 차 안 화면(계기판 + 내비)에 띄울 그림을 0.5초마다 새로 그린다. */
+    private var screensAt = -1.0
+    private fun screens(view: VehicleModeView, kph: Int, clock: String, title: String, sub: String, note: String?, warn: Boolean, travelM: Double) {
+        if (screensAt >= 0 && kotlin.math.abs(t - screensAt) < 0.5) return
+        screensAt = t
+        view.renderer.cluster(com.example.hyundai_sun.ui.DashArt.wideCluster(kph, clock, note ?: sub, warn || note != null))
+        view.renderer.dashboard(com.example.hyundai_sun.ui.DashArt.navScreen(title, sub, note, warn, travelM))
     }
 
     private fun text(value: String, size: Float, colorRes: Int, bold: Boolean = false) = TextView(this).apply {
@@ -298,8 +310,7 @@ class FilmingActivity : AppCompatActivity() {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val d = resources.displayMetrics.density
             setPadding((20 * d).toInt(), (16 * d).toInt(), (24 * d).toInt(), (16 * d).toInt())
-            background = GradientDrawable().apply { setColor(0xF7FFFFFF.toInt()); cornerRadius = 26 * d }
-            elevation = 14 * d
+            background = GradientDrawable().apply { setColor(0xD9FFFFFF.toInt()); cornerRadius = 26 * d; setStroke((1 * d).toInt().coerceAtLeast(1), 0x80FFFFFF.toInt()) }
             addView(SunIcon(context), LayoutParams((52 * d).toInt(), (52 * d).toInt()))
             addView(LinearLayout(context).apply {
                 orientation = VERTICAL
@@ -348,8 +359,6 @@ class FilmingActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** 싼타페 실내 사진의 푸른 보라 앰비언트에 가까운 색. 터널 출구가 가까워지면 셰이더가 주황 경고색으로 섞는다. */
-        const val AMBIENT_BLUE = 0x6C7BFF
         /** 터널 대본 길이(초): 출구 450 m 를 60 km/h 로 + 출구 뒤 10초. */
         private const val TUNNEL_END_S = 450.0 / (60 / 3.6) + 10.0
     }

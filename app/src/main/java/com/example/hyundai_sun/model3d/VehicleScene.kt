@@ -52,7 +52,7 @@ data class VehicleScene(
     val occupied: Set<Seat> = setOf(Seat.DRIVER),
     /** 바닥 대신 움직이는 도로를 그린다(차량 시각 모드). */
     val road: Boolean = false,
-    val ambient: Int = AMBIENT_WHITE,
+    val ambient: Int = AMBIENT_SUN,
     val ambientCue: AmbientCue? = null,
     /** 앰비언트 기본 밝기(0..1)를 직접 정한다(촬영용: 터널에서 또렷이 켜지는 연출). null 이면 평소 값. */
     val ambientPower: Float? = null,

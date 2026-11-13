@@ -96,10 +96,10 @@ class WebPreviewExportTest {
         sfScenes["park"] = sf(VehicleScene(sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false, shadeOverride = SunShades.NONE, autoRoof = false)) to 0
         // 터널 출구 6초 전(운전석): FilmingActivity 터널 대본과 같은 해(앞 왼쪽 14°), 푸른 앰비언트가 주황으로 섞여 간다
         sfScenes["tunnel-driver"] = sf(scene(Camera.DRIVER, elevation = 14.0, relative = -18.0, road = true)).copy(
-            inTunnel = true, sunVisible = false, tunnelExitDistanceM = 100.0, ambient = 0x6C7BFF, ambientPower = 0.72f, ambientCue = AmbientCue(6.0, -18.0, 14.0, 100.0)) to road
+            inTunnel = true, sunVisible = false, tunnelExitDistanceM = 100.0, ambientPower = 0.72f, ambientCue = AmbientCue(6.0, -18.0, 14.0, 100.0)) to road
         sfScenes["tunnel-off"] = sfScenes["tunnel-driver"]!!.first.copy(ambientCue = null, ambientPower = 0f) to road
         sfScenes["tunnel-on"] = sfScenes["tunnel-driver"]!!.first.copy(ambientCue = null, ambientPower = 0.80f) to road
-        sfScenes["tunnel-out"] = sf(scene(Camera.DRIVER, elevation = 14.0, relative = -18.0, road = true)).copy(ambient = 0x6C7BFF) to road
+        sfScenes["tunnel-out"] = sf(scene(Camera.DRIVER, elevation = 14.0, relative = -18.0, road = true)) to road
         // 도심 주행(아침·낮·석양): FilmingActivity.DayTime 과 같은 해
         for ((name, el, rel, bg) in listOf(Quad("city-morning", 12.0, 72.0, 0xFFEEE7DF.toInt()), Quad("city-noon", 55.0, -40.0, 0xFFE9EEF4.toInt()), Quad("city-sunset", 5.0, -105.0, 0xFFF2DCC6.toInt()))) {
             val base = sf(scene(Camera.CHASE, elevation = el, relative = rel, road = true))
