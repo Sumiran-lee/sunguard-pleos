@@ -56,10 +56,26 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         setItems(listOf("외관", "실내", "좌석"), dp(38), 15f * resources.displayMetrics.scaledDensity)
         pill = true
         onSelected = {
+            val from = cameras.indexOf(scene.camera)
             interiorView = false
+            pushTransition(if (it >= from) 1 else -1)
             scene = scene.copy(camera = cameras[it], orbit = 0f, cameraPitch = 0f, zoom = 1f)
             update()
         }
+    }
+    /** 시점을 바꿀 때 지금 화면 사진: 옆으로 밀려 나가고 새 화면이 반대쪽에서 밀고 들어온다. */
+    private val pushSnap = android.widget.ImageView(context).apply { visibility = GONE; scaleType = android.widget.ImageView.ScaleType.FIT_XY }
+    private fun pushTransition(dir: Int) {
+        if (renderer.width == 0) return
+        val bmp = runCatching { renderer.getBitmap() }.getOrNull() ?: return
+        val w = renderer.width * 0.35f
+        val ease = android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
+        pushSnap.animate().cancel(); renderer.animate().cancel()
+        pushSnap.setImageBitmap(bmp); pushSnap.visibility = VISIBLE; pushSnap.alpha = 1f; pushSnap.translationX = 0f
+        pushSnap.animate().translationX(-dir * w).alpha(0f).setDuration(420).setInterpolator(ease)
+            .withEndAction { pushSnap.visibility = GONE; pushSnap.setImageDrawable(null) }.start()
+        renderer.translationX = dir * w; renderer.alpha = 0f
+        renderer.animate().translationX(0f).alpha(1f).setDuration(420).setInterpolator(ease).start()
     }
     /** '탑승자' 켜기·끄기 칩 (탭 줄 안). 누르면 [onOccupant]. */
     val occupantChip: TextView = TextView(context).apply {
@@ -211,6 +227,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         renderer.backdrop = 0xFFFFFFFF.toInt()  // 카드와 같은 흰 바탕 (구분 없이)
         renderer.sunDisc = false  // 해는 아래 SunOverlay 가 부드럽게 그린다 (GL 별빛 모양 대신)
         addView(renderer, LayoutParams(-1, -1))
+        addView(pushSnap, LayoutParams(-1, -1))
         addView(overlay, LayoutParams(-1, -1))
         addView(tabs, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(20), dp(12), 0, 0) })
         controls.addView(protect, LinearLayout.LayoutParams(-2, dp(44)))
@@ -620,7 +637,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             }
             val (hi, lo) = if (building) color(R.color.ivi_building_top) to color(R.color.ivi_building) else color(R.color.ivi_skyline_ridge) to color(R.color.ivi_skyline_mountain)
             blockPaint.shader = android.graphics.LinearGradient(0f, topY, 0f, bottomY, hi, lo, android.graphics.Shader.TileMode.CLAMP)
-            blockPaint.alpha = if (building) 235 else 110  // 건물은 거의 불투명 (해가 뒤에 숨는다)
+            blockPaint.alpha = 110  // 예전처럼 은은한 반투명 (뒤의 해가 비쳐 보인다)
             c.drawPath(path, blockPaint)
             blockPaint.alpha = 255
             blockPaint.shader = null
