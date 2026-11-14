@@ -61,6 +61,9 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         setTextColor(0xFFFFFFFF.toInt()); setShadowLayer(dp(5).toFloat(), 0f, 0f, 0x80000000.toInt())
     }
     private val navHead = LinearLayout(context)
+    /** 위쪽 떠 있는 판들: 3D 를 상태 표시줄 밑까지 채우고 이것들만 그만큼 내린다. */
+    private val topViews = ArrayList<View>()
+    fun setTopInset(px: Int) { topViews.forEach { it.translationY = px.toFloat() }; cabinPanel.translationY = px.toFloat() }
     private val navArrow = android.widget.ImageView(context).apply { setColorFilter(0xFFFFFFFF.toInt()) }
     private val navDist = text(28f, R.color.ivi_text_primary, "sans-serif-medium").apply {
         includeFontPadding = false; fontFeatureSettings = "tnum"; isSingleLine = true
@@ -113,9 +116,8 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         contentDescription = "일시정지"
         setOnClickListener { pause() }
     }
-    private val resetButton = IconButton(context, IconButton.Icon.RESET, glass = true).apply {
+    private val resetButton = IconButton(context, IconButton.Icon.RESET, glass = false).apply {
         contentDescription = "시점 초기화"
-        visibility = GONE
         setOnClickListener { resetCamera() }
     }
 
@@ -138,21 +140,24 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(14) })
         }
         addView(head, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(24), dp(24), 0, 0) })
+        topViews += head
+        head.visibility = GONE  // 차량 내부 보기에서는 주행 안내·속도를 띄우지 않는다 (사용자 요청)
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; isBaselineAligned = true
             addView(speedText)
             addView(text(17f, R.color.ivi_text_secondary).apply { text = "km/h"; setTextColor(0xE6FFFFFF.toInt()); setShadowLayer(dp(4).toFloat(), 0f, 0f, 0x80000000.toInt()) },
                 LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         }, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(24), 0, 0, dp(28)) })
+        (speedText.parent as View).visibility = GONE
 
         // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기
         val corner = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
-        corner.addView(resetButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)).apply { marginEnd = dp(12) })
         corner.addView(IconButton(context, IconButton.Icon.CLOSE, glass = true).apply {
             contentDescription = "시각 모드 닫기"
             setOnClickListener { close() }
         }, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
         addView(corner, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(24), dp(24), 0) })
+        topViews += corner
 
         // 위 가운데: 지금 알림(선바이저·블라인드 권고, 터널 햇빛 예고). 운전자 눈높이에서 가장 먼저 보이는 자리.
         advice = LinearLayout(context).apply {
@@ -163,9 +168,12 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
             addView(adviceText)
         }
         addView(advice, LayoutParams(-2, dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(36) })
+        topViews += advice
 
         // 차광 미리보기 스위치는 실내 설정 시트 맨 위(제목 아래)에 둔다
         cabinControls.switchRow("차광 미리보기", protectionButton, 1)
+        // 시점 새로고침: 실내 설정 시트 안 (끌어서 돌린 시점을 처음으로)
+        cabinControls.titleEnd.addView(resetButton, android.widget.FrameLayout.LayoutParams(dp(44), dp(44)))
         // 아래: 독(시점 | 설정 · 일시정지)
         val footer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; clipChildren = false }
         val dock = LinearLayout(context).apply {
@@ -252,7 +260,6 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
 
     private fun resetCamera() { orbit = 0f; cameraPitch = 0f; zoom = 1f; refreshCamera() }
     private fun refreshCamera() {
-        resetButton.visibility = if (orbit != 0f || cameraPitch != 0f || zoom != 1f) VISIBLE else GONE
         lastScene?.let { renderer.bind(it.copy(camera = camera, road = true, orbit = orbit, cameraPitch = cameraPitch, zoom = zoom,
             previewProtection = protection, shadeOverride = override(it), ambient = ambient)) }
     }

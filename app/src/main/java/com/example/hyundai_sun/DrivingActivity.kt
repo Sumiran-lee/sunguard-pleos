@@ -738,7 +738,8 @@ class DrivingActivity : AppCompatActivity() {
             val pad = dp(12)
             ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                v.setPadding(bars.left + pad,bars.top,bars.right + pad,bars.bottom)
+                v.setPadding(bars.left, 0, bars.right, bars.bottom)  // 3D 는 좌우·위 끝까지 (아래 작업 표시줄은 피한다)
+                (v as VehicleModeView).setTopInset(bars.top)
                 insets
             }
             findViewById<FrameLayout>(android.R.id.content).addView(view, FrameLayout.LayoutParams(-1,-1))

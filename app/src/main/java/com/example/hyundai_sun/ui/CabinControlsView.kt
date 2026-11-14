@@ -37,12 +37,20 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
     }
     private val roof = RoofMap()
     private val blindChips = linkedMapOf<Curtain, TextView>()
+    /** 제목 '실내' 오른쪽 끝 (아이콘 버튼 자리). */
+    val titleEnd = android.widget.FrameLayout(context)
+
 
     init {
         orientation = VERTICAL
         setPadding(dp(20), dp(20), dp(20), dp(16))
         background = GradientDrawable().apply { setColor(0xCCFFFFFF.toInt()); cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0x80FFFFFF.toInt()) }
-        addView(text("실내", 20f, IconButton.INK, bold = true), LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        // 제목 줄: '실내' + 오른쪽 끝 자리(시각 모드가 새로고침 아이콘을 넣는다)
+        addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(text("실내", 20f, IconButton.INK, bold = true), LayoutParams(0, -2, 1f))
+            addView(titleEnd, LayoutParams(-2, -2))
+        }, LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
 
         // 스마트 비전 루프: 제목 줄 오른쪽에 자동 스위치, 아래에 루프 그림(가로 띠 6줄)과 '모두 투명 / 모두 불투명'
         divider()
@@ -76,6 +84,15 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
         val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         row.addView(text(title, 15f, IconButton.INK, medium = true), LayoutParams(0, -2, 1f))
         row.addView(switch, LayoutParams(-2, dp(44)))
+        addView(row, index, LayoutParams(-1, dp(48)))
+    }
+
+    /** 제목 + 오른쪽 작은 아이콘 버튼 한 줄 (크기 고정). */
+    fun buttonRow(title: String, button: View, index: Int = -1) {
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(text(title, 15f, IconButton.INK, medium = true), LayoutParams(0, -2, 1f))
+        row.addView(button, LayoutParams(dp(44), dp(44)))
+        row.setOnClickListener { button.performClick() }
         addView(row, index, LayoutParams(-1, dp(48)))
     }
 
