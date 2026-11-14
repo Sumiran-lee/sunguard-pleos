@@ -687,21 +687,34 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
                 val occupied = seat in scene.occupied
                 if (!occupied) continue
                 val centre = (seatCentres[seat] ?: continue).let { it + com.example.hyundai_sun.cabin.Vec3(0.0, 0.0, scene.vehicle.cabinLift) }
-                val at = project(vp, centre.x - 0.05, centre.y, 1.15) ?: continue
+                // 좌석 방석 위 점 → 짧은 선 → 창 가장자리 쪽 알약 (실내·좌석 탭의 핀처럼, 얼굴을 가리지 않게)
+                val at = project(vp, centre.x - 0.12, centre.y, 0.62) ?: continue
                 val exposure = scene.cabin?.seats?.get(seat)?.exposure
                 val (state, tint) = when {
                     exposure == SunExposure.GLARE -> "눈부심" to R.color.ivi_sun_glare
                     exposure == SunExposure.DIRECT -> "햇빛" to R.color.ivi_sun_direct
                     else -> "그늘" to R.color.ivi_sun_shade
                 }
-                val dot = dp(4).toFloat(); val padL = dp(8).toFloat(); val padR = dp(9).toFloat(); val h = dp(20).toFloat()
-                val w = padL + dot * 2 + dp(5) + txt.measureText(state) + padR
-                val l = at.x - w / 2; val t = at.y - h / 2
+                val dot = dp(3).toFloat(); val padL = dp(7).toFloat(); val padR = dp(8).toFloat(); val h = dp(20).toFloat()
+                val w = padL + dot * 2 + dp(4) + txt.measureText(state) + padR
+                val leftSide = at.x < width / 2f
+                val l = if (leftSide) dp(6).toFloat() else width - dp(6) - w
+                val t = at.y - h / 2
+                // 선
+                pill.color = 0xFFFFFFFF.toInt(); pill.setShadowLayer(dp(2).toFloat(), 0f, 0f, 0x55000000)
+                val lineEnd = if (leftSide) l + w else l
+                pill.strokeWidth = resources.displayMetrics.density * 1.5f; pill.style = Paint.Style.STROKE
+                c.drawLine(at.x, at.y, lineEnd, at.y, pill)
+                pill.style = Paint.Style.FILL
+                c.drawCircle(at.x, at.y, dp(4).toFloat(), pill)
+                pill.clearShadowLayer(); pill.color = color(tint)
+                c.drawCircle(at.x, at.y, resources.displayMetrics.density * 2.5f, pill)
+                // 알약
                 pill.color = 0xF2FFFFFF.toInt(); pill.setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0x33000000)
                 c.drawRoundRect(l, t, l + w, t + h, h / 2, h / 2, pill)
                 pill.clearShadowLayer(); pill.color = color(tint)
                 c.drawCircle(l + padL + dot, at.y, dot, pill)
-                c.drawText(state, l + padL + dot * 2 + dp(5), at.y + txt.textSize * 0.36f, txt)
+                c.drawText(state, l + padL + dot * 2 + dp(4), at.y + txt.textSize * 0.36f, txt)
             }
         }
 
