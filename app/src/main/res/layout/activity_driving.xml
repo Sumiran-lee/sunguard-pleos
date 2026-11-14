@@ -371,24 +371,17 @@
                     android:layout_height="wrap_content"
                     android:visibility="gone" />
 
-                <!-- 실내 3D 보기 (메인 화면 탑승자 창과 같은 것, 코드에서 넣는다) -->
-                <FrameLayout
-                    android:id="@+id/cabinInsetHolder"
-                    android:layout_width="@dimen/drive_inset_w"
-                    android:layout_height="0dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="8dp"
-                    android:layout_weight="1" />
-
+                <!-- 실내 3D 보기(해 방향) + 스마트 비전 루프 6칸 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
                     android:gravity="center"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
+                    android:orientation="horizontal">
 
-                    <com.example.hyundai_sun.ui.GrandeurTopView
-                        android:id="@+id/cabinTop"
+                    <FrameLayout
+                        android:id="@+id/cabinInsetHolder"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1" />
@@ -397,16 +390,20 @@
                         android:id="@+id/roofPanel"
                         android:layout_width="@dimen/drive_roof_w"
                         android:layout_height="match_parent"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginEnd="12dp" />
+                        android:layout_marginStart="12dp" />
 
-                    <!-- 상태: 운전석·동승석(탄 자리만)·루프·블라인드 -->
+                    <com.example.hyundai_sun.ui.GrandeurTopView
+                        android:id="@+id/cabinTop"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
+
                     <LinearLayout
                         android:id="@+id/seatLegend"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:minWidth="@dimen/drive_legend_w"
-                        android:orientation="vertical" />
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 
