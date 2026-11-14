@@ -290,7 +290,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="지금"
+                        android:text="Now"
                         android:textColor="@color/glass_sub"
                         android:textSize="@dimen/drive_label" />
 
@@ -371,12 +371,21 @@
                     android:layout_height="wrap_content"
                     android:visibility="gone" />
 
+                <!-- 실내 3D 보기 (메인 화면 탑승자 창과 같은 것, 코드에서 넣는다) -->
+                <FrameLayout
+                    android:id="@+id/cabinInsetHolder"
+                    android:layout_width="@dimen/drive_inset_w"
+                    android:layout_height="0dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_weight="1"
                     android:gravity="center"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:visibility="gone">
 
                     <com.example.hyundai_sun.ui.GrandeurTopView
                         android:id="@+id/cabinTop"

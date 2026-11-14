@@ -59,9 +59,18 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
 
     /** '탑승자 햇빛' 작은 창으로 쓴다: 지붕 없는 실내를 앞유리 쪽에서, 탭·상태 줄 없이. */
     private var inset = false
+    /** 좌석 글자 칩("운전자 앞유리 햇빛" 등). 주행 화면에서는 끈다. */
+    var showSeatChips = true
+    /** 해가 화면 밖에 있어도 어느 쪽에서 오는지 가장자리에 해를 그린다 (주행 화면). */
+    var sunEdge = false
     fun useAsInset() {
         inset = true
         showInterior(true)
+    }
+
+    /** 작은 창에서 좌석을 더 크게 (주행 화면): 실내 시점 확대. */
+    fun zoomInterior(zoom: Float) {
+        scene = scene.copy(zoom = zoom.coerceIn(INTERIOR_ZOOM, INTERIOR_ZOOM_MAX)); update()
     }
 
     /** 앞유리 쪽 실내 시점 켜기/끄기 (큰 화면에서 '크게 보기'). 끄면 외관으로. */
@@ -304,7 +313,8 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             if (interiorView && !inset) drawRoundFrame(c)
             // 모델이 아직 준비 중이면 좌석 표시를 못 그린다: 준비될 때까지 다시 그린다
             if (scene.cutaway && !GrandeurModel.isReady) postInvalidateDelayed(300)
-            if (scene.cutaway && GrandeurModel.isReady) { if (interiorView) drawSeatChips(c, vp) else drawPins(c, vp) }
+            if (scene.cutaway && GrandeurModel.isReady && showSeatChips) { if (interiorView) drawSeatChips(c, vp) else drawPins(c, vp) }
+            if (sunEdge && sun != null && sun.isUp && !tunnel) drawSunEdge(c, vp, sun)
         }
 
         private val vignette = Paint()
@@ -338,6 +348,35 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             val roof = project(vp, -0.07, 0.0, 1.55) ?: return null
             val base = minOf(horizon.y, roof.y - dp(14))
             return base - horizon.y
+        }
+
+        /** 해 방향 표시: 차 가운데에서 해 쪽(땅 위 방향)으로 뻗은 선이 화면 가장자리와 만나는 곳에 해 + 차로 오는 빛줄기. */
+        private fun drawSunEdge(c: Canvas, vp: FloatArray, sun: SunPosition) {
+            val d = dirOf(sun.azimuthDeg, sun.elevationDeg)
+            val gl = hypot(d.x, d.y).coerceAtLeast(1e-6)
+            val p0 = project(vp, -0.07, 0.0, 0.7) ?: return
+            val p1 = project(vp, -0.07 + d.x / gl * 0.4, d.y / gl * 0.4, 0.7) ?: return
+            var dx = p1.x - p0.x; var dy = p1.y - p0.y
+            val len = hypot(dx, dy); if (len < 1e-3f) return
+            dx /= len; dy /= len
+            val m = dp(30).toFloat()
+            val tx = if (dx > 0) (width - m - p0.x) / dx else if (dx < 0) (m - p0.x) / dx else Float.MAX_VALUE
+            val ty = if (dy > 0) (height - m - p0.y) / dy else if (dy < 0) (m - p0.y) / dy else Float.MAX_VALUE
+            val t = minOf(tx, ty).coerceAtLeast(0f)
+            val sx = p0.x + dx * t; val sy = p0.y + dy * t
+            // 빛줄기: 해에서 차 쪽으로 짧게 셋
+            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = dp(3).toFloat()
+            p.color = android.graphics.Color.argb(170, 255, 170, 60)
+            for (k in -1..1) {
+                val ox = -dy * k * dp(10); val oy = dx * k * dp(10)
+                c.drawLine(sx - dx * dp(22) + ox, sy - dy * dp(22) + oy, sx - dx * dp(58) + ox * 1.6f, sy - dy * dp(58) + oy * 1.6f, p)
+            }
+            p.style = Paint.Style.FILL
+            sunPaint.shader = android.graphics.RadialGradient(sx, sy, dp(34).toFloat(), intArrayOf(0x99FFC046.toInt(), 0x00FFB040), null, android.graphics.Shader.TileMode.CLAMP)
+            c.drawCircle(sx, sy, dp(34).toFloat(), sunPaint)
+            sunPaint.shader = null
+            sunPaint.color = 0xFFFFA62A.toInt()
+            c.drawCircle(sx, sy, dp(11).toFloat(), sunPaint)
         }
 
         /** 해: 하얀 심 + 따뜻한 빛무리 + 아주 옅은 넓은 빛. 그늘이면 흐리게. */

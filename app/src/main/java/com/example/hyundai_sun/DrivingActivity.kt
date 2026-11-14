@@ -109,6 +109,8 @@ class DrivingActivity : AppCompatActivity() {
     private lateinit var adviceTitle: TextView
     private lateinit var adviceDetail: TextView
     private lateinit var adviceIconBox: FrameLayout
+    /** 차 안 햇빛: 메인 화면 탑승자 창과 같은 실내 3D 보기 (해 방향 표시). */
+    private lateinit var cabinInset: com.example.hyundai_sun.ui.GrandeurCabinView
     private lateinit var adviceIcon: ImageView
     private lateinit var whoText: TextView
     private lateinit var seatLegend: LinearLayout
@@ -300,6 +302,11 @@ class DrivingActivity : AppCompatActivity() {
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
         cabinTop.appearance(paint, interior)
+        cabinInset = com.example.hyundai_sun.ui.GrandeurCabinView(this).apply {
+            useAsInset(); showSeatChips = false; sunEdge = true; zoomInterior(1.45f)
+            appearance(paint, interior)
+        }
+        findViewById<FrameLayout>(R.id.cabinInsetHolder).addView(cabinInset, FrameLayout.LayoutParams(-1, -1))
         com.example.hyundai_sun.ui.CarSprite.prepare(paint, interior)
         findViewById<View>(R.id.visualModeButton).setOnClickListener { openVisualMode() }
         scrubBar = findViewById(R.id.scrubBar)
@@ -482,7 +489,8 @@ class DrivingActivity : AppCompatActivity() {
             s.moment.sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE)
         val careText = sunCare.actions.filter { it.kind != com.example.hyundai_sun.cabin.SunCareAction.Kind.CLEAR }
             .take(2).joinToString(" · ") { it.text }
-        adviceDetail.text = listOf(a.detail, careText).filter { it.isNotBlank() }.distinct().joinToString("\n")
+        // 한 줄만 (같은 말이 두 줄로 겹쳐 보였다): 안내 문장, 없으면 차가 하는 일
+        adviceDetail.text = a.detail.ifBlank { careText }
         adviceDetail.visibility = if (adviceDetail.text.isEmpty()) View.GONE else View.VISIBLE
         val icon = when (a.icon) {
             DriveAdvice.Icon.VISOR -> R.drawable.ic_tip_visor
@@ -490,8 +498,8 @@ class DrivingActivity : AppCompatActivity() {
             DriveAdvice.Icon.SHADE -> R.drawable.ic_drive_shade
             DriveAdvice.Icon.NONE -> null
         }
-        adviceIconBox.visibility = if (icon == null) View.GONE else View.VISIBLE
-        if (icon != null) {
+        adviceIconBox.visibility = View.GONE  // 아이콘은 쓰지 않는다
+        if (icon != null && adviceIconBox.visibility == View.VISIBLE) {
             val warm = a.icon != DriveAdvice.Icon.SHADE
             adviceIconBox.setBackgroundResource(if (warm) R.drawable.bg_icon_warm else R.drawable.bg_icon_calm)
             adviceIcon.setImageResource(icon)
@@ -515,6 +523,8 @@ class DrivingActivity : AppCompatActivity() {
         val shade = updateShade(here.distanceM, clock, occupied, sun.isUp)
         // 3D 위 시점에도 차광 일정(올린 블라인드·불투명 루프 칸)을 그대로 보여 준다
         cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, sun.elevationDeg, shade)
+        cabinInset.setRoad(route, here.distanceM, null, null)
+        cabinInset.bind(geometry, s.moment.sun, emptyList(), s.moment.cabin, occupied, here.headingDeg, editable = false)
         roofPanel.bind(shade)
         shadeControl?.update(shade)
         whoText.text = who(occupied)

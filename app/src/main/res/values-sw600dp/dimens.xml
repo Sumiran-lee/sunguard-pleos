@@ -99,4 +99,5 @@
     <dimen name="drive_ctrl_x">46dp</dimen>
     <dimen name="drive_ctrl_x_pad">13dp</dimen>
     <dimen name="drive_legend_w">84dp</dimen>
+    <dimen name="drive_inset_w">210dp</dimen>
 </resources>
