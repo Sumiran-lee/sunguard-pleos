@@ -595,18 +595,18 @@ class DrivingActivity : AppCompatActivity() {
         if (left < 5) {
             turnIcon.setImageResource(R.drawable.ic_nav_arrive)
             showDistance("도착")
-            navWhere.text = route.endName
+            navWhere.text = "· ${route.endName}"
             return
         }
         if (turn != null && turn.distance - distance < NAV_TURN_RANGE_M) {
             val sharp = abs(turn.delta) >= 100
             turnIcon.setImageResource(if (turn.delta > 0) R.drawable.ic_nav_right else R.drawable.ic_nav_left)
             showDistance(meters(turn.distance - distance))
-            navWhere.text = "${route.endName} 방면"
+            navWhere.text = "· ${route.endName}"
         } else {
             turnIcon.setImageResource(if (left < 300.0) R.drawable.ic_nav_arrive else R.drawable.ic_nav_straight)
             showDistance(meters(turn?.let { it.distance - distance } ?: left))
-            navWhere.text = if (turn == null) "${route.endName}까지" else "직진"
+            navWhere.text = "· ${route.endName}"
         }
     }
 

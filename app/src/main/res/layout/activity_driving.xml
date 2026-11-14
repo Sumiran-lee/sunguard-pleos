@@ -69,25 +69,26 @@
             android:background="@drawable/bg_top_scrim"
             android:importantForAccessibility="no" />
 
-        <!-- 위 안내: 한 줄 투명 알약 [흰 원 안 화살표] 4.2 km | 수지 방면 -->
+        <!-- 위 안내: 투명 알약 [화살표] 1줄 "11 km · 횡계", 2줄 "10:10 도착" -->
         <LinearLayout
             android:id="@+id/navChip"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/drive_navpill_h"
+            android:layout_height="wrap_content"
             android:layout_gravity="top|start"
             android:layout_marginStart="@dimen/drive_chip_margin"
             android:layout_marginTop="@dimen/drive_chip_margin"
             android:background="@drawable/bg_nav_pill"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingEnd="16dp">
+            android:paddingStart="18dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="26dp"
+            android:paddingBottom="8dp">
 
             <ImageView
                 android:id="@+id/turnIcon"
                 android:layout_width="@dimen/drive_nav_arrow"
                 android:layout_height="@dimen/drive_nav_arrow"
-                android:layout_marginStart="10dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_nav_straight"
                 app:tint="@android:color/white" />
@@ -95,66 +96,60 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:baselineAligned="true"
-                android:orientation="horizontal">
+                android:layout_marginStart="14dp"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/navDistance"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
+                    android:baselineAligned="true"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/navDistance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+                        android:shadowColor="#4D000000"
+                        android:shadowRadius="6"
+                        android:textColor="@android:color/white"
+                        android:textSize="@dimen/drive_nav_big" />
+
+                    <TextView
+                        android:id="@+id/navUnit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:shadowColor="#4D000000"
+                        android:shadowRadius="5"
+                        android:textColor="#E6FFFFFF"
+                        android:textSize="@dimen/drive_nav_unit" />
+
+                    <TextView
+                        android:id="@+id/navWhere"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:shadowColor="#4D000000"
+                        android:shadowRadius="5"
+                        android:textColor="@android:color/white"
+                        android:textSize="@dimen/drive_nav_dest" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/navEta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:fontFeatureSettings="tnum"
-                    android:includeFontPadding="false"
-                    android:shadowColor="#4D000000"
-                    android:shadowRadius="6"
-                    android:textColor="@android:color/white"
-                    android:textSize="@dimen/drive_nav_big" />
-
-                <TextView
-                    android:id="@+id/navUnit"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
                     android:shadowColor="#4D000000"
                     android:shadowRadius="5"
                     android:textColor="#E6FFFFFF"
-                    android:textSize="@dimen/drive_nav_unit" />
+                    android:textSize="@dimen/drive_nav_sub" />
             </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="@dimen/drive_navpill_div"
-                android:layout_marginStart="12dp"
-                android:background="#8CFFFFFF" />
-
-            <TextView
-                android:id="@+id/navWhere"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:shadowColor="#4D000000"
-                android:shadowRadius="5"
-                android:textColor="@android:color/white"
-                android:textSize="@dimen/drive_nav_sub" />
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="@dimen/drive_navpill_div"
-                android:layout_marginStart="12dp"
-                android:background="#8CFFFFFF" />
-
-            <TextView
-                android:id="@+id/navEta"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:fontFeatureSettings="tnum"
-                android:shadowColor="#4D000000"
-                android:shadowRadius="5"
-                android:textColor="@android:color/white"
-                android:textSize="@dimen/drive_nav_sub"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout

@@ -70,18 +70,18 @@
     <dimen name="drive_turn_icon_compact">22dp</dimen>
     <dimen name="drive_rail_top">56dp</dimen>
     <dimen name="drive_rail_bottom">40dp</dimen>
-    <dimen name="drive_nav_arrow">16dp</dimen>
+    <dimen name="drive_nav_arrow">22dp</dimen>
     <dimen name="drive_nav_card_min">160dp</dimen>
     <dimen name="drive_speed_box">56dp</dimen>
     <dimen name="drive_pill_h">40dp</dimen>
     <dimen name="drive_rail_h">220dp</dimen>
     <dimen name="drive_scrim_h">90dp</dimen>
-    <dimen name="drive_nav_big">17sp</dimen>
+    <dimen name="drive_nav_big">20sp</dimen>
     <dimen name="drive_nav_sub">11sp</dimen>
     <dimen name="drive_speed_big">34sp</dimen>
     <dimen name="drive_round_btn">44dp</dimen>
     <dimen name="drive_round_btn_pad">10dp</dimen>
-    <dimen name="drive_nav_unit">10sp</dimen>
+    <dimen name="drive_nav_unit">11sp</dimen>
     <dimen name="drive_toggle_bottom">6dp</dimen>
     <dimen name="drive_toggle_seg">54dp</dimen>
     <dimen name="drive_toggle_h">26dp</dimen>
@@ -94,4 +94,5 @@
     <dimen name="drive_end_card_h">66dp</dimen>
     <dimen name="drive_end_btn_h">44dp</dimen>
     <dimen name="drive_rail_end">300dp</dimen>
+    <dimen name="drive_nav_dest">14sp</dimen>
 </resources>
