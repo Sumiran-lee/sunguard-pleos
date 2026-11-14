@@ -330,6 +330,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:lineSpacingMultiplier="1.1"
                     android:textColor="@color/ivi_text_primary"
                     android:textSize="@dimen/drive_title"
@@ -340,6 +342,11 @@
                 android:id="@+id/adviceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="11sp"
+                android:autoSizeMaxTextSize="@dimen/drive_body"
                 android:layout_marginTop="6dp"
                 android:lineSpacingMultiplier="1.2"
                 android:textColor="@color/ivi_text_secondary"
@@ -360,9 +367,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="차 안 햇빛"
-                android:textColor="@color/ivi_text_primary"
-                android:textSize="@dimen/drive_body"
-                android:textStyle="bold" />
+                android:textColor="@color/ivi_text_tertiary"
+                android:textSize="@dimen/drive_label" />
 
             <TextView
                 android:id="@+id/whoText"
@@ -429,14 +435,6 @@
             android:orientation="vertical"
             android:padding="@dimen/drive_card_pad">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="앞으로"
-                android:textColor="@color/ivi_text_primary"
-                android:textSize="@dimen/drive_body"
-                android:textStyle="bold" />
-
             <com.example.hyundai_sun.ui.AheadBarView
                 android:id="@+id/aheadBar"
                 android:layout_width="match_parent"
@@ -468,19 +466,16 @@
                 android:id="@+id/visualModeButton"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1.35"
-                android:background="@drawable/bg_outline_button"
+                android:layout_weight="1"
+                android:background="@drawable/bg_black_button"
                 android:contentDescription="차량 내부 보기"
-                android:drawablePadding="8dp"
-                android:drawableStart="@drawable/ic_view_car"
-                android:drawableTint="@color/ivi_text_primary"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="차량 내부 보기"
-                android:textColor="@color/ivi_text_primary"
+                android:textColor="@android:color/white"
                 android:textSize="@dimen/drive_body"
                 android:textStyle="bold" />
 
@@ -490,11 +485,11 @@
                 android:layout_height="match_parent"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_outline_button"
+                android:background="@drawable/bg_black_button"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:text="주행 종료"
-                android:textColor="#FFE2402F"
+                android:textColor="@android:color/white"
                 android:textSize="@dimen/drive_body"
                 android:textStyle="bold" />
 

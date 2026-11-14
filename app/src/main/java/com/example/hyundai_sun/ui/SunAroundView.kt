@@ -4,23 +4,28 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 위에서 본 차 둘레에 해를 그린다 (차 안 햇빛 카드). 화면 위가 차 앞, 오른쪽이 차 오른쪽.
- * 해: 노랑→주황 구슬 + 넓고 부드러운 빛무리. 해 쪽 차 옆에는 따뜻한 빛이 옅게 번진다.
+ * 위에서 본 차 둘레에 햇빛 방향을 그린다 (차 안 햇빛 카드). 화면 위가 차 앞, 오른쪽이 차 오른쪽.
+ * 테슬라 센서 표시처럼: 차를 감싼 타원 위, 해가 오는 쪽에 끝이 옅어지는 주황 호 + 그 바깥에 가는 선 해 아이콘.
  * 해가 차에 들지 않으면(그늘·터널·밤) 그리지 않는다.
  */
 class SunAroundView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private var relDeg: Double? = null
     private var strong = false
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
+    private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val wash = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val oval = RectF()
 
-    /** [relativeDeg] 0 정면, + 오른쪽 (null 이면 숨김). [strong] 정면 눈부심이면 조금 더 진하게. */
+    /** [relativeDeg] 0 정면, + 오른쪽 (null 이면 숨김). [strong] 정면 눈부심이면 진한 주황. */
     fun bind(relativeDeg: Double?, strong: Boolean) {
         if (relativeDeg == relDeg && strong == this.strong) return
         relDeg = relativeDeg; this.strong = strong; invalidate()
@@ -30,23 +35,34 @@ class SunAroundView @JvmOverloads constructor(context: Context, attrs: Attribute
         val rel = relDeg ?: return
         val d = resources.displayMetrics.density
         val cx = width / 2f; val cy = height / 2f
-        val rx = width / 2f - 16 * d; val ry = height / 2f - 16 * d
+        // 차를 감싸는 타원 (차는 세로로 긴 모양)
+        val ry = height / 2f - 10 * d
+        val rx = minOf(width / 2f - 30 * d, ry * 0.56f)
+        oval.set(cx - rx, cy - ry, cx + rx, cy + ry)
+        val rgb = if (strong) 0xF07A1A else 0xF5A623
         val a = Math.toRadians(rel)
-        val sx = cx + sin(a).toFloat() * rx; val sy = cy - cos(a).toFloat() * ry
-        val k = if (strong) 1f else 0.8f
-        fun a(v: Int) = (v * k).toInt().coerceIn(0, 255) shl 24
+        val mid = rel - 90.0   // 차 기준 방위 → 그리기 각도 (오른쪽 0°, 시계방향)
 
-        // 해 쪽 차 옆에 번지는 따뜻한 빛 (해와 차 사이)
-        val wx = sx + (cx - sx) * 0.55f; val wy = sy + (cy - sy) * 0.55f
-        p.shader = RadialGradient(wx, wy, 60 * d, intArrayOf(a(0x40) or 0xFFB040, 0x00FFB040), null, Shader.TileMode.CLAMP)
-        c.drawCircle(wx, wy, 60 * d, p)
-        // 빛무리
-        p.shader = RadialGradient(sx, sy, 44 * d, intArrayOf(a(0x80) or 0xFFB43C, a(0x30) or 0xFFC060, 0x00FFC060), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(sx, sy, 44 * d, p)
-        // 구슬: 가운데 밝은 노랑 → 가장자리 주황
-        val r = 13 * d
-        p.shader = RadialGradient(sx - r * 0.25f, sy - r * 0.25f, r * 1.3f, intArrayOf(0xFFFFE89A.toInt(), 0xFFFFB238.toInt(), 0xFFF5891E.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-        c.drawCircle(sx, sy, r, p)
-        p.shader = null
+        // 호: 가운데 진하고 양 끝으로 옅어진다 (±40°). 한 번에 그려 이음매 없이
+        arc.strokeWidth = 5 * d
+        val c0 = rgb; val c1 = (0xFF shl 24) or rgb
+        val g = android.graphics.SweepGradient(cx, cy, intArrayOf(c0, c1, c0, c0), floatArrayOf(0f, 40f / 360f, 80f / 360f, 1f))
+        g.setLocalMatrix(android.graphics.Matrix().apply { setRotate((mid - 40).toFloat(), cx, cy) })
+        arc.shader = g
+        c.drawArc(oval, (mid - 40).toFloat(), 80f, false, arc)
+        arc.shader = null
+
+        // 해 아이콘: 호 바깥, 가는 선 (원 + 짧은 살 8개)
+        val out = 22 * d
+        var sx = cx + sin(a).toFloat() * (rx + out); var sy = cy - cos(a).toFloat() * (ry + out)
+        val m = 14 * d
+        sx = sx.coerceIn(m, width - m); sy = sy.coerceIn(m, height - m)
+        if (abs(sy - cy) > ry + out - 1) sy = sy.coerceIn(m, height - m)
+        icon.color = (0xFF shl 24) or rgb; icon.strokeWidth = 1.8f * d
+        c.drawCircle(sx, sy, 5.5f * d, icon)
+        for (k in 0 until 8) {
+            val t = Math.PI * k / 4
+            c.drawLine(sx + cos(t).toFloat() * 8.5f * d, sy + sin(t).toFloat() * 8.5f * d, sx + cos(t).toFloat() * 11.5f * d, sy + sin(t).toFloat() * 11.5f * d, icon)
+        }
     }
 }

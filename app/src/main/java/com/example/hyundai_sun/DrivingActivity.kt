@@ -328,7 +328,7 @@ class DrivingActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_NO_PANEL, false)) findViewById<View>(R.id.rightColumn).visibility = View.GONE
         roofPanel = findViewById(R.id.roofPanel)
         roofPanel.aspect = 0.36f
-        findViewById<com.example.hyundai_sun.ui.GrandeurTopView>(R.id.cabinTop).renderer.backdrop = 0xFFFFFFFF.toInt()  // 흰 카드와 같은 바탕 (네모 자국 없이)
+        findViewById<com.example.hyundai_sun.ui.GrandeurTopView>(R.id.cabinTop).renderer.apply { backdrop = 0xFFFFFFFF.toInt(); sunDisc = false; lens = false }  // 흰 카드 바탕, 3D 쪽 해 빛무리 없이
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
         navDistance = findViewById(R.id.navDistance)
