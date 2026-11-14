@@ -1,0 +1,47 @@
+[
+  {
+    "name": "auto-santafe-exterior",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1334487
+  },
+  {
+    "name": "auto-santafe-driver",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1334487
+  },
+  {
+    "name": "auto-santafe-rear-seat",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1334487
+  },
+  {
+    "name": "auto-grandeur-curtain",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 905715
+  },
+  {
+    "name": "auto-grandeur-exterior",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 905715
+  }
+]

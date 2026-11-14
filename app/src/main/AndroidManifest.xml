@@ -19,6 +19,9 @@
     <uses-permission android:name="pleos.car.permission.NAVI_ROUTE" />
     <uses-permission android:name="pleos.car.permission.NAVI_ROUTE_SEARCH" />
     <uses-permission android:name="pleos.car.permission.NAVI_CUSTOM_ETC" />
+    <!-- 안드로이드 오토: 차 화면에 직접 그리기(내비게이션 템플릿) -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
     <!-- 음성 안내: 차의 Pleos 음성 서비스 확인, 없으면 기본 TTS 엔진 -->
     <queries>
@@ -49,6 +52,17 @@
         <activity android:name=".FilmingActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <meta-data android:name="distractionOptimized" android:value="true" />
         </activity>
+        <!-- 안드로이드 오토로 연결하면 이 서비스가 차 화면 전용 UI를 띄운다. 휴대폰·태블릿에서는 기존 화면 그대로. -->
+        <service
+            android:name=".auto.SunGuardCarService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

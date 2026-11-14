@@ -206,7 +206,27 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, w: Int, h: Int) {
         presented = false
-        renderThread = RenderThread(surface, w, h).also { it.start() }
+        renderThread = RenderThread(surface, w, h, owned = true).also { it.start() }
+    }
+
+    /**
+     * 화면에 붙이지 않은 이 뷰로 바깥에서 받은 화면(안드로이드 오토 차 화면)에 그린다.
+     * 화면 주인은 호스트라 여기서 풀지 않는다.
+     */
+    fun attachSurface(surface: android.view.Surface, w: Int, h: Int) {
+        detachSurface()
+        renderThread = RenderThread(surface, w, h, owned = false).also { it.start() }
+    }
+
+    /** 바깥 화면이 크기만 바뀌었을 때. */
+    fun surfaceResized(w: Int, h: Int) { renderThread?.resize(w, h) }
+
+    /** 바깥 화면을 내려놓는다. 호스트가 화면을 없애기 전에 EGL 을 다 풀도록 렌더 스레드가 끝날 때까지 기다린다. */
+    fun detachSurface() {
+        val thread = renderThread ?: return
+        renderThread = null
+        thread.stopRendering()
+        runCatching { thread.join(3000) }
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) {
@@ -238,7 +258,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         if (!presented) { presented = true; onFirstFrame?.invoke() }
     }
 
-    private inner class RenderThread(private val surface: SurfaceTexture, w: Int, h: Int) : Thread("Grandeur-EGL") {
+    /** @param surface SurfaceTexture(이 뷰) 또는 Surface(안드로이드 오토). [owned] 이면 끝날 때 풀어 준다. */
+    private inner class RenderThread(private val surface: Any, w: Int, h: Int, private val owned: Boolean) : Thread("Grandeur-EGL") {
         private val lock = Object()
         @Volatile private var alive = true
         @Volatile private var dirty = true
@@ -352,7 +373,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                     EGL14.eglReleaseThread()
                 }
                 if (acquired) DisplayPool.release()
-                surface.release()
+                if (owned) (surface as? SurfaceTexture)?.release()
             }
         }
     }

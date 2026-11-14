@@ -77,6 +77,7 @@ dependencies {
     implementation("ai.pleos.playground:Vehicle:2.3.2")
     implementation("ai.pleos.playground:TextToSpeech:3.3.1")
     implementation("ai.pleos.playground:NaviHelper:3.0.5")
+    implementation("androidx.car.app:app:1.7.0") // 안드로이드 오토: 휴대폰 앱을 차 화면에 (내비게이션 템플릿 + 직접 그리는 3D 화면)
     implementation("org.osmdroid:osmdroid-android:6.1.20") // 지도 표시 (타일 주소는 local.properties의 mapTileUrl)
 }
 
