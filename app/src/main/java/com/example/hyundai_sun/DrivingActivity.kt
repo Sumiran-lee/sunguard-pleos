@@ -199,7 +199,7 @@ class DrivingActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             // 왼쪽 3D 화면은 가장자리까지 꽉 채우고(상태 표시줄 밑까지), 오른쪽 열만 여백을 둔다
             v.setPadding(bars.left, 0, bars.right, bars.bottom)  // 아래 작업 표시줄 위까지
-            findViewById<View>(R.id.rightColumn).setPadding(0, bars.top + resources.getDimensionPixelSize(R.dimen.drive_chip_margin), 0, resources.getDimensionPixelSize(R.dimen.drive_chip_margin))
+            findViewById<View>(R.id.rightColumn).setPadding(0, bars.top + pad, pad, pad)
             (findViewById<View>(R.id.navChip).layoutParams as android.view.ViewGroup.MarginLayoutParams).topMargin =
                 bars.top + resources.getDimensionPixelSize(R.dimen.drive_chip_margin)
             findViewById<View>(R.id.navChip).requestLayout()
@@ -357,7 +357,7 @@ class DrivingActivity : AppCompatActivity() {
             finish()
         }
         repeat(5) {
-            aheadTicks.addView(text("", R.dimen.drive_small, R.color.glass_sub).apply {
+            aheadTicks.addView(text("", R.dimen.drive_small, R.color.ivi_text_tertiary).apply {
                 gravity = when (it) { 0 -> Gravity.START; 4 -> Gravity.END; else -> Gravity.CENTER }
                 fontFeatureSettings = "tnum"
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -560,10 +560,10 @@ class DrivingActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(10), 0, 0)
-                addView(text(e.time, R.dimen.drive_body, R.color.glass_sub).apply { fontFeatureSettings = "tnum" },
+                addView(text(e.time, R.dimen.drive_body, R.color.ivi_text_secondary).apply { fontFeatureSettings = "tnum" },
                     LinearLayout.LayoutParams(dp(48), -2))
                 addView(dot(AheadBarView.color(e.kind)), LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(10) })
-                addView(text(e.text, R.dimen.drive_body, R.color.glass_text))
+                addView(text(e.text, R.dimen.drive_body, R.color.ivi_text_primary))
             })
         }
 

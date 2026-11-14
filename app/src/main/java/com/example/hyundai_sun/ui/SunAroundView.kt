@@ -2,30 +2,25 @@ package com.example.hyundai_sun.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
  * 위에서 본 차 둘레에 해를 그린다 (차 안 햇빛 카드). 화면 위가 차 앞, 오른쪽이 차 오른쪽.
- * 해(빛무리 + 원반 + 짧은 살)는 실제 방향의 둘레에, 해에서 차로 부드럽게 퍼지는 빛 기둥.
+ * 해: 노랑→주황 구슬 + 넓고 부드러운 빛무리. 해 쪽 차 옆에는 따뜻한 빛이 옅게 번진다.
  * 해가 차에 들지 않으면(그늘·터널·밤) 그리지 않는다.
  */
 class SunAroundView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private var relDeg: Double? = null
     private var strong = false
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val beam = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
 
-    /** [relativeDeg] 0 정면, + 오른쪽 (null 이면 숨김). [strong] 정면 눈부심이면 진한 주황. */
+    /** [relativeDeg] 0 정면, + 오른쪽 (null 이면 숨김). [strong] 정면 눈부심이면 조금 더 진하게. */
     fun bind(relativeDeg: Double?, strong: Boolean) {
         if (relativeDeg == relDeg && strong == this.strong) return
         relDeg = relativeDeg; this.strong = strong; invalidate()
@@ -35,39 +30,23 @@ class SunAroundView @JvmOverloads constructor(context: Context, attrs: Attribute
         val rel = relDeg ?: return
         val d = resources.displayMetrics.density
         val cx = width / 2f; val cy = height / 2f
-        val rx = width / 2f - 26 * d; val ry = height / 2f - 26 * d
+        val rx = width / 2f - 16 * d; val ry = height / 2f - 16 * d
         val a = Math.toRadians(rel)
         val sx = cx + sin(a).toFloat() * rx; val sy = cy - cos(a).toFloat() * ry
-        val rgb = if (strong) 0xF07A1A else 0xF5A623
-        fun col(alpha: Int) = (alpha shl 24) or rgb
+        val k = if (strong) 1f else 0.8f
+        fun a(v: Int) = (v * k).toInt().coerceIn(0, 255) shl 24
 
-        // 빛 기둥: 해에서 차 쪽으로 넓어지며 옅어지는 쐐기
-        val dx = cx - sx; val dy = cy - sy
-        val len = hypot(dx, dy).coerceAtLeast(1f); val ux = dx / len; val uy = dy / len
-        val nx = -uy; val ny = ux
-        val reach = len * 0.62f
-        val w0 = 7 * d; val w1 = 34 * d
-        val ex = sx + ux * reach; val ey = sy + uy * reach
-        path.reset()
-        path.moveTo(sx + nx * w0, sy + ny * w0); path.lineTo(ex + nx * w1, ey + ny * w1)
-        path.lineTo(ex - nx * w1, ey - ny * w1); path.lineTo(sx - nx * w0, sy - ny * w0); path.close()
-        beam.shader = LinearGradient(sx, sy, ex, ey, col(0x70), col(0x00), Shader.TileMode.CLAMP)
-        c.drawPath(path, beam)
-
+        // 해 쪽 차 옆에 번지는 따뜻한 빛 (해와 차 사이)
+        val wx = sx + (cx - sx) * 0.55f; val wy = sy + (cy - sy) * 0.55f
+        p.shader = RadialGradient(wx, wy, 60 * d, intArrayOf(a(0x40) or 0xFFB040, 0x00FFB040), null, Shader.TileMode.CLAMP)
+        c.drawCircle(wx, wy, 60 * d, p)
         // 빛무리
-        p.style = Paint.Style.FILL
-        p.shader = RadialGradient(sx, sy, 30 * d, intArrayOf(col(0x66), col(0x00)), null, Shader.TileMode.CLAMP)
-        c.drawCircle(sx, sy, 30 * d, p)
+        p.shader = RadialGradient(sx, sy, 44 * d, intArrayOf(a(0x80) or 0xFFB43C, a(0x30) or 0xFFC060, 0x00FFC060), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(sx, sy, 44 * d, p)
+        // 구슬: 가운데 밝은 노랑 → 가장자리 주황
+        val r = 13 * d
+        p.shader = RadialGradient(sx - r * 0.25f, sy - r * 0.25f, r * 1.3f, intArrayOf(0xFFFFE89A.toInt(), 0xFFFFB238.toInt(), 0xFFF5891E.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        c.drawCircle(sx, sy, r, p)
         p.shader = null
-        // 짧은 살 8개
-        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 2.2f * d; p.color = col(0xFF)
-        for (k in 0 until 8) {
-            val t = Math.PI * k / 4
-            val cs = cos(t).toFloat(); val sn = sin(t).toFloat()
-            c.drawLine(sx + cs * 13 * d, sy + sn * 13 * d, sx + cs * 18 * d, sy + sn * 18 * d, p)
-        }
-        // 원반 (흰 테두리로 또렷하게)
-        p.style = Paint.Style.FILL; p.color = 0xFFFFFFFF.toInt(); c.drawCircle(sx, sy, 10.5f * d, p)
-        p.color = col(0xFF); c.drawCircle(sx, sy, 8.5f * d, p)
     }
 }

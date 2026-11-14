@@ -57,10 +57,10 @@ class AheadBarView @JvmOverloads constructor(
         fun color(kind: DriveKind): Int = when (kind) {
             DriveKind.FRONT -> 0xFFE8731A.toInt()
             DriveKind.LEFT, DriveKind.RIGHT, DriveKind.AHEAD -> 0xFFF3AC45.toInt()
-            DriveKind.SHADE -> 0x66FFFFFF
+            DriveKind.SHADE -> 0xFFD3D9E1.toInt()
             DriveKind.TUNNEL -> 0xFF3B424D.toInt()
             DriveKind.NIGHT -> 0xFF9AA3B0.toInt()
-            DriveKind.CLEAR, DriveKind.ARRIVED -> 0x33FFFFFF  // 어두운 유리 위 옅은 흰 바탕
+            DriveKind.CLEAR, DriveKind.ARRIVED -> 0xFFECEEF1.toInt()
         }
     }
 }
