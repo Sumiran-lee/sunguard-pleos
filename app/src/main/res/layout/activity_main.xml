@@ -490,9 +490,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="9dp"
                     android:text="교통"
-                    android:textColor="@color/ivi_text_primary"
+                    android:textColor="@color/ivi_text_tertiary"
                     android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/sunLabel"
@@ -500,9 +500,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="28dp"
                     android:text="햇빛"
-                    android:textColor="@color/ivi_text_primary"
+                    android:textColor="@color/ivi_text_tertiary"
                     android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium" />
             </FrameLayout>
 
             <LinearLayout

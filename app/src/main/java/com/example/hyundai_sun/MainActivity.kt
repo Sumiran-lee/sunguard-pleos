@@ -382,6 +382,12 @@ class MainActivity : AppCompatActivity() {
         map3d = findViewById(R.id.map3d)
         map3dButton = findViewById(R.id.map3dButton)
         mapLegend = findViewById(R.id.mapLegend)
+        // 지도 범례(원활·서행·…)는 지도를 펼쳤을 때 브리핑 줄 자리에 띄운다
+        // 범례 글만 떼어 오고, 지도 위 범례 판('출발 전' 단락 포함)은 쓰지 않는다
+        (legendText.parent as? ViewGroup)?.removeView(legendText)
+        legendText.textSize = 13f
+        stage.addView(legendText, FrameLayout.LayoutParams(-2, -2))
+        mapLegend.visibility = View.GONE
         swapButton = findViewById(R.id.swapButton)
         playCard = findViewById(R.id.playCard)
         heroCard = findViewById(R.id.heroCard)
@@ -992,6 +998,7 @@ class MainActivity : AppCompatActivity() {
             else -> Triple("실시간 교통", R.color.ivi_sun_shade, R.color.ivi_sun_shade_fill)
         }
         trafficBadge.text = label
+        trafficBadge.visibility = View.GONE  // '정체 없을 때 기준 / TMAP 기준' 표시는 쓰지 않는다
         trafficBadge.setTextColor(color(fg))
         trafficBadge.background = rounded(color(bg), dp(10f))
     }
@@ -1235,7 +1242,12 @@ class MainActivity : AppCompatActivity() {
         departurePanel.elevation = z + dp(16f)  // 펼친 시트는 카드·지도 위로
 
         routeMap.interactive = mapBig
-        fadeTo(mapLegend, mapBig)
+        mapLegend.visibility = View.GONE
+        fadeTo(legendText, mapBig)
+        fadeTo(briefRow, !mapBig)  // 지도를 펼치면 '출발 전 …' 대신 범례만
+        legendText.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        place(legendText, innerL + dp(10f).toInt(), briefTop + (briefH - legendText.measuredHeight) / 2, legendText.measuredWidth, legendText.measuredHeight)
+        legendText.elevation = z + dp(6f)
         map3dButton.visibility = View.GONE
         if (!mapBig) setMap3d(false)
         swapButton.contentDescription = if (mapBig) "시뮬레이션 크게 보기" else "지도 크게 보기"
