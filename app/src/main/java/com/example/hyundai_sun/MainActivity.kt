@@ -322,9 +322,10 @@ class MainActivity : AppCompatActivity() {
         val infoBottom = dp(58f).toInt()  // 시점 탭 아래
         // 차는 카드보다 작게: 둘레의 지면 원·해·해를 가린 산·건물이 차에 가리지 않고 보이게
         val side = cabinCard.layoutParams.width * 0.13f
-        val insetRight = if (insetOn && !mapBig) cabinCard.layoutParams.width * 0.30f + dp(14f) else side
+        val showInset = insetOn && !mapBig && cabinView.isExterior
+        val insetRight = if (showInset) cabinCard.layoutParams.width * 0.30f + dp(14f) else side
         val target = com.example.hyundai_sun.model3d.Inset(
-            left = if (insetOn && !mapBig) side * 0.4f else side,
+            left = if (showInset) side * 0.4f else side,
             top = maxOf(infoBottom + dp(4f), cabinCard.layoutParams.height * 0.24f) + dp(10f),
             right = insetRight,
             bottom = dp(30f),
@@ -429,6 +430,11 @@ class MainActivity : AppCompatActivity() {
             useAsInset()
             zoomInterior(1.4f)  // 좌석만 꽉 차게 (보닛 쪽은 잘라 낸다)
             onLegend = { items -> showInsetLegend(items) }
+        }
+        cabinView.onViewChanged = {
+            animateSafeNext = true
+            layoutStage(animate = true)
+            render()
         }
         // 탑승자 범례: 좌석 그림(잘라 낸 탑승자 창) 아래에 따로
         insetLegend = com.example.hyundai_sun.ui.FlowLayout(this).apply { gapX = dp(6f).toInt(); gapY = dp(6f).toInt() }
@@ -1184,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
         // 오른쪽 '탑승자 햇빛' 창 (지도를 볼 때는 숨긴다)
         val barH = dp(64f).toInt()
         val insetW = (innerW * 0.30f).toInt()
-        val insetVisible = insetOn && !mapBig
+        val insetVisible = insetOn && !mapBig && cabinView.isExterior  // 실내·좌석에서는 큰 화면이 이미 좌석을 보여 준다
 
         if (animate) {
             TransitionManager.beginDelayedTransition(stage, ChangeBounds().apply { duration = 420; interpolator = EASE; excludeTarget(insetCard, true) })  // 탑승자 창은 따로 미끄러진다
@@ -1202,12 +1208,13 @@ class MainActivity : AppCompatActivity() {
         place(mapCard, innerL, cabinTop + barH, innerW, cabinBottom - cabinTop - barH)
         mapCard.elevation = z + dp(4f)
         mapCard.visibility = if (mapBig) View.VISIBLE else View.GONE
-        // 탑승자 창: 좌석 부분만 잘라서 (정사각형에 가깝게), 범례는 그 아래
-        val insetH = minOf((insetW * 0.92f).toInt(), cabinBottom - cabinTop - barH - pad - dp(80f).toInt())
-        place(insetCard, innerL + innerW - pad - insetW, cabinTop + barH, insetW, insetH)
+        // 탑승자 창: 좌석 부분만 잘라서 (정사각형에 가깝게), 차 칸 세로 가운데에. 좌석 상태는 창 안 좌석 위에
+        val insetH = minOf((insetW * 0.92f).toInt(), cabinBottom - cabinTop - barH - pad)
+        val insetY = cabinTop + barH / 2 + (cabinBottom - cabinTop - barH / 2 - insetH) / 2
+        place(insetCard, innerL + innerW - pad - insetW, insetY, insetW, insetH)
         place(insetLegend, innerL + innerW - pad - insetW, cabinTop + barH + insetH + dp(12f).toInt(), insetW, dp(80f).toInt())
         insetLegend.elevation = z + dp(3f)
-        insetLegend.visibility = if (insetVisible) View.VISIBLE else View.GONE
+        insetLegend.visibility = View.GONE
         // 탑승자 창: 옅은 그림자로 차 화면과 구분, 켜고 끌 때 옆에서 부드럽게 미끄러져 나온다
         insetCard.elevation = z + dp(10f)
         insetCard.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND

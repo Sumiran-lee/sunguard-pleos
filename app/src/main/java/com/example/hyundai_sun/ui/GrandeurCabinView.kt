@@ -61,6 +61,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             pushTransition(if (it >= from) 1 else -1)
             scene = scene.copy(camera = cameras[it], orbit = 0f, cameraPitch = 0f, zoom = 1f)
             update()
+            onViewChanged?.invoke()
         }
     }
     /** 시점을 바꿀 때 지금 화면 사진: 옆으로 밀려 나가고 새 화면이 반대쪽에서 밀고 들어온다. */
@@ -105,6 +106,10 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
 
     /** '탑승자 햇빛' 작은 창으로 쓴다: 지붕 없는 실내를 앞유리 쪽에서, 탭·상태 줄 없이. */
     private var inset = false
+    /** 외관·실내·좌석 탭을 바꿨을 때. */
+    var onViewChanged: (() -> Unit)? = null
+    /** 지금 외관 시점인지 (탑승자 창은 외관일 때만 띄운다). */
+    val isExterior: Boolean get() = !interiorView && scene.camera == Camera.EXTERIOR
     /** 좌석 범례를 창 밖에 그린다: [onLegend] 로 (좌석, 상태, 색) 목록을 넘긴다. */
     var legendOutside = false
     var onLegend: ((List<Triple<String, String, Int>>) -> Unit)? = null
@@ -674,6 +679,32 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         }
 
         /** 앞유리 탭: 좌석 방석 위에는 색 점만, 글자는 둥근 창 아래 한 줄 범례로 (선·머리 위 칩 없이). */
+        /** 탑승자 창: 각 좌석 위에 작은 상태 알약 (● 그늘 / ● 햇빛 …). 창 밖 범례 없이. */
+        private fun drawSeatPills(c: Canvas, vp: FloatArray) {
+            val pill = Paint(Paint.ANTI_ALIAS_FLAG)
+            val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = dp(11).toFloat(); typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); color = 0xFF1F2329.toInt() }
+            for (seat in listOf(Seat.DRIVER, Seat.PASSENGER, Seat.REAR_LEFT, Seat.REAR_CENTER, Seat.REAR_RIGHT)) {
+                val occupied = seat in scene.occupied
+                if (!occupied) continue
+                val centre = (seatCentres[seat] ?: continue).let { it + com.example.hyundai_sun.cabin.Vec3(0.0, 0.0, scene.vehicle.cabinLift) }
+                val at = project(vp, centre.x - 0.05, centre.y, 1.15) ?: continue
+                val exposure = scene.cabin?.seats?.get(seat)?.exposure
+                val (state, tint) = when {
+                    exposure == SunExposure.GLARE -> "눈부심" to R.color.ivi_sun_glare
+                    exposure == SunExposure.DIRECT -> "햇빛" to R.color.ivi_sun_direct
+                    else -> "그늘" to R.color.ivi_sun_shade
+                }
+                val dot = dp(4).toFloat(); val padL = dp(8).toFloat(); val padR = dp(9).toFloat(); val h = dp(20).toFloat()
+                val w = padL + dot * 2 + dp(5) + txt.measureText(state) + padR
+                val l = at.x - w / 2; val t = at.y - h / 2
+                pill.color = 0xF2FFFFFF.toInt(); pill.setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0x33000000)
+                c.drawRoundRect(l, t, l + w, t + h, h / 2, h / 2, pill)
+                pill.clearShadowLayer(); pill.color = color(tint)
+                c.drawCircle(l + padL + dot, at.y, dot, pill)
+                c.drawText(state, l + padL + dot * 2 + dp(5), at.y + txt.textSize * 0.36f, txt)
+            }
+        }
+
         private fun drawSeatChips(c: Canvas, vp: FloatArray) {
             class Item(val who: String, val state: String, val tint: Int, val occupied: Boolean)
             val items = ArrayList<Item>()
@@ -690,7 +721,8 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
                 items += Item(seat.label, state, color(tint), occupied)
             }
             if (items.isEmpty()) return
-            if (legendOutside) {
+            if (legendOutside) { drawSeatPills(c, vp); return }
+            if (false) {
                 // 범례는 창 밖(메인 화면이 탑승자 창 아래)에 그린다
                 val list = items.map { Triple(it.who, it.state, it.tint) }
                 if (list != lastLegend) { lastLegend = list; post { onLegend?.invoke(list) } }
