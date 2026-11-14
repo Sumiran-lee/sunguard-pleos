@@ -688,7 +688,9 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
                 if (!occupied) continue
                 val centre = (seatCentres[seat] ?: continue).let { it + com.example.hyundai_sun.cabin.Vec3(0.0, 0.0, scene.vehicle.cabinLift) }
                 // 좌석 방석 위 점 → 짧은 선 → 창 가장자리 쪽 알약 (실내·좌석 탭의 핀처럼, 얼굴을 가리지 않게)
-                val at = project(vp, centre.x - 0.12, centre.y, 0.62) ?: continue
+                // 뒷자리는 앞좌석에 가려지니 등받이 위쪽(바깥 창 쪽)에 점을 찍고 알약도 그 높이로 (앞좌석 사람을 가리지 않게)
+                val rear = seat == Seat.REAR_LEFT || seat == Seat.REAR_RIGHT || seat == Seat.REAR_CENTER
+                val at = (if (rear) project(vp, centre.x + 0.05, centre.y * 1.25, 1.18) else project(vp, centre.x - 0.12, centre.y, 0.62)) ?: continue
                 val exposure = scene.cabin?.seats?.get(seat)?.exposure
                 val (state, tint) = when {
                     exposure == SunExposure.GLARE -> "눈부심" to R.color.ivi_sun_glare

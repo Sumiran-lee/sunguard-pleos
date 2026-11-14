@@ -452,7 +452,7 @@ class MainActivity : AppCompatActivity() {
         styleOccupant()
         // 경로 지도: 탭 줄과 같은 모양 (연회색 알약 안, 켜면 흰 알약)
         mapButton = TextView(this).apply {
-            text = "경로 지도"; textSize = 15f
+            text = "경로 지도"; textSize = 14f
             gravity = android.view.Gravity.CENTER
             setPadding(dp(16f).toInt(), 0, dp(18f).toInt(), 0)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_map_outline, 0, 0, 0)
@@ -464,8 +464,7 @@ class MainActivity : AppCompatActivity() {
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt())
             clipToPadding = false; clipChildren = false
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFEEF0F3.toInt()); cornerRadius = dp(30f) }
-            addView(mapButton, LinearLayout.LayoutParams(-2, dp(38f).toInt()))
+            addView(mapButton, LinearLayout.LayoutParams(-2, dp(36f).toInt()))
         }
         styleMap()
         stage.addView(topActions)
@@ -515,11 +514,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun styleMap() {
+        // 깔끔한 알약: 꺼짐 = 흰 바탕 + 옅은 테두리, 켜짐 = 검은 알약 "지도 닫기"
         val on = mapBig
-        mapButton.background = if (on) android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(24f) } else null
-        mapButton.elevation = if (on) dp(2f) else 0f
-        mapButton.setTextColor(color(if (on) R.color.ivi_text_primary else R.color.ivi_text_secondary))
-        mapButton.typeface = android.graphics.Typeface.create("sans-serif-medium", if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        mapButton.text = if (on) "지도 닫기" else "경로 지도"
+        mapButton.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(18f)
+            if (on) setColor(0xFF1C1E22.toInt()) else { setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFDDE0E5.toInt()) }
+        }
+        val ink = if (on) 0xFFFFFFFF.toInt() else color(R.color.ivi_text_primary)
+        mapButton.setTextColor(ink)
+        mapButton.compoundDrawablesRelative[0]?.mutate()?.setTint(ink)
+        mapButton.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
 
     /** '탑승자 햇빛' 창 켜기/끄기. 켜면 큰 화면은 외관으로 돌아간다. */
@@ -563,7 +568,7 @@ class MainActivity : AppCompatActivity() {
             render()
         }
         routeMap.onRouteSelected = { selectRoute(it) }
-        routeMap.onZoomIn = { setMap3d(true) }
+        routeMap.onZoomIn = null  // 3D 확대 없이 2D 지도만
         map3d.onExit = { setMap3d(false) }
         map3d.onScrub = { meters ->
             val length = summaries.getOrNull(routeIndex)?.route?.lengthM ?: 1.0
@@ -1205,7 +1210,7 @@ class MainActivity : AppCompatActivity() {
         // 지도는 '경로 지도'를 눌렀을 때만, 차 칸 자리에 크게
         place(cabinCard, innerL, cabinTop, innerW, cabinBottom - cabinTop)
         cabinCard.elevation = z
-        place(mapCard, innerL, cabinTop + barH, innerW, cabinBottom - cabinTop - barH)
+        place(mapCard, innerL, cabinTop, innerW, cabinBottom - cabinTop)  // 탭 줄까지 덮는다
         mapCard.elevation = z + dp(4f)
         mapCard.visibility = if (mapBig) View.VISIBLE else View.GONE
         // 탑승자 창: 좌석 부분만 잘라서 (정사각형에 가깝게), 차 칸 세로 가운데에. 좌석 상태는 창 안 좌석 위에
@@ -1220,17 +1225,18 @@ class MainActivity : AppCompatActivity() {
         insetCard.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         showInset(insetVisible, animate)
         topActions.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        place(topActions, innerL + innerW - pad - topActions.measuredWidth, cabinTop + dp(2f).toInt(), topActions.measuredWidth, topActions.measuredHeight)  // 탭 줄과 같은 높이
+        // 경로 지도 버튼: 브리핑 줄 오른쪽 끝
+        place(topActions, innerL + innerW - topActions.measuredWidth, briefTop + (briefH - topActions.measuredHeight) / 2, topActions.measuredWidth, topActions.measuredHeight)
         topActions.elevation = z + dp(6f)
         styleMap()
-        place(briefRow, innerL + dp(10f).toInt(), briefTop, rowsW - dp(10f).toInt(), briefH)
+        place(briefRow, innerL + dp(10f).toInt(), briefTop, rowsW - dp(10f).toInt() - topActions.measuredWidth - dp(8f).toInt(), briefH)
         place(briefDivider, innerL, dividerTop, rowsW, dp(1f).toInt())
         place(playCard, innerL + dp(4f).toInt(), playTop, rowsW - dp(4f).toInt(), playH)
         departurePanel.elevation = z + dp(16f)  // 펼친 시트는 카드·지도 위로
 
         routeMap.interactive = mapBig
         fadeTo(mapLegend, mapBig)
-        fadeTo(map3dButton, mapBig)
+        map3dButton.visibility = View.GONE
         if (!mapBig) setMap3d(false)
         swapButton.contentDescription = if (mapBig) "시뮬레이션 크게 보기" else "지도 크게 보기"
         updateCabinSafeArea()
