@@ -293,6 +293,7 @@ class DrivingActivity : AppCompatActivity() {
         scene.worldTunnels = roadside?.map?.mountain == true || route.id.startsWith("demo_")  // 시연 경로도 실제 3D 산 터널
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
+        navigationCar.renderScale = 0.6f  // 큰 화면 3D 를 조금 작게 그려 GPU 부담을 줄인다 (끊김)
         navigationCar.smoothMotion = true
         navigationCar.lens = false // 주행 장면이 해를 따로 그린다: 차 그림 위에 두 번째 해를 얹지 않는다
         navigationCar.onRenderError = { scene.showVehicle = true; scene.overlayOnly = false; scene.invalidate() }
@@ -737,6 +738,7 @@ class DrivingActivity : AppCompatActivity() {
         visualClockMs = resumeClockMs
         visualPaused = false
         visualMode = VehicleModeView(this, ::closeVisualMode) { visualPaused = !visualPaused }.also { view ->
+            view.renderer.renderScale = 0.65f  // 실내 3D 도 조금 작게 그려 끊김을 줄인다
             val pad = dp(12)
             ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())

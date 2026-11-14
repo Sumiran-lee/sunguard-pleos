@@ -209,12 +209,23 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, w: Int, h: Int) {
         presented = false
-        renderThread = RenderThread(surface, w, h).also { it.start() }
+        val (bw, bh) = buffer(w, h)
+        surface.setDefaultBufferSize(bw, bh)
+        renderThread = RenderThread(surface, bw, bh).also { it.start() }
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, w: Int, h: Int) {
-        renderThread?.resize(w, h)
+        val (bw, bh) = buffer(w, h)
+        renderThread?.resize(bw, bh)
     }
+
+    /**
+     * 그리는 버퍼 크기 = 화면 크기 × [renderScale]. 큰 태블릿(2560×1600)에서 3D 장면을 원래 크기로 그리면
+     * GPU 가 모자라 화면 전체가 끊겼다. 조금 작게 그려 늘려 보여도 눈으로는 거의 차이가 없다.
+     */
+    var renderScale = 1f
+        set(value) { field = value; if (width > 0 && height > 0) onSizeChanged(width, height, width, height) }
+    private fun buffer(w: Int, h: Int) = (w * renderScale).toInt().coerceAtLeast(1) to (h * renderScale).toInt().coerceAtLeast(1)
 
     /**
      * 뷰 크기가 바뀌면 그릴 버퍼 크기도 맞춘다. 처음 만들어진 크기(예: 배치 전 큰 크기) 그대로 남으면
@@ -223,8 +234,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0) {
-            surfaceTexture?.setDefaultBufferSize(w, h)
-            renderThread?.resize(w, h)
+            val (bw, bh) = buffer(w, h)
+            surfaceTexture?.setDefaultBufferSize(bw, bh)
+            renderThread?.resize(bw, bh)
         }
     }
 
@@ -333,8 +345,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         val fh = if (EGL14.eglQuerySurface(display, window, EGL14.EGL_HEIGHT, sz, 0) && sz[0] > 0) sz[0] else height.coerceAtLeast(1)
                         if (scene.vehicle != current) continue  // 새 차가 준비될 때까지 마지막 화면(지금 차)을 그대로 둔다
                         val shown = scene
-                        val override = viewCamera?.let { CameraRig.viewProjection(shown.copy(camera = it), fw, fh, inset) }
-                        noteWorldShown(renderer.draw(shown, fw, fh, backdrop, inset, camera = override, lens = lens, city = city, world = world, sunDisc = sunDisc, hidden = hiddenParts))
+                        val k = renderScale
+                        val ins = if (k == 1f) inset else inset.let { Inset(it.left * k, it.top * k, it.right * k, it.bottom * k) }
+                        val override = viewCamera?.let { CameraRig.viewProjection(shown.copy(camera = it), fw, fh, ins) }
+                        noteWorldShown(renderer.draw(shown, fw, fh, backdrop, ins, camera = override, lens = lens, city = city, world = world, sunDisc = sunDisc, hidden = hiddenParts))
                         // 루프·블라인드가 움직이는 중이거나 차가 달리는 중이면 다음 프레임도 그린다 (위치 사이를 메워 매끄럽게)
                         if (renderer.shadesMoving || renderer.animating || moving) synchronized(lock) { dirty = true }
                         // 버퍼 크기 변경은 화면을 한 번 넘긴(swap) 뒤에 적용된다: 아직 예전 크기로 그렸으면 한 번 더 그린다
