@@ -80,9 +80,11 @@ class SegmentedTabs @JvmOverloads constructor(
             item.background = when {
                 !isSelected -> null
                 dark -> GradientDrawable().apply { setColor(ContextCompat.getColor(context, R.color.ivi_text_primary)); cornerRadius = if (pill) dp(24f) else dp(11f) }
+                pill -> GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(24f) }  // 흰 알약이 살짝 떠 있다 (iOS 세그먼트)
                 else -> rounded(R.color.ivi_background, dp(11f))
             }
-            item.elevation = if (isSelected && !pill) dp(2f) else 0f
+            item.elevation = if (isSelected && (!pill || !dark)) dp(2f) else 0f
+            if (pill && !dark) item.typeface = android.graphics.Typeface.create("sans-serif-medium", if (isSelected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
     }
 

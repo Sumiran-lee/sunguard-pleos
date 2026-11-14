@@ -52,8 +52,8 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     private var interiorView = false
     /** 시점 탭: 글자만, 고른 탭은 진하게 + 짧은 밑줄. */
     private val tabBar = SegmentedTabs(context).apply {
-        fitted = false; dark = true
-        setItems(listOf("외관", "실내", "좌석"), dp(40), 15f * resources.displayMetrics.scaledDensity)
+        fitted = false; dark = false
+        setItems(listOf("외관", "실내", "좌석"), dp(38), 15f * resources.displayMetrics.scaledDensity)
         pill = true
         onSelected = {
             interiorView = false
@@ -63,8 +63,9 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     }
     /** 탭 바탕: 연회색 알약 (차량 시각 모드 아래 독과 같은 모양). */
     private val tabs = LinearLayout(context).apply {
-        setPadding(dp(5), dp(5), dp(5), dp(5))
-        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF1F2F5.toInt()); cornerRadius = dp(30).toFloat() }
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        clipToPadding = false; clipChildren = false
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFEEF0F3.toInt()); cornerRadius = dp(30).toFloat() }
         addView(tabBar)
     }
 

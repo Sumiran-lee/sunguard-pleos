@@ -202,6 +202,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var occupantSwitch: TextView
     private lateinit var mapButton: TextView
     private var insetOn = true
+    private var animateSafeNext = false
+    private var safeAnim: android.animation.ValueAnimator? = null
     private lateinit var briefRow: View
     private lateinit var briefDivider: View
     private lateinit var briefTitle: TextView
@@ -321,12 +323,26 @@ class MainActivity : AppCompatActivity() {
         // 차는 카드보다 작게: 둘레의 지면 원·해·해를 가린 산·건물이 차에 가리지 않고 보이게
         val side = cabinCard.layoutParams.width * 0.13f
         val insetRight = if (insetOn && !mapBig) cabinCard.layoutParams.width * 0.30f + dp(14f) else side
-        cabinView.safeArea = com.example.hyundai_sun.model3d.Inset(
+        val target = com.example.hyundai_sun.model3d.Inset(
             left = if (insetOn && !mapBig) side * 0.4f else side,
             top = maxOf(infoBottom + dp(4f), cabinCard.layoutParams.height * 0.24f) + dp(10f),
             right = insetRight,
             bottom = dp(30f),
         )
+        if (animateSafeNext) {
+            animateSafeNext = false
+            val from = cabinView.safeArea
+            safeAnim?.cancel()
+            safeAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 420; interpolator = EASE
+                addUpdateListener { va ->
+                    val t = va.animatedValue as Float
+                    fun l(a: Float, b: Float) = a + (b - a) * t
+                    cabinView.safeArea = com.example.hyundai_sun.model3d.Inset(l(from.left, target.left), l(from.top, target.top), l(from.right, target.right), l(from.bottom, target.bottom))
+                }
+                start()
+            }
+        } else if (safeAnim?.isRunning != true) cabinView.safeArea = target
     }
 
     private fun loadTrips(): List<Trip> {
@@ -447,6 +463,23 @@ class MainActivity : AppCompatActivity() {
         stage.addView(topActions)
     }
 
+    private fun showInset(show: Boolean, animate: Boolean) {
+        val slide = dp(48f)
+        insetCard.animate().cancel()
+        if (!animate) {
+            insetCard.visibility = if (show) View.VISIBLE else View.GONE
+            insetCard.alpha = 1f; insetCard.translationX = 0f
+            return
+        }
+        if (show) {
+            if (insetCard.visibility != View.VISIBLE) { insetCard.alpha = 0f; insetCard.translationX = slide; insetCard.visibility = View.VISIBLE }
+            insetCard.animate().alpha(1f).translationX(0f).setDuration(380).setInterpolator(EASE).start()
+        } else if (insetCard.visibility == View.VISIBLE) {
+            insetCard.animate().alpha(0f).translationX(slide).setDuration(300).setInterpolator(EASE)
+                .withEndAction { insetCard.visibility = View.GONE; insetCard.alpha = 1f; insetCard.translationX = 0f }.start()
+        }
+    }
+
     private fun styleOccupant() {
         val on = insetOn
         occupantSwitch.background = android.graphics.drawable.GradientDrawable().apply {
@@ -460,6 +493,7 @@ class MainActivity : AppCompatActivity() {
     /** '탑승자 햇빛' 창 켜기/끄기. 켜면 큰 화면은 외관으로 돌아간다. */
     private fun setInset(on: Boolean) {
         insetOn = on
+        animateSafeNext = true  // 왼쪽 차도 탑승자 창과 같이 부드럽게 옮겨 간다
         styleOccupant()
         if (on) cabinView.showInterior(false)
         layoutStage(animate = true)
@@ -1127,7 +1161,7 @@ class MainActivity : AppCompatActivity() {
         val insetVisible = insetOn && !mapBig
 
         if (animate) {
-            TransitionManager.beginDelayedTransition(stage, ChangeBounds().apply { duration = 420; interpolator = EASE })
+            TransitionManager.beginDelayedTransition(stage, ChangeBounds().apply { duration = 420; interpolator = EASE; excludeTarget(insetCard, true) })  // 탑승자 창은 따로 미끄러진다
         }
         place(heroCard, m, m, w - 2 * m, heroBottom - m)
         // 그림자는 elevation 으로: 큰 카드 위에 올린 것들은 카드보다 높아야 가려지지 않는다 (차 칸 자체는 그림자 없이)
@@ -1143,9 +1177,10 @@ class MainActivity : AppCompatActivity() {
         mapCard.elevation = z + dp(4f)
         mapCard.visibility = if (mapBig) View.VISIBLE else View.GONE
         place(insetCard, innerL + innerW - pad - insetW, cabinTop + barH, insetW, cabinBottom - cabinTop - barH - pad)
-        insetCard.elevation = z + dp(3f)
-        insetCard.outlineProvider = null
-        insetCard.visibility = if (insetVisible) View.VISIBLE else View.GONE
+        // 탑승자 창: 옅은 그림자로 차 화면과 구분, 켜고 끌 때 옆에서 부드럽게 미끄러져 나온다
+        insetCard.elevation = z + dp(10f)
+        insetCard.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        showInset(insetVisible, animate)
         topActions.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         place(topActions, innerL + innerW - pad - topActions.measuredWidth, cabinTop + (barH - topActions.measuredHeight) / 2, topActions.measuredWidth, topActions.measuredHeight)
         topActions.elevation = z + dp(6f)
