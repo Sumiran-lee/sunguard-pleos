@@ -660,6 +660,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 디버그: 차(에뮬레이터)에서 문장 하나를 Pleos TTS로 읽게 한다 (음성 녹음용)
+        //   adb shell am start -n com.example.hyundai_sun/.MainActivity --es debug_say "문장"
+        if (BuildConfig.DEBUG) intent.getStringExtra("debug_say")?.let {
+            if (intent.getBooleanExtra("media", false)) voice?.useMediaUsage()
+            voice?.speak(it)
+        }
+    }
+
     private fun startVehicleMode() {
         store = VehicleStore(DataSource.VEHICLE, VehicleState())
         // 태블릿 주행 화면의 음성 안내를 차 스피커(Pleos TTS)로 읽는다

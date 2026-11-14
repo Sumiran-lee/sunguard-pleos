@@ -32,9 +32,39 @@ class VoiceGuide(context: Context) {
         if (hasPleosSpeech()) startPleos() else startSystem()
     }
 
+    /** Pleos(현대차) 음성으로 미리 녹음해 둔 문장 (assets/voice). 차 밖(태블릿)에서는 이걸 먼저 튼다. */
+    private val clips: Map<String, String> by lazy {
+        runCatching {
+            app.assets.open("voice/index.tsv").bufferedReader().readLines()
+                .mapNotNull { line -> line.split(TAB).takeIf { it.size == 2 }?.let { it[1].trim() to it[0] } }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+    private var player: android.media.MediaPlayer? = null
+
+    private fun playClip(text: String): Boolean {
+        val file = clips[text.trim()] ?: return false
+        return runCatching {
+            player?.release()
+            val fd = app.assets.openFd("voice/$file")
+            player = android.media.MediaPlayer().apply {
+                setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+                fd.close()
+                setOnCompletionListener { it.release(); if (player === it) player = null }
+                prepare(); start()
+            }
+            true
+        }.onFailure { Log.w(TAG, "clip failed: $file", it) }.getOrDefault(false)
+    }
+
     fun speak(text: String) {
         if (!enabled) return
         Log.i(TAG, "speak: $text")
+        // 차 안이 아니면(Pleos TTS 없음) 녹음해 둔 현대차 음성을 튼다. 없는 문장만 기본 TTS로
+        if (!pleosReady && pleos == null && playClip(text)) return
+        if (!pleosReady && pleos == null && clips.isNotEmpty()) Log.w(TAG, "no recorded clip: $text")
         val p = pleos
         val s = system
         when {
@@ -45,8 +75,18 @@ class VoiceGuide(context: Context) {
         }
     }
 
+    /** 녹음용: Pleos TTS 를 미디어 소리로 내보낸다 (에뮬레이터는 미디어만 PC 스피커로 나온다). */
+    fun useMediaUsage() {
+        runCatching {
+            pleos?.setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        }.onFailure { Log.w(TAG, "setAudioAttributes failed", it) }
+    }
+
     fun release() {
         runCatching { pleos?.stop(); pleos?.release() }
+        player?.release(); player = null
         system?.shutdown()
         pleos = null
         system = null
@@ -102,6 +142,7 @@ class VoiceGuide(context: Context) {
 
     companion object {
         private const val TAG = "VoiceGuide"
+        private const val TAB = '\u0009'
         /** Pleos 음성 서비스(CAAS) 패키지. 차 이미지에만 있다. */
         private const val PLEOS_SPEECH_PACKAGE = "ai.pleos.playground.caas"
     }
