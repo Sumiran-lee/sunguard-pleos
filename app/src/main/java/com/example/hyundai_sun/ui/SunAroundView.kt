@@ -51,18 +51,5 @@ class SunAroundView @JvmOverloads constructor(context: Context, attrs: Attribute
         arc.shader = g
         c.drawArc(oval, (mid - 40).toFloat(), 80f, false, arc)
         arc.shader = null
-
-        // 해 아이콘: 호 바깥, 가는 선 (원 + 짧은 살 8개)
-        val out = 22 * d
-        var sx = cx + sin(a).toFloat() * (rx + out); var sy = cy - cos(a).toFloat() * (ry + out)
-        val m = 14 * d
-        sx = sx.coerceIn(m, width - m); sy = sy.coerceIn(m, height - m)
-        if (abs(sy - cy) > ry + out - 1) sy = sy.coerceIn(m, height - m)
-        icon.color = (0xFF shl 24) or rgb; icon.strokeWidth = 1.8f * d
-        c.drawCircle(sx, sy, 5.5f * d, icon)
-        for (k in 0 until 8) {
-            val t = Math.PI * k / 4
-            c.drawLine(sx + cos(t).toFloat() * 8.5f * d, sy + sin(t).toFloat() * 8.5f * d, sx + cos(t).toFloat() * 11.5f * d, sy + sin(t).toFloat() * 11.5f * d, icon)
-        }
     }
 }
