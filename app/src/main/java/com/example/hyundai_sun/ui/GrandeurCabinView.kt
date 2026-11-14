@@ -52,7 +52,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     private var interiorView = false
     /** 시점 탭: 글자만, 고른 탭은 진하게 + 짧은 밑줄. */
     private val tabBar = SegmentedTabs(context).apply {
-        fitted = false; dark = false
+        fitted = false; dark = false; sliding = true
         setItems(listOf("외관", "실내", "좌석"), dp(38), 15f * resources.displayMetrics.scaledDensity)
         pill = true
         onSelected = {
@@ -61,12 +61,30 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             update()
         }
     }
+    /** '탑승자' 켜기·끄기 칩 (탭 줄 안). 누르면 [onOccupant]. */
+    val occupantChip: TextView = TextView(context).apply {
+        text = "탑승자"; textSize = 15f; gravity = Gravity.CENTER
+        setPadding(dp(18), 0, dp(18), 0)
+        setOnClickListener { onOccupant?.invoke() }
+    }
+    var onOccupant: (() -> Unit)? = null
     /** 탭 바탕: 연회색 알약 (차량 시각 모드 아래 독과 같은 모양). */
     private val tabs = LinearLayout(context).apply {
         setPadding(dp(4), dp(4), dp(4), dp(4))
         clipToPadding = false; clipChildren = false
         background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFEEF0F3.toInt()); cornerRadius = dp(30).toFloat() }
+        gravity = Gravity.CENTER_VERTICAL
         addView(tabBar)
+        // 시점과 따로 켜고 끄는 '탑승자' (외관+탑승자, 실내+탑승자 모두 된다)
+        addView(View(context).apply { setBackgroundColor(0x1F000000) }, LinearLayout.LayoutParams(dp(1), dp(20)).apply { setMargins(dp(6), 0, dp(6), 0) })
+        addView(occupantChip, LinearLayout.LayoutParams(-2, dp(38)))
+    }
+    /** 탭과 같은 모양: 켜면 흰 알약이 떠 있고 굵은 검정 글씨. */
+    fun setOccupant(on: Boolean) {
+        occupantChip.background = if (on) android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(24).toFloat() } else null
+        occupantChip.elevation = if (on) dp(2).toFloat() else 0f
+        occupantChip.setTextColor(color(if (on) R.color.ivi_text_primary else R.color.ivi_text_secondary))
+        occupantChip.typeface = Typeface.create("sans-serif-medium", if (on) Typeface.BOLD else Typeface.NORMAL)
     }
 
     /** '탑승자 햇빛' 작은 창으로 쓴다: 지붕 없는 실내를 앞유리 쪽에서, 탭·상태 줄 없이. */

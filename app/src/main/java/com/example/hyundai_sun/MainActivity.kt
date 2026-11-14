@@ -432,34 +432,28 @@ class MainActivity : AppCompatActivity() {
             addView(insetView, FrameLayout.LayoutParams(-1, -1))
         }
         stage.addView(insetCard)
-        // 탑승자 보기: '경로 지도'와 같은 모양의 알약 버튼. 켜면 검은 알약
-        occupantSwitch = TextView(this).apply {
-            text = "탑승자"; textSize = 15f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(18f).toInt(), 0, dp(18f).toInt(), 0)
-            applyPressEffect()
-            setOnClickListener { setInset(!insetOn) }
-        }
+        // 탑승자: 외관·실내·좌석 탭 줄 안의 칩 (시점과 따로 켜고 끈다)
+        occupantSwitch = cabinView.occupantChip
+        cabinView.onOccupant = { setInset(!insetOn) }
         styleOccupant()
+        // 경로 지도: 탭 줄과 같은 모양 (연회색 알약 안, 켜면 흰 알약)
         mapButton = TextView(this).apply {
             text = "경로 지도"; textSize = 15f
-            setTextColor(color(R.color.ivi_text_primary))
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = android.view.Gravity.CENTER
-            setPadding(dp(16f).toInt(), 0, dp(16f).toInt(), 0)
-            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20f); setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFDADDE3.toInt()) }
+            setPadding(dp(16f).toInt(), 0, dp(18f).toInt(), 0)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_map_outline, 0, 0, 0)
             compoundDrawablePadding = dp(8f).toInt()
-            applyPressEffect()
             setOnClickListener { setMapBig(!mapBig) }
         }
         topActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(occupantSwitch, LinearLayout.LayoutParams(-2, dp(40f).toInt()).apply { marginEnd = dp(10f).toInt() })
-            addView(mapButton, LinearLayout.LayoutParams(-2, dp(40f).toInt()))
+            setPadding(dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt())
+            clipToPadding = false; clipChildren = false
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFEEF0F3.toInt()); cornerRadius = dp(30f) }
+            addView(mapButton, LinearLayout.LayoutParams(-2, dp(38f).toInt()))
         }
+        styleMap()
         stage.addView(topActions)
     }
 
@@ -481,13 +475,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun styleOccupant() {
-        val on = insetOn
-        occupantSwitch.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = dp(20f)
-            if (on) setColor(0xFF1C1E22.toInt()) else { setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFDADDE3.toInt()) }
-        }
-        occupantSwitch.setTextColor(if (on) 0xFFFFFFFF.toInt() else color(R.color.ivi_text_primary))
-        occupantSwitch.contentDescription = if (on) "탑승자 보기 끄기" else "탑승자 보기 켜기"
+        cabinView.setOccupant(insetOn)
+        occupantSwitch.contentDescription = if (insetOn) "탑승자 보기 끄기" else "탑승자 보기 켜기"
+    }
+
+    private fun styleMap() {
+        val on = mapBig
+        mapButton.background = if (on) android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(24f) } else null
+        mapButton.elevation = if (on) dp(2f) else 0f
+        mapButton.setTextColor(color(if (on) R.color.ivi_text_primary else R.color.ivi_text_secondary))
+        mapButton.typeface = android.graphics.Typeface.create("sans-serif-medium", if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
     }
 
     /** '탑승자 햇빛' 창 켜기/끄기. 켜면 큰 화면은 외관으로 돌아간다. */
@@ -1184,7 +1181,7 @@ class MainActivity : AppCompatActivity() {
         topActions.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         place(topActions, innerL + innerW - pad - topActions.measuredWidth, cabinTop + (barH - topActions.measuredHeight) / 2, topActions.measuredWidth, topActions.measuredHeight)
         topActions.elevation = z + dp(6f)
-        mapButton.setTextColor(color(if (mapBig) R.color.ivi_accent else R.color.ivi_text_primary))
+        styleMap()
         place(briefRow, innerL + dp(10f).toInt(), briefTop, rowsW - dp(10f).toInt(), briefH)
         place(briefDivider, innerL, dividerTop, rowsW, dp(1f).toInt())
         place(playCard, innerL + dp(4f).toInt(), playTop, rowsW - dp(4f).toInt(), playH)
