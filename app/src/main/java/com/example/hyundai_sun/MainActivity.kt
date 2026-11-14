@@ -424,7 +424,15 @@ class MainActivity : AppCompatActivity() {
 
     /** 오른쪽 '탑승자 햇빛' 창과 오른쪽 위 버튼(탑승자 켜기·끄기, 경로 지도). */
     private fun buildInsetAndActions() {
-        insetView = com.example.hyundai_sun.ui.GrandeurCabinView(this).apply { useAsInset() }
+        insetView = com.example.hyundai_sun.ui.GrandeurCabinView(this).apply {
+            legendOutside = true
+            useAsInset()
+            zoomInterior(1.4f)  // 좌석만 꽉 차게 (보닛 쪽은 잘라 낸다)
+            onLegend = { items -> showInsetLegend(items) }
+        }
+        // 탑승자 범례: 좌석 그림(잘라 낸 탑승자 창) 아래에 따로
+        insetLegend = com.example.hyundai_sun.ui.FlowLayout(this).apply { gapX = dp(6f).toInt(); gapY = dp(6f).toInt() }
+        stage.addView(insetLegend)
         insetCard = FrameLayout(this).apply {
             background = rounded(0xFFFFFFFF.toInt(), dp(18f))
             clipToOutline = true
@@ -471,6 +479,27 @@ class MainActivity : AppCompatActivity() {
         } else if (insetCard.visibility == View.VISIBLE) {
             insetCard.animate().alpha(0f).translationX(slide).setDuration(300).setInterpolator(EASE)
                 .withEndAction { insetCard.visibility = View.GONE; insetCard.alpha = 1f; insetCard.translationX = 0f }.start()
+        }
+    }
+
+    private lateinit var insetLegend: com.example.hyundai_sun.ui.FlowLayout
+
+    /** 탑승자 창 아래 좌석 범례: 점 + 좌석 + 상태 알약. */
+    private fun showInsetLegend(items: List<Triple<String, String, Int>>) {
+        insetLegend.removeAllViews()
+        for ((who, state, tint) in items) {
+            insetLegend.addView(TextView(this).apply {
+                textSize = 13f
+                setPadding(dp(10f).toInt(), dp(5f).toInt(), dp(12f).toInt(), dp(5f).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14f); setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFE3E6EA.toInt()) }
+                val line = android.text.SpannableStringBuilder("●  $who  ")
+                line.setSpan(android.text.style.ForegroundColorSpan(tint), 0, 1, 33)
+                line.setSpan(android.text.style.ForegroundColorSpan(color(R.color.ivi_text_secondary)), 3, line.length, 33)
+                val st = line.length; line.append(state)
+                line.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, line.length, 33)
+                line.setSpan(android.text.style.ForegroundColorSpan(color(R.color.ivi_text_primary)), st, line.length, 33)
+                text = line
+            })
         }
     }
 
@@ -1173,13 +1202,18 @@ class MainActivity : AppCompatActivity() {
         place(mapCard, innerL, cabinTop + barH, innerW, cabinBottom - cabinTop - barH)
         mapCard.elevation = z + dp(4f)
         mapCard.visibility = if (mapBig) View.VISIBLE else View.GONE
-        place(insetCard, innerL + innerW - pad - insetW, cabinTop + barH, insetW, cabinBottom - cabinTop - barH - pad)
+        // 탑승자 창: 좌석 부분만 잘라서 (정사각형에 가깝게), 범례는 그 아래
+        val insetH = minOf((insetW * 0.92f).toInt(), cabinBottom - cabinTop - barH - pad - dp(80f).toInt())
+        place(insetCard, innerL + innerW - pad - insetW, cabinTop + barH, insetW, insetH)
+        place(insetLegend, innerL + innerW - pad - insetW, cabinTop + barH + insetH + dp(12f).toInt(), insetW, dp(80f).toInt())
+        insetLegend.elevation = z + dp(3f)
+        insetLegend.visibility = if (insetVisible) View.VISIBLE else View.GONE
         // 탑승자 창: 옅은 그림자로 차 화면과 구분, 켜고 끌 때 옆에서 부드럽게 미끄러져 나온다
         insetCard.elevation = z + dp(10f)
         insetCard.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
         showInset(insetVisible, animate)
         topActions.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        place(topActions, innerL + innerW - pad - topActions.measuredWidth, cabinTop + (barH - topActions.measuredHeight) / 2, topActions.measuredWidth, topActions.measuredHeight)
+        place(topActions, innerL + innerW - pad - topActions.measuredWidth, cabinTop + dp(2f).toInt(), topActions.measuredWidth, topActions.measuredHeight)  // 탭 줄과 같은 높이
         topActions.elevation = z + dp(6f)
         styleMap()
         place(briefRow, innerL + dp(10f).toInt(), briefTop, rowsW - dp(10f).toInt(), briefH)

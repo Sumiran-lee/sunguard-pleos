@@ -105,6 +105,10 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
 
     /** '탑승자 햇빛' 작은 창으로 쓴다: 지붕 없는 실내를 앞유리 쪽에서, 탭·상태 줄 없이. */
     private var inset = false
+    /** 좌석 범례를 창 밖에 그린다: [onLegend] 로 (좌석, 상태, 색) 목록을 넘긴다. */
+    var legendOutside = false
+    var onLegend: ((List<Triple<String, String, Int>>) -> Unit)? = null
+    private var lastLegend: List<Triple<String, String, Int>>? = null
     /** 좌석 글자 칩("운전자 앞유리 햇빛" 등). 주행 화면에서는 끈다. */
     var showSeatChips = true
     /** 해가 화면 밖에 있어도 어느 쪽에서 오는지 가장자리에 해를 그린다 (주행 화면). */
@@ -212,7 +216,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
 
     /** 좌석 라벨을 차 바깥 오른쪽에 둘 자리(실내 절개 시점, 빈 곳이 넉넉할 때만). 탑뷰는 좌우에 이미 자리가 있다. */
     private val frame: Inset get() =
-        if (interiorView) Inset(top = if (inset) 0f else dp(48).toFloat(), bottom = if (inset) dp(64).toFloat() else 0f) else if (scene.cutaway && scene.camera != Camera.TOP && !compact && width - safeArea.left - safeArea.right > dp(560))
+        if (interiorView) Inset(top = if (inset) 0f else dp(48).toFloat(), bottom = if (inset && !legendOutside) dp(64).toFloat() else 0f) else if (scene.cutaway && scene.camera != Camera.TOP && !compact && width - safeArea.left - safeArea.right > dp(560))
             safeArea.copy(right = safeArea.right + dp(128)) else safeArea
 
     init {
@@ -229,11 +233,11 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         addView(renderer, LayoutParams(-1, -1))
         addView(pushSnap, LayoutParams(-1, -1))
         addView(overlay, LayoutParams(-1, -1))
-        addView(tabs, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(20), dp(12), 0, 0) })
+        addView(tabs, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(20), dp(2), 0, 0) })
         controls.addView(protect, LinearLayout.LayoutParams(-2, dp(44)))
         controls.addView(care, LinearLayout.LayoutParams(-2, -2))
         addView(controls, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(14), 0, dp(14), dp(14)) })
-        addView(status, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(20), dp(62), 0, 0) })
+        addView(status, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(20), dp(66), 0, 0) })
         addView(renderStatus, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(72) })
         renderer.onFirstFrame = { renderStatus.visibility = GONE; overlay.invalidate() }
         renderer.onRenderError = {
@@ -686,6 +690,12 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
                 items += Item(seat.label, state, color(tint), occupied)
             }
             if (items.isEmpty()) return
+            if (legendOutside) {
+                // 범례는 창 밖(메인 화면이 탑승자 창 아래)에 그린다
+                val list = items.map { Triple(it.who, it.state, it.tint) }
+                if (list != lastLegend) { lastLegend = list; post { onLegend?.invoke(list) } }
+                return
+            }
             // 범례: 둥근 창 아래 가운데 한 줄 (흰 알약 하나)
             p.textSize = dp(if (inset) 11 else 13).toFloat()
             val gapItem = dp(if (inset) 10 else 18).toFloat(); val dot = dp(4).toFloat(); val pad = dp(if (inset) 10 else 16).toFloat(); val h = dp(if (inset) 26 else 34).toFloat()
