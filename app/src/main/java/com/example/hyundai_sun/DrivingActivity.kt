@@ -538,8 +538,7 @@ class DrivingActivity : AppCompatActivity() {
             val e = s.moment.cabin.seats[seat]?.exposure
             seatLegend.addView(legendRow(name, seatState(e, s.moment.cabin.seats[seat]?.window), CabinTopView.seatColor(e)))
         }
-        seatLegend.addView(text(if (shade.roofOpaque.isEmpty()) "비전 루프 투명" else "비전 루프 ${shade.roofOpaque.size}칸 가림",
-            R.dimen.drive_body, R.color.ivi_text_secondary).apply { setPadding(0, dp(10), 0, 0) })
+        // 비전 루프 상태는 루프 그림 아래 글("모두 투명" 등)과 겹쳐서 여기에는 쓰지 않는다
 
         // 앞으로 20분
         aheadBar.bind(s.spans)
