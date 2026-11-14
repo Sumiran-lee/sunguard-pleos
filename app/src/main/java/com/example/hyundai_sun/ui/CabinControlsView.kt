@@ -83,7 +83,7 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
     fun switchRow(title: String, switch: View, index: Int = -1) {
         val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         row.addView(text(title, 15f, IconButton.INK, medium = true), LayoutParams(0, -2, 1f))
-        row.addView(switch, LayoutParams(-2, dp(44)))
+        row.addView(switch, LayoutParams(-2, dp(44)).apply { marginEnd = -dp(12) })  // 토글을 시트 오른쪽 끝 쪽으로
         addView(row, index, LayoutParams(-1, dp(48)))
     }
 
