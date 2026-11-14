@@ -383,11 +383,6 @@ class MainActivity : AppCompatActivity() {
         map3dButton = findViewById(R.id.map3dButton)
         mapLegend = findViewById(R.id.mapLegend)
         // 지도 범례(원활·서행·…)는 지도를 펼쳤을 때 브리핑 줄 자리에 띄운다
-        // 범례 글만 떼어 오고, 지도 위 범례 판('출발 전' 단락 포함)은 쓰지 않는다
-        (legendText.parent as? ViewGroup)?.removeView(legendText)
-        legendText.textSize = 13f
-        stage.addView(legendText, FrameLayout.LayoutParams(-2, -2))
-        mapLegend.visibility = View.GONE
         swapButton = findViewById(R.id.swapButton)
         playCard = findViewById(R.id.playCard)
         heroCard = findViewById(R.id.heroCard)
@@ -1242,12 +1237,8 @@ class MainActivity : AppCompatActivity() {
         departurePanel.elevation = z + dp(16f)  // 펼친 시트는 카드·지도 위로
 
         routeMap.interactive = mapBig
-        mapLegend.visibility = View.GONE
-        fadeTo(legendText, mapBig)
+        fadeTo(mapLegend, mapBig)  // 범례(원활·서행·…)는 지도 위 왼쪽 위 원래 자리
         fadeTo(briefRow, !mapBig)  // 지도를 펼치면 '출발 전 …' 대신 범례만
-        legendText.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        place(legendText, innerL + dp(10f).toInt(), briefTop + (briefH - legendText.measuredHeight) / 2, legendText.measuredWidth, legendText.measuredHeight)
-        legendText.elevation = z + dp(6f)
         map3dButton.visibility = View.GONE
         if (!mapBig) setMap3d(false)
         swapButton.contentDescription = if (mapBig) "시뮬레이션 크게 보기" else "지도 크게 보기"
@@ -1306,7 +1297,7 @@ class MainActivity : AppCompatActivity() {
             it.visibility = if (advice.briefing == null) View.GONE else View.VISIBLE
         }
         val empty = tips.isEmpty() && advice.briefing == null
-        mapTips.visibility = if (empty) View.GONE else View.VISIBLE
+        mapTips.visibility = View.GONE  // 지도 위에는 범례만 ('출발 전' 단락 없이)
         // 시안: 할 일은 차 아래 브리핑 줄 하나로 (차 위 칩·요약 줄은 쓰지 않는다)
         cabinTips.visibility = View.GONE
         cabinBrief.visibility = View.GONE
