@@ -664,9 +664,47 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         // 디버그: 차(에뮬레이터)에서 문장 하나를 Pleos TTS로 읽게 한다 (음성 녹음용)
         //   adb shell am start -n com.example.hyundai_sun/.MainActivity --es debug_say "문장"
+        // 디버그: 이 기기 TTS 의 한국어 목소리마다 같은 문장을 파일로 만든다 (files/tts_samples/*.wav)
+        if (BuildConfig.DEBUG) intent.getStringExtra("debug_tts_samples")?.let { text -> ttsSamples(text) }
+        // 디버그: files/tts_batch.tsv (파일이름<TAB>문장) 의 모든 문장을 한 목소리로 파일로 만든다 → files/tts_batch/
+        if (BuildConfig.DEBUG) intent.getStringExtra("debug_tts_batch")?.let { voiceName -> ttsBatch(voiceName) }
         if (BuildConfig.DEBUG) intent.getStringExtra("debug_say")?.let {
+            if (voice == null) voice = VoiceGuide(this)  // 태블릿: 녹음한 현대차 음성 확인용
             if (intent.getBooleanExtra("media", false)) voice?.useMediaUsage()
             voice?.speak(it)
+        }
+    }
+
+    private var sampleTts: android.speech.tts.TextToSpeech? = null
+    private fun ttsBatch(voiceName: String) {
+        val base = getExternalFilesDir(null)
+        val rows = java.io.File(base, "tts_batch.tsv").readLines().mapNotNull { l -> l.split('\u0009').takeIf { it.size == 2 } }
+        val dir = java.io.File(base, "tts_batch").apply { deleteRecursively(); mkdirs() }
+        sampleTts = android.speech.tts.TextToSpeech(this) { status ->
+            val t = sampleTts ?: return@TextToSpeech
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) return@TextToSpeech
+            t.voices.orEmpty().firstOrNull { it.name == voiceName }?.let { t.voice = it }
+            t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { Log.i("TtsBatch", "done $id") }
+                @Deprecated("old") override fun onError(id: String?) { Log.w("TtsBatch", "error $id") }
+            })
+            rows.forEach { (name, text) -> t.synthesizeToFile(text, null, java.io.File(dir, name), name) }
+            Log.i("TtsBatch", "queued ${rows.size} voice=${t.voice?.name}")
+        }
+    }
+
+    private fun ttsSamples(text: String) {
+        val dir = java.io.File(getExternalFilesDir(null), "tts_samples").apply { deleteRecursively(); mkdirs() }
+        sampleTts = android.speech.tts.TextToSpeech(this) { status ->
+            val t = sampleTts ?: return@TextToSpeech
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) return@TextToSpeech
+            val voices = t.voices.orEmpty().filter { it.locale.language == "ko" }.sortedBy { it.name }
+            Log.i("TtsSamples", "voices: " + voices.joinToString { it.name })
+            voices.forEach { v ->
+                t.voice = v
+                t.synthesizeToFile(text, null, java.io.File(dir, v.name + ".wav"), v.name)
+            }
         }
     }
 
