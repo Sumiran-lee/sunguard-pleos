@@ -66,7 +66,12 @@ class MeshBuilder {
 
     private val sinks = LinkedHashMap<String, Sink>()
 
-    fun tri(tag: Tag, a: Vec3, b: Vec3, c: Vec3, na: Vec3, nb: Vec3, nc: Vec3, uv: FloatArray? = null) {
+    /** 꼭짓점 옮기기(평행 이동·균일 확대만: 법선은 그대로 둔다). 다른 차에 같은 부품을 옮겨 쓸 때. */
+    var warp: ((Vec3) -> Vec3)? = null
+
+    fun tri(tag: Tag, a0: Vec3, b0: Vec3, c0: Vec3, na: Vec3, nb: Vec3, nc: Vec3, uv: FloatArray? = null) {
+        val w = warp
+        val a = w?.invoke(a0) ?: a0; val b = w?.invoke(b0) ?: b0; val c = w?.invoke(c0) ?: c0
         if ((b - a).cross(c - a).length() < 1e-11) return // 넓이 없는 삼각형
         val sink = sinks.getOrPut(tag.name) { Sink(tag.material) }
         sink.put(a, na, uv?.get(0) ?: 0f, uv?.get(1) ?: 0f)

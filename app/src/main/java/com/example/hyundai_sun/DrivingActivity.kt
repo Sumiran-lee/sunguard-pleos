@@ -241,7 +241,7 @@ class DrivingActivity : AppCompatActivity() {
             visualMode?.orbit = savedInstanceState.getFloat("visualYaw")
             visualMode?.cameraPitch = savedInstanceState.getFloat("visualPitch")
             visualMode?.zoom = savedInstanceState.getFloat("visualZoom", 1f).coerceIn(0.70f, 1.90f)
-            visualMode?.ambient = savedInstanceState.getInt("visualAmbient", com.example.hyundai_sun.model3d.AMBIENT_WHITE)
+            visualMode?.ambient = savedInstanceState.getInt("visualAmbient", com.example.hyundai_sun.model3d.AMBIENT_SUN)
             visualMode?.autoRoof = savedInstanceState.getBoolean("visualAutoRoof", true)
             if (savedInstanceState.getBoolean("visualManual")) {
                 visualMode?.manualShades = com.example.hyundai_sun.cabin.SunShades(
@@ -437,10 +437,8 @@ class DrivingActivity : AppCompatActivity() {
         // 3D 시각 모드가 떠 있으면 그쪽 렌더러만 세계를 만든다 (같은 덩어리를 두 번 만들지 않게)
         navigationCar.world(if (visualMode == null) route else null, roadside, distance, water)
         cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
-        if (cue != null) {
-            adviceTitle.text = cue.label
-            adviceDetail.text = "터널 밖 햇빛 방향을 조명으로 미리 알려요"
-        } else if (cueWasActive) renderPanels(s, clock, occupied)
+        // 앰비언트 예고는 글로 알리지 않는다(조명 자체로 보여 준다)
+        if (cue == null && cueWasActive) renderPanels(s, clock, occupied)
         cueWasActive = cue != null
         visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
         // 창밖으로 보이는 도로 옆 실제 건물 (2D 주행 화면과 같은 자료)
@@ -449,7 +447,13 @@ class DrivingActivity : AppCompatActivity() {
         if (visualMode != null && now - captureAtMs >= 500) {
             captureAtMs = now
             captureDashboard()
-            visualMode?.renderer?.cluster(drawCluster(speed, clock, s, cue))
+            // 싼타페는 12.3인치 8:3 계기판(넓은 그림), 그랜저는 9.9인치 슬림 화면
+            val santaFe = visualMode?.renderer?.vehicle == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE
+            visualMode?.renderer?.cluster(
+                if (santaFe) com.example.hyundai_sun.ui.DashArt.wideCluster(((speed ?: 0f) * 3.6f).roundToInt().coerceAtLeast(0), clock.format(TIME),
+                    cue?.let { "${kotlin.math.ceil(it.secondsToLight).toInt().coerceIn(1, 10)}초 후 ${it.directionLabel} 햇빛" } ?: s.advice.title,
+                    cue != null || s.kind == DriveKind.FRONT || s.kind == DriveKind.AHEAD)
+                else drawCluster(speed, clock, s, cue))
         }
         speedText.text = speed?.let { "${(it * 3.6f).roundToInt().coerceAtLeast(0)}" } ?: "—"
         speedUnit.text = "km/h"
@@ -814,7 +818,8 @@ class DrivingActivity : AppCompatActivity() {
             canvas.drawBitmap(image,null,Rect(left,top,left+texture.width,top+texture.height),null)
             image.recycle()
         }
-        target.dashboard(bitmap)
+        // 싼타페 내비 화면은 8:3: 늘이지 않고 꽉 차게 잘라 넣는다
+        target.dashboard(if (target.vehicle == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE) com.example.hyundai_sun.ui.DashArt.fitWide(bitmap) else bitmap)
     }
 
     // ------------------------------------------------------------ 생명주기
@@ -842,7 +847,7 @@ class DrivingActivity : AppCompatActivity() {
         outState.putFloat("visualYaw", visualMode?.orbit ?: 0f)
         outState.putFloat("visualPitch", visualMode?.cameraPitch ?: 0f)
         outState.putFloat("visualZoom", visualMode?.zoom ?: 1f)
-        outState.putInt("visualAmbient", visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE)
+        outState.putInt("visualAmbient", visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_SUN)
         outState.putBoolean("visualManual", visualMode?.manualShades != null)
         outState.putBoolean("visualAutoRoof", visualMode?.autoRoof != false)
         outState.putStringArray("visualRoof", visualMode?.manualShades?.clearRoof?.map { it.name }?.toTypedArray())

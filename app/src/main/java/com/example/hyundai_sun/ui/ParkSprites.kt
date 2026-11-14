@@ -32,15 +32,18 @@ object ParkSprites {
         pending += missing
         val rig = CarSprite.rig(CarSprite.Kind.TOP)
         // 오른쪽 앞 위에서 비추는 해: 지붕·보닛 곡면이 입체로 읽히게. 세워 둔 차라 비전 루프는 불투명, 바닥 그림자는 지도가 따로 그린다
-        val shots = missing.map {
-            GrandeurView.Shot(rig, WIDTH, HEIGHT, VehicleScene(paint = it, interior = interior, sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false,
-                shadeOverride = com.example.hyundai_sun.cabin.SunShades.NONE, autoRoof = false))
-        }
-        GrandeurView.snapshot(shots.first().scene!!, shots) { bitmaps ->
-            pending -= missing.toSet()
-            if (bitmaps.size != missing.size) return@snapshot
-            missing.forEachIndexed { i, p -> sprites.put(p, bitmaps[i])?.recycle() }
-            listeners.toList().forEach { it() }
+        // 싼타페 도장은 싼타페 모델로(GL 문맥 하나에 모델 하나라 차종별로 나눠 그린다)
+        for ((_, group) in missing.groupBy { it.vehicle }) {
+            val shots = group.map {
+                GrandeurView.Shot(rig, WIDTH, HEIGHT, VehicleScene(paint = it, interior = Interior.resolve(it, interior), sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false,
+                    shadeOverride = com.example.hyundai_sun.cabin.SunShades.NONE, autoRoof = false))
+            }
+            GrandeurView.snapshot(shots.first().scene!!, shots) { bitmaps ->
+                pending -= group.toSet()
+                if (bitmaps.size != group.size) return@snapshot
+                group.forEachIndexed { i, p -> sprites.put(p, bitmaps[i])?.recycle() }
+                listeners.toList().forEach { it() }
+            }
         }
     }
 }

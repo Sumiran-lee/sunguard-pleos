@@ -32,13 +32,12 @@ class IconButton(context: Context, icon: Icon, glass: Boolean) : View(context) {
     init {
         isClickable = true; isFocusable = true
         background = plate()
-        if (glass) elevation = dp(4f)
         applyPressEffect()
     }
 
     private fun plate() = when {
         active -> GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(INK) }
-        glass -> GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xE8FFFFFF.toInt()) }
+        glass -> GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xBFFFFFFF.toInt()); setStroke(dp(1f).toInt().coerceAtLeast(1), 0x80FFFFFF.toInt()) }
         else -> null
     }
 

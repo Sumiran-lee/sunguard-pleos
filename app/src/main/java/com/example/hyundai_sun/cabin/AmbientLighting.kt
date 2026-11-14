@@ -24,5 +24,4 @@ data class AmbientCue(val secondsToLight: Double, val relativeDeg: Double, val e
         val side = if (r < 0) "왼쪽" else "오른쪽"
         return when { abs(r) < 22.5 -> "정면"; abs(r) < 67.5 -> "$side 앞"; abs(r) < 112.5 -> side; abs(r) < 157.5 -> "$side 뒤"; else -> "뒤쪽" }
     }
-    val label: String get() = "햇빛 ${kotlin.math.ceil(secondsToLight).toInt().coerceIn(1, 10)}초 전 · $directionLabel 앰비언트 예고"
 }

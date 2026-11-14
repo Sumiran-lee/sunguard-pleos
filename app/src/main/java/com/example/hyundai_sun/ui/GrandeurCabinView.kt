@@ -220,8 +220,9 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         protect.on = scene.previewProtection
         // 평소 권고는 정보 판 '출발 전'에 이미 있다. 미리보기 중에만 무엇을 적용했는지 한 줄로 쓴다.
         val applied = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR }.joinToString(" · ") { it.text }
-        care.text = if (applied.isBlank()) "추가 차광 권고 없음 · 실제 차량 제어 아님" else "$applied · 실제 차량 제어 아님"
-        care.visibility = if (scene.previewProtection && !compact) VISIBLE else GONE
+        care.text = "$applied · 실제 차량 제어 아님"
+        // 적용한 것이 없으면 빈 알림("추가 차광 권고 없음")은 띄우지 않는다
+        care.visibility = if (scene.previewProtection && !compact && applied.isNotBlank()) VISIBLE else GONE
         renderer.inset = frame
         // 실내: 지붕을 걷어 낸 절개 장면(CABIN)을 앞유리 쪽에서 들여다본다 (주행 화면 '앞유리' 시점, 뚜껑 없이)
         renderer.viewCamera = if (interiorView) Camera.WINDSHIELD else null
@@ -639,7 +640,8 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             for (seat in listOf(Seat.DRIVER, Seat.PASSENGER, Seat.REAR_LEFT, Seat.REAR_CENTER, Seat.REAR_RIGHT)) {
                 val occupied = seat in scene.occupied
                 if (seat == Seat.REAR_CENTER && !occupied) continue
-                val centre = seatCentres[seat] ?: continue
+                // 싼타페는 실내를 올려 쓴다(같은 좌석 메시)
+                val centre = (seatCentres[seat] ?: continue).let { it + com.example.hyundai_sun.cabin.Vec3(0.0, 0.0, scene.vehicle.cabinLift) }
                 val at = project(vp, centre.x - 0.12, centre.y, 1.02) ?: continue
                 val exposure = scene.cabin?.seats?.get(seat)?.exposure
                 val (state, tint) = when {

@@ -48,27 +48,7 @@ class WebPreviewExportTest {
     @Test fun export() {
         assumeTrue(System.getenv("GRANDEUR_WEB") != null)
         out.mkdirs()
-        val model = GrandeurModel.model
-        val parts = model.parts + GrandeurModel.floor + GrandeurModel.sky + GrandeurModel.tunnel
-        // 1) 메시: 파트를 이어 붙인 Float32 LE 하나 + 목록
-        val total = parts.sumOf { it.vertices.size }
-        val buffer = ByteBuffer.allocate(total * 4).order(ByteOrder.LITTLE_ENDIAN)
-        val index = StringBuilder("{\"stride\":${Part.STRIDE},\"ao\":${Part.AO},\"floor\":${model.parts.size},\"sky\":${model.parts.size + 1},\"tunnel\":${model.parts.size + 2},\"parts\":[")
-        var offset = 0
-        parts.forEachIndexed { i, p ->
-            val fb = buffer.asFloatBuffer()
-            fb.position(offset)
-            fb.put(p.vertices)
-            val c = SceneLook.centroid(p)
-            if (i > 0) index.append(',')
-            index.append("{\"name\":\"${p.name}\",\"offset\":$offset,\"count\":${p.vertexCount},\"center\":${vec(c.x, c.y, c.z)}}")
-            offset += p.vertices.size
-        }
-        index.append("],\"wheels\":{")
-        index.append(model.wheels.entries.joinToString(",") { (k, c) -> "\"$k\":${vec(c.x, c.y, c.z)}" })
-        index.append("},\"wheelRadius\":${GrandeurModel.WHEEL_RADIUS}}")
-        File(out, "model.bin").writeBytes(buffer.array())
-        File(out, "model.json").writeText(index.toString())
+        writeModel(GrandeurModel.model, out)
         File(out, "grandeur.vert").writeText(GrandeurShader.VERTEX)
         File(out, "grandeur.frag").writeText(GrandeurShader.FRAGMENT)
         // 렌즈 후처리(PostFx) 셰이더: 앱과 같은 소스
@@ -88,6 +68,7 @@ class WebPreviewExportTest {
             "nav" to (scene(Camera.NAVIGATION, elevation = 30.0, relative = 60.0) to 0),
             "chase" to (scene(Camera.CHASE, elevation = 14.0, relative = -12.0, road = true) to road),
             "driver" to (scene(Camera.DRIVER, elevation = 14.0, relative = -12.0, road = true) to road),
+            "rear-seat" to (scene(Camera.REAR_SEAT, elevation = 14.0, relative = -12.0, road = true) to road),
             "lounge" to (scene(Camera.LOUNGE, elevation = 60.0, relative = -65.0, road = true).copy(shadeOverride = SunShades.ROOF_CLEAR) to card),
             "lounge-protect" to (scene(Camera.LOUNGE, elevation = 24.0, relative = -75.0, road = true).copy(shadeOverride = SunShades(closedCurtains = Curtain.entries.toSet())) to card),
             "windshield" to (scene(Camera.WINDSHIELD, elevation = 40.0, relative = -60.0, road = true) to road),
@@ -104,14 +85,65 @@ class WebPreviewExportTest {
         // 주차 모드 항공 그림(ParkSprites 와 같은 장면)
         Paint.entries.forEach { scenes["park-${it.code}"] = VehicleScene(paint = it, interior = Interior.DEFAULT, sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false, shadeOverride = SunShades.NONE, autoRoof = false) to 0 }
 
+        writeScenes(GrandeurModel.model, scenes, out)
+        // 싼타페(촬영용): data/santafe/ 에 같은 형식으로
+        val sfDir = File(out, "santafe").apply { mkdirs() }
+        writeModel(SantaFeModel.model, sfDir)
+        fun sf(s: VehicleScene) = s.copy(paint = Paint.SANTA_FE_CREAMY_WHITE, interior = Interior.SANTA_FE_GRAY)
+        val sfScenes = LinkedHashMap<String, Pair<VehicleScene, Int>>()
+        for (name in listOf("exterior", "cabin", "top-card", "chase", "driver", "rear-seat", "lounge", "windshield", "tunnel-cue", "tunnel-cue-10", "tunnel-exit", "road-cabin")) {
+            val (sc, bg) = scenes.getValue(name); sfScenes[name] = sf(sc) to bg
+        }
+        sfScenes["park"] = sf(VehicleScene(sunElevationDeg = 58.0, sunRelativeDeg = 35.0, sunVisible = true, groundShadow = false, shadeOverride = SunShades.NONE, autoRoof = false)) to 0
+        // 터널 출구 6초 전(운전석): FilmingActivity 터널 대본과 같은 해(앞 왼쪽 14°), 푸른 앰비언트가 주황으로 섞여 간다
+        sfScenes["tunnel-driver"] = sf(scene(Camera.DRIVER, elevation = 14.0, relative = -18.0, road = true)).copy(
+            inTunnel = true, sunVisible = false, tunnelExitDistanceM = 100.0, ambientPower = 0.72f, ambientCue = AmbientCue(6.0, -18.0, 14.0, 100.0)) to road
+        sfScenes["tunnel-off"] = sfScenes["tunnel-driver"]!!.first.copy(ambientCue = null, ambientPower = 0f) to road
+        sfScenes["tunnel-on"] = sfScenes["tunnel-driver"]!!.first.copy(ambientCue = null, ambientPower = 0.80f) to road
+        sfScenes["tunnel-out"] = sf(scene(Camera.DRIVER, elevation = 14.0, relative = -18.0, road = true)) to road
+        // 도심 주행(아침·낮·석양): FilmingActivity.DayTime 과 같은 해
+        for ((name, el, rel, bg) in listOf(Quad("city-morning", 12.0, 72.0, 0xFFEEE7DF.toInt()), Quad("city-noon", 55.0, -40.0, 0xFFE9EEF4.toInt()), Quad("city-sunset", 5.0, -105.0, 0xFFF2DCC6.toInt()))) {
+            val base = sf(scene(Camera.CHASE, elevation = el, relative = rel, road = true))
+            sfScenes[name] = base.copy(city = true, carLight = CityScene.carLight(0.0, base.sunDirection), plan = com.example.hyundai_sun.cabin.SunCarePlan.IDLE) to bg
+        }
+        // 싼타페 외장색 8가지(메인 화면 차 고르기와 같은 목록)
+        Paint.lineup(Vehicle.SANTA_FE).forEach { p -> sfScenes["paint-${p.code}"] = scene(Camera.EXTERIOR, paint = p, interior = Interior.allowed(p).first()) to card }
+        writeScenes(SantaFeModel.model, sfScenes, sfDir)
+        println("WEB export: scenes=${scenes.size} santafe=${sfScenes.size}")
+    }
+
+    private fun writeModel(model: Model3D, dir: File) {
+        val parts = model.parts + GrandeurModel.floor + GrandeurModel.sky + GrandeurModel.tunnel + CityScene.part
+        // 1) 메시: 파트를 이어 붙인 Float32 LE 하나 + 목록
+        val total = parts.sumOf { it.vertices.size }
+        val buffer = ByteBuffer.allocate(total * 4).order(ByteOrder.LITTLE_ENDIAN)
+        val index = StringBuilder("{\"stride\":${Part.STRIDE},\"ao\":${Part.AO},\"floor\":${model.parts.size},\"sky\":${model.parts.size + 1},\"tunnel\":${model.parts.size + 2},\"city\":${model.parts.size + 3},\"parts\":[")
+        var offset = 0
+        parts.forEachIndexed { i, p ->
+            val fb = buffer.asFloatBuffer()
+            fb.position(offset)
+            fb.put(p.vertices)
+            val c = SceneLook.centroid(p)
+            if (i > 0) index.append(',')
+            index.append("{\"name\":\"${p.name}\",\"offset\":$offset,\"count\":${p.vertexCount},\"center\":${vec(c.x, c.y, c.z)}}")
+            offset += p.vertices.size
+        }
+        index.append("],\"wheels\":{")
+        index.append(model.wheels.entries.joinToString(",") { (k, c) -> "\"$k\":${vec(c.x, c.y, c.z)}" })
+        index.append("},\"wheelRadius\":${model.wheels.values.firstOrNull()?.z ?: GrandeurModel.WHEEL_RADIUS}}")
+        File(dir, "model.bin").writeBytes(buffer.array())
+        File(dir, "model.json").writeText(index.toString())
+    }
+
+    private fun writeScenes(model: Model3D, scenes: Map<String, Pair<VehicleScene, Int>>, dir: File) {
         val json = StringBuilder("{")
         scenes.entries.forEachIndexed { k, (name, pair) ->
             val (s, backdrop) = pair
             val look = SceneLook(s, backdrop)
             if (k > 0) json.append(',')
             json.append("\"$name\":{")
-            json.append("\"camera\":\"${s.camera}\",\"road\":${s.road},\"transparent\":${look.transparent},\"groundShadow\":${look.groundShadow},")
-            json.append("\"tunnel\":${s.inTunnel},\"cue\":\"${s.ambientCue?.label ?: ""}\",")
+            json.append("\"vehicle\":\"${s.vehicle}\",\"lift\":${s.vehicle.cabinLift},\"camera\":\"${s.camera}\",\"road\":${s.road},\"transparent\":${look.transparent},\"groundShadow\":${look.groundShadow},")
+            json.append("\"city\":${s.city},\"tunnel\":${s.inTunnel},\"cue\":\"\",")
             json.append("\"backdrop\":${arr(look.backdropRgb)},")
             json.append("\"sun\":{\"elevation\":${s.sunElevationDeg},\"relative\":${s.sunRelativeDeg},\"visible\":${s.sunVisible},")
             val d = s.sunDirection
@@ -136,6 +168,7 @@ class WebPreviewExportTest {
             json.append("},\"globals\":{")
             json.append("\"uCabinDim\":${look.cabinDim},\"uShadowAlpha\":${look.shadowOpacity},\"uTunnel\":${if (s.inTunnel) 1 else 0},\"uTunnelExit\":${s.tunnelExitDistanceM},")
             for (zone in AmbientZone.entries) json.append("\"uAmbient${zone.name.lowercase().replaceFirstChar { it.uppercase() }}\":${arr(look.ambient(zone))},")
+            json.append("\"uSunTint\":${arr(look.sunTint)},\"uCarLit\":${f(look.carLit)},\"uCabinLift\":${f(look.cabinLift)},\"uCity\":${if (s.city) 1 else 0},")
             json.append("\"uSun\":${arr(look.sun)},\"uSunI\":${f(look.sunIntensity)},\"uShadowFade\":${f(look.shadowFade)},")
             json.append("\"uShadowDir\":${arr(look.shadowDirection)},\"uOutdoor\":${if (s.road) 1 else 0},\"uRoad\":${if (s.road) 1 else 0},")
             json.append("\"uTravel\":${f((s.distanceM % 11000.0).toFloat())},\"uBg\":${arr(look.floorLinear)},")
@@ -157,7 +190,8 @@ class WebPreviewExportTest {
             json.append("]}")
         }
         json.append("}")
-        File(out, "scenes.json").writeText(json.toString())
-        println("WEB export: parts=${parts.size} floats=$total scenes=${scenes.size}")
+        File(dir, "scenes.json").writeText(json.toString())
     }
+
+    private data class Quad(val name: String, val el: Double, val rel: Double, val bg: Int)
 }

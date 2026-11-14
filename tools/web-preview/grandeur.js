@@ -2,18 +2,20 @@
 // 카메라 식(CameraRig.rig)과 행렬(Mat4)만 JS로 옮겼고, 내보낸 리그와 같은지 check() 가 확인한다.
 (function () {
   'use strict';
-  const FLOOR = 20, SHADOW = 21, SKY = 22, TUNNEL = 23;
+  const FLOOR = 20, SHADOW = 21, SKY = 22, TUNNEL = 23, CITY = 24, CITY_PERIOD = 264;
   const data = { ready: null };
 
-  async function load(base) {
+  async function load(base, vehicle) {
     if (data.ready) return data.ready;
     data.ready = (async () => {
+      // ?vehicle=santafe: 싼타페(촬영용) 메시·장면은 data/santafe/ 에 있다. 셰이더는 같다.
+      const dir = base + ((vehicle || new URLSearchParams(location.search).get('vehicle')) === 'santafe' ? 'data/santafe/' : 'data/');
       const [index, scenes, vert, frag, bin, post] = await Promise.all([
-        fetch(base + 'data/model.json').then(r => r.json()),
-        fetch(base + 'data/scenes.json').then(r => r.json()),
+        fetch(dir + 'model.json').then(r => r.json()),
+        fetch(dir + 'scenes.json').then(r => r.json()),
         fetch(base + 'data/grandeur.vert').then(r => r.text()),
         fetch(base + 'data/grandeur.frag').then(r => r.text()),
-        fetch(base + 'data/model.bin').then(r => r.arrayBuffer()),
+        fetch(dir + 'model.bin').then(r => r.arrayBuffer()),
         fetch(base + 'data/post.json').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
       data.index = index; data.scenes = scenes; data.vert = vert; data.frag = frag; data.post = post;
@@ -70,12 +72,14 @@
   const FIT = { EXTERIOR: 1.75, CABIN: 1.8, CHASE: 1.45, NAVIGATION: 1.45, TOP: 0.44 };
 
   // ---- CameraRig.rig
-  function rig(camera, orbit, road, aspect, pitch = 0, zoom = 1) {
+  function rig(camera, orbit, road, aspect, pitch = 0, zoom = 1, lift = 0) {
     let target = [-0.05, 0, 0.62], up = [0, 0, 1], fov = 32, eye;
     const around = (az, r, h, t) => { const a = az * Math.PI / 180; return [t[0] + r * Math.cos(a), t[1] + r * Math.sin(a), h]; };
     switch (camera) {
       case 'EXTERIOR': fov = 25; eye = around(34 + orbit, 8.4, 1.95, target); break;
-      case 'CHASE': target = [0.9, 0, 0.7]; eye = around(158 + orbit, 9.4, 3.3, target); break;
+      case 'CHASE': { target = [0.9, 0, 0.7]; const az=(158+orbit)*Math.PI/180, el=Math.max(1.5,Math.min(78,15.46+pitch))*Math.PI/180, R=9.753;
+        eye=[target[0]+R*Math.cos(el)*Math.cos(az), target[1]+R*Math.cos(el)*Math.sin(az), Math.max(.22, target[2]+R*Math.sin(el))]; break; }
+      case 'REAR_SEAT': target = [1.2, 0, 1.10]; fov = 70; eye = [-0.93, 0, 1.14]; break;
       case 'CABIN': {
         fov = 27; target = [-0.15, 0, 0.55]; const base = sub([-3.9,5.3,7.4],target), r=Math.hypot(...base);
         const az=Math.atan2(base[1],base[0])+orbit*Math.PI/180, el=Math.max(12,Math.min(82,Math.atan2(base[2],Math.hypot(base[0],base[1]))*180/Math.PI+pitch))*Math.PI/180;
@@ -91,7 +95,10 @@
       case 'NAVIGATION': target = [0.2, 0, 0.55]; eye = [-7, 0, 3.6]; break;
       case 'DRIVER': target = [1.3, -0.10, 1.00]; fov = 74; eye = [0.02, 0.37, 1.17]; break;
     }
-    if(camera==='DRIVER'||camera==='LOUNGE') {
+    { // CameraRig.kt: 싼타페는 실내 카메라를 실내를 올린 만큼, 바깥은 0.6배
+      const l = ['DRIVER','LOUNGE','WINDSHIELD','REAR_SEAT'].includes(camera) ? lift : camera === 'TOP' ? 0 : lift * .6;
+      if (l) { eye = add(eye, [0, 0, l]); target = add(target, [0, 0, l]); } }
+    if(camera==='DRIVER'||camera==='LOUNGE'||camera==='REAR_SEAT') {
       const d=sub(target,eye), r=Math.hypot(...d), az=Math.atan2(d[1],d[0])+Math.max(-110,Math.min(110,orbit))*(camera==='LOUNGE'?-1:1)*Math.PI/180;
       const el=Math.max(-55,Math.min(78,Math.atan2(d[2],Math.hypot(d[0],d[1]))*180/Math.PI+pitch))*Math.PI/180;
       target=add(eye,[r*Math.cos(el)*Math.cos(az),r*Math.cos(el)*Math.sin(az),r*Math.sin(el)]);
@@ -107,7 +114,7 @@
     const bad = [];
     for (const [name, s] of Object.entries(data.scenes)) {
       for (const [aspect, r] of Object.entries(s.rigs)) {
-        const j = rig(s.camera, 0, s.road, parseFloat(aspect));
+        const j = rig(s.camera, 0, s.road, parseFloat(aspect), 0, 1, s.lift || 0);
         const d = Math.max(...[0, 1, 2].map(k => Math.abs(j.eye[k] - r.eye[k])), ...[0, 1, 2].map(k => Math.abs(j.target[k] - r.target[k])), Math.abs(j.fov - r.fov), Math.abs(j.far - r.far));
         if (d > 1e-3) bad.push(`${name}@${aspect}: ${d}`);
       }
@@ -167,13 +174,13 @@
       c.addEventListener('pointermove',e=>{
         if(!pointers.has(e.pointerId))return; pointers.set(e.pointerId,[e.clientX,e.clientY]);
         if(pointers.size===2){const p=[...pointers.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);if(pinch)this.opts.zoom=Math.max(.7,Math.min(1.9,(this.opts.zoom||1)*d/pinch));pinch=d;move();}
-        else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE';if(camera!=='TOP'){
+        else {const camera=data.scenes[this.opts.scene].camera,inside=camera==='DRIVER'||camera==='LOUNGE'||camera==='REAR_SEAT';if(camera!=='TOP'){
           // CameraMotion.kt 와 같다: 실내는 잡아 끌기(화각/화면높이), 외관은 차를 잡고 돌리기.
           const dx=e.clientX-x,dy=e.clientY-y;
-          if(inside){const k=((camera==='LOUNGE'?80:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
+          if(inside){const k=((camera==='LOUNGE'?80:camera==='REAR_SEAT'?70:74)/Math.max(.7,Math.min(1.9,this.opts.zoom||1)))/Math.max(1,c.clientHeight);
             this.opts.orbit=Math.max(-110,Math.min(110,(this.opts.orbit||0)+dx*k));this.opts.pitch=Math.max(-45,Math.min(65,(this.opts.pitch||0)+dy*k));}
           else if(camera==='WINDSHIELD'){this.opts.orbit=Math.max(-55,Math.min(55,(this.opts.orbit||0)-dx*.2));this.opts.pitch=Math.max(-13,Math.min(23,(this.opts.pitch||0)+dy*.15));}
-          else{const yaw=(this.opts.orbit||0)-dx*.25;this.opts.orbit=((yaw+540)%360)-180;this.opts.pitch=Math.max(-28,Math.min(35,(this.opts.pitch||0)+dy*.2));}
+          else{const yaw=(this.opts.orbit||0)-dx*.25;this.opts.orbit=((yaw+540)%360)-180;const lim=camera==='CHASE'?[-14,60]:[-28,35];this.opts.pitch=Math.max(lim[0],Math.min(lim[1],(this.opts.pitch||0)+dy*.2));}
           move();}}
         x=e.clientX;y=e.clientY;
       });
@@ -234,7 +241,7 @@
       const aspect = w / h;
       const [L, T, R, B] = this.insetFractions();
       const free = aspect * (1 - L - R) / (1 - T - B);
-      const r = this.opts.rig || rig(s.camera, this.opts.orbit, s.road, free, this.opts.pitch || 0, this.opts.zoom || 1);
+      const r = this.opts.rig || rig(s.camera, this.opts.orbit, s.road, free, this.opts.pitch || 0, this.opts.zoom || 1, s.lift || 0);
       this.eye = r.eye; this.rigNow = r;
       this.vp = multiply(frame(L, T, R, B), multiply((p => { if (r.mirror) p[0] = -p[0]; return p; })(perspective(r.fov, free, r.near, r.far)), lookAt(r.eye, r.target, r.up)));
       gl.uniformMatrix4fv(this.u('uVp'), false, this.vp);
@@ -256,6 +263,10 @@
         this.set('uKind', FLOOR); this.bind(data.index.floor, id);
         gl.drawArrays(gl.TRIANGLES, 0, parts[data.index.floor].count);
       }
+      // 촬영용 도심(CityScene.kt): 한 주기 건물 줄을 앞뒤로 옮겨 세 번
+      const cityOn = !s.transparent && s.road && s.city && !s.tunnel && data.index.city !== undefined;
+      const cityAt = () => { const b = -((this.opts.distance || 0) % CITY_PERIOD); return [b - CITY_PERIOD, b, b + CITY_PERIOD].map(o => { const m = identity(); m[12] = o; return m; }); };
+      if (cityOn) { this.set('uKind', CITY); for (const m of cityAt()) { this.bind(data.index.city, m); gl.drawArrays(gl.TRIANGLES, 0, parts[data.index.city].count); } }
       if (this.stencil && s.groundShadow) {
         gl.enable(gl.STENCIL_TEST);
         gl.stencilFunc(gl.EQUAL, 0, 0xFF);
@@ -264,6 +275,7 @@
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
         this.set('uFlat', 1); this.set('uKind', SHADOW);
+        if (cityOn) for (const m of cityAt()) { this.bind(data.index.city, m); gl.drawArrays(gl.TRIANGLES, 0, parts[data.index.city].count); }
         for (const i of s.shadow) { this.bind(i, this.wheel(i)); gl.drawArrays(gl.TRIANGLES, 0, parts[i].count); }
         this.set('uFlat', 0);
         gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
@@ -289,6 +301,7 @@
           const one = (i, m) => { gl.uniformMatrix4fv(D.u('uModel'), false, m); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[i]); gl.vertexAttribPointer(D.aPos, 3, gl.FLOAT, false, stride, 0); gl.drawArrays(gl.TRIANGLES, 0, parts[i].count); };
           if (!s.transparent) one(data.index.floor, id);
           if (!s.transparent && s.road && s.tunnel) one(data.index.tunnel, id);
+          if (cityOn) for (const m of cityAt()) one(data.index.city, m);
           for (const p of s.parts) if (p.visible !== false && p.alpha >= 0.9) one(p.i, this.wheel(p.i));
         }, pp, on, focus, !s.transparent);
         // 다시 장면 프로그램을 쓰도록(다음 draw 에서 uniform 캐시가 맞게)

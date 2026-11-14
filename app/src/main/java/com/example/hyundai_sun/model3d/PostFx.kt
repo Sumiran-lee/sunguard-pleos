@@ -48,7 +48,7 @@ object PostFx {
         val strength = if (!up) 0f else (0.75 + 0.25 * (1.0 - (scene.sunElevationDeg / 70.0).coerceIn(0.0, 1.0))).toFloat()
         val sun = if (scene.road) floatArrayOf(d.x.toFloat(), d.y.toFloat(), d.z.toFloat(), 0f)
         else studioSun(scene)?.let { floatArrayOf(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), 1f) } ?: floatArrayOf(0f, 0f, 1f, 0f)
-        val inside = scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE
+        val inside = scene.camera == Camera.DRIVER || scene.camera == Camera.LOUNGE || scene.camera == Camera.REAR_SEAT
         return when {
             // 실내: 실내는 또렷하게, 창밖 도로·하늘은 크게 흐린다
             inside -> Params(sun, strength, 0.30f, 0.80f, if (scene.inTunnel) 0.9f else 0.6f, 0.22f, focusM = 1.15f, nearBlur = 0.12f)

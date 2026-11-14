@@ -56,6 +56,10 @@ class ParkingActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PAINT = "paint"
         const val EXTRA_INTERIOR = "interior"
+        /** 처음 고를 주차장 번호(ParkingLot.ALL). 촬영용은 강변 공원. */
+        const val EXTRA_LOT = "lot"
+        /** true 면 화면이 뜨고 잠시 뒤 1순위 자리에 바로 자동 주차(촬영용). */
+        const val EXTRA_AUTOPLAY = "autoplay"
         /** 자동 주차 재생 배속(실제 속도 9 km/h 이하 경로를 화면에서 빠르게). */
         private const val PLAYBACK = 2.0
         private val STAYS = listOf(30, 60, 120, 240)
@@ -93,6 +97,8 @@ class ParkingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 촬영·시연 중 화면이 어두워지거나 꺼지지 않게
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
         setContentView(R.layout.activity_parking)
         val root = findViewById<View>(R.id.parkingRoot)
@@ -103,6 +109,7 @@ class ParkingActivity : AppCompatActivity() {
         }
         paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
         interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
+        lotIndex = intent.getIntExtra(EXTRA_LOT, 0).coerceIn(0, ParkingLot.ALL.size - 1)
         savedInstanceState?.let {
             lotIndex = it.getInt("lot", 0).coerceIn(0, ParkingLot.ALL.size - 1)
             stayIndex = it.getInt("stay", 2).coerceIn(0, STAYS.size - 1)
@@ -112,6 +119,7 @@ class ParkingActivity : AppCompatActivity() {
         lotView = findViewById(R.id.lotView)
         lotView.myPaint = paint
         lotView.onSlotTap = ::onSlotTap
+        if (paint == Paint.SANTA_FE_CREAMY_WHITE) com.example.hyundai_sun.ui.GrandeurView.useSantaFe(this)
         ParkSprites.prepare(ParkingLot.ALL.flatMap { l -> l.slots.mapNotNull { it.occupant?.paint } } + paint, interior)
 
         findViewById<View>(R.id.parkBack).apply { applyPressEffect(); setOnClickListener { leave() } }
@@ -155,6 +163,8 @@ class ParkingActivity : AppCompatActivity() {
             lotView.invalidate()
         }
         refresh()
+        // 촬영용: 둘러보기를 잠깐 보여 준 뒤 1순위 자리로 자동 주차
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_AUTOPLAY, false)) root.postDelayed({ if (!isFinishing) startParking() }, 2200)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

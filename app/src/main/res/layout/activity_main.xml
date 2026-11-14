@@ -167,6 +167,20 @@
                 android:textColor="@color/ivi_background"
                 android:textSize="@dimen/start_button_text"
                 android:textStyle="bold" />
+
+            <!-- 촬영용: 실제 싼타페에서 화면 공유로 찍을 세 장면(터널 출구·도심 주행·자동 주차) -->
+            <TextView
+                android:id="@+id/filmingButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="8dp"
+                android:layout_weight="0.7"
+                android:background="@drawable/bg_search"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="촬영용"
+                android:textColor="@color/ivi_text_primary"
+                android:textSize="@dimen/start_button_text" />
         </LinearLayout>
     </LinearLayout>
 

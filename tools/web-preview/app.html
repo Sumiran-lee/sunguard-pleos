@@ -162,7 +162,7 @@ function main() {
   tabs.style.right = '14px'; tabs.style.top = '14px';
   const s = Grandeur.data.scenes[sceneName];
   const bottom = el('div', 'abs', `<div class="toggle ${q.get('protect') ? 'on' : ''}"><i></i>차광 미리보기</div>
-    ${q.get('protect') ? `<div class="care">${(s.actions.join(' · ') || '추가 차광 권고 없음') + ' · 실제 차량 제어 아님'}</div>` : ''}`);
+    ${q.get('protect') && s.actions.length ? `<div class="care">${s.actions.join(' · ') + ' · 실제 차량 제어 아님'}</div>` : ''}`);
   bottom.style.left = '14px'; bottom.style.bottom = '14px'; bottom.style.maxWidth = (w - 2 * m - miniW - 40) + 'px';
   big.append(info, tabs, bottom);
   requestAnimationFrame(() => {
@@ -268,7 +268,7 @@ function drive() {
 function visual() {
   const scr = el('div', 'screen visual'); place(scr, 0, 0, W, H); root.appendChild(scr);
   const vcam = q.get('vcam') || 'CHASE';
-  const sceneName = q.get('scene') || { CHASE: 'chase', DRIVER: 'driver', CABIN: 'road-cabin', WINDSHIELD: 'windshield', LOUNGE: q.has('tunnel') ? 'tunnel-cue' : q.has('blinds') ? 'lounge-protect' : 'lounge' }[vcam];
+  const sceneName = q.get('scene') || { CHASE: 'chase', DRIVER: 'driver', REAR_SEAT: 'rear-seat', CABIN: 'road-cabin', WINDSHIELD: 'windshield', LOUNGE: q.has('tunnel') ? 'tunnel-cue' : q.has('blinds') ? 'lounge-protect' : 'lounge' }[vcam];
   const cluster = document.createElement('canvas'); cluster.width = 640; cluster.height = 128;
   const g = cluster.getContext('2d');
   g.fillStyle = '#07090C'; g.fillRect(0, 0, 640, 128); g.fillStyle = '#fff'; g.textAlign = 'center';
@@ -276,6 +276,26 @@ function visual() {
   g.font = '500 30px Roboto'; g.fillStyle = '#fff'; g.fillText('D', 56, 76); g.textAlign = 'right'; g.font = '500 22px Roboto'; g.fillText('07:38', 616, 46);
   g.font = '19px "Noto Sans KR"'; g.fillStyle = '#F0A53C'; g.fillText('정면 눈부심 · 5분 더', 616, 92);
   const go = img => {
+    if (q.get('vehicle') === 'santafe') {
+      // 싼타페: 12.3인치 두 장(8:3). 앱의 DashArt 와 같은 그림: 넓은 계기판, 주행 화면은 늘이지 않고 잘라 채운다.
+      cluster.width = 960; cluster.height = 360;
+      g.fillStyle = '#06080B'; g.fillRect(0, 0, 960, 360); g.lineWidth = 9; g.lineCap = 'round';
+      for (const [cx, k] of [[214, 62 / 220], [746, 0]]) {
+        g.strokeStyle = '#232830'; g.beginPath(); g.arc(cx, 180, 138, Math.PI * 0.75, Math.PI * 2.25); g.stroke();
+        if (k) { g.strokeStyle = '#E9EDF2'; g.beginPath(); g.arc(cx, 180, 138, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * k)); g.stroke(); }
+      }
+      g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '300 120px Roboto, sans-serif'; g.fillText('62', 214, 216);
+      g.font = '26px Roboto, sans-serif'; g.fillStyle = '#8C939C'; g.fillText('km/h', 214, 258);
+      g.font = '500 104px Roboto, sans-serif'; g.fillStyle = '#fff'; g.fillText('D', 746, 212);
+      g.font = '500 24px Roboto, sans-serif'; 'PRND'.split('').forEach((ch, i) => { g.fillStyle = ch === 'D' ? '#fff' : '#5E6670'; g.fillText(ch, 746 + (i - 1.5) * 34, 258); });
+      g.fillStyle = '#fff'; g.font = '500 34px Roboto, sans-serif'; g.fillText('07:38', 480, 120);
+      g.font = '27px "Noto Sans KR", sans-serif'; g.fillStyle = '#F0A53C'; g.fillText('정면 눈부심', 480, 206);
+      if (img) {
+        const wide = document.createElement('canvas'); wide.width = 1024; wide.height = 384;
+        const band = Math.min(img.height, img.width * 384 / 1024), top = (img.height - band) * 0.45;
+        wide.getContext('2d').drawImage(img, 0, top, img.width, band, 0, 0, 1024, 384); img = wide;
+      }
+    }
     const v = view3d(scr, sceneName, { screen: img, cluster, distance: 120, orbit: +(q.get('orbit') || 0), pitch: +(q.get('pitch') || 0), zoom: +(q.get('zoom') || 1) });
     const scene = Grandeur.data.scenes[sceneName];
     const SVG = {
@@ -289,7 +309,7 @@ function visual() {
     const head = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;padding:12px 22px 12px 20px">
       <div class="tnum" style="font-size:44px;font-weight:300;line-height:1;letter-spacing:-1px">62</div>
       <div style="margin:0 20px 0 8px;line-height:1.25"><div class="t3" style="font-size:13px">km/h</div><div style="font-size:13px;font-weight:700">D</div></div>
-      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">그랜저</div>
+      <div style="border-left:1px solid var(--divider);padding-left:20px"><div style="font-size:17px;font-weight:700">${q.get('vehicle') === 'santafe' ? '싼타페' : '그랜저'}</div>
       <div class="t2 tnum" style="font-size:13px;margin-top:2px">${q.has('tunnel') ? '터널' : '경로 시뮬레이션'} · 07:38</div></div></div>`);
     head.style.left = head.style.top = '24px'; scr.appendChild(head);
     // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기
@@ -304,24 +324,24 @@ function visual() {
     const shown = scene.actions.filter(a => !a.startsWith('스마트 비전 루프'));
     const tone = scene.cue ? 'var(--direct)' : shown.length ? 'var(--glare)' : 'var(--shade)';
     const advice = el('div', 'vpanel glass', `<div style="display:flex;align-items:center;height:48px;padding:0 22px 0 18px;font-size:15px;font-weight:500"><b style="width:10px;height:10px;border-radius:50%;background:${tone};margin-right:12px;flex:none"></b><span style="overflow:hidden;text-overflow:ellipsis;max-width:${Math.max(160, Math.min(520, W - 2 * 340 - 62))}px">${scene.cue || shown.join(' · ') || '추가 차광 권고 없음'}</span></div>`);
-    Object.assign(advice.style, { left: '50%', transform: 'translateX(-50%)', top: '36px', whiteSpace: 'nowrap', borderRadius: '24px' }); scr.appendChild(advice);
+    Object.assign(advice.style, { left: '50%', transform: 'translateX(-50%)', top: '36px', whiteSpace: 'nowrap', borderRadius: '24px' }); if (scene.cue || shown.length) scr.appendChild(advice); // 알릴 것이 없으면 판을 띄우지 않는다
     // 아래: 독 하나(시점 | 차광 | 설정 · 일시정지)
-    const bar = el('div', 'abs dock glass', `<div class="seg dockseg">${[['CHASE', '외부'], ['DRIVER', '운전석'], ['LOUNGE', '실내'], ['WINDSHIELD', '앞유리'], ['CABIN', '전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}" onclick="const u=new URL(location);u.searchParams.set('vcam','${c}');['scene','orbit','pitch','zoom'].forEach(k=>u.searchParams.delete(k));location=u">${l}</span>`).join('')}</div>
-      <i class="dockdiv"></i><div class="toggle flat"><i></i>차광 미리보기</div><i class="dockdiv"></i>
+    const bar = el('div', 'abs dock glass', `<div class="seg dockseg">${[['CHASE', '외부'], ['DRIVER', '운전석'], ['REAR_SEAT', '뒷자리'], ['LOUNGE', '실내'], ['WINDSHIELD', '앞유리'], ['CABIN', '전체']].map(([c, l]) => `<span class="${c === vcam ? 'on' : ''}" onclick="const u=new URL(location);u.searchParams.set('vcam','${c}');['scene','orbit','pitch','zoom'].forEach(k=>u.searchParams.delete(k));location=u">${l}</span>`).join('')}</div>
+      <i class="dockdiv"></i>
       <div class="iconbtn flat settings" title="실내 설정">${SVG.sliders('#15181D')}</div><div class="iconbtn flat" title="일시정지">${SVG.pause}</div>`);
     Object.assign(bar.style, { left: '50%', transform: 'translateX(-50%)', bottom: '24px' }); scr.appendChild(bar);
     // 실내 설정 시트
     const settings = el('div', 'vpanel glass cabin-settings');
     Object.assign(settings.style, { right: '24px', top: '96px', width: '320px', maxHeight: Math.max(120, H - 96 - 104) + 'px', display: q.has('settings') ? 'block' : 'none' });
     settings.innerHTML = `<div class="sheet-title">실내</div>
-      <div class="sect-head"><span>스마트 비전 루프</span><span class="t3 roof-count"></span></div>
+      <div class="sect-head" style="align-items:center"><span>차광 미리보기</span><div class="toggle flat on"><i></i></div></div>
+      <div style="height:1px;background:rgba(0,0,0,.08);margin:10px 0"></div>
+      <div class="sect-head" style="align-items:center"><span>스마트 비전 루프 자동</span><div class="toggle flat auto on"><i></i></div><span class="roof-count" style="display:none"></span></div>
       <div class="roofmap"><div class="roof-glass"><i class="front"></i><div class="roof-controls"></div></div>
-        <div class="roof-side"><span class="all-clear">모두 투명하게</span><span class="all-dim">모두 불투명하게</span>
-          <div class="autorow"><span class="t3">빛에 따라<br>자동</span><div class="toggle flat auto on"><i></i>자동</div></div></div></div>
-      <div class="t3 roof-hint">줄을 눌러 하나씩 바꿀 수 있어요</div>
+        <div class="roof-side"><span class="all-clear">모두 투명</span><span class="all-dim">모두 불투명</span></div></div>
+      <div style="height:1px;background:rgba(0,0,0,.08);margin:14px 0 4px"></div>
       <div class="sect-head"><span>전동 커튼</span></div><div class="blind-controls chips"></div>
-      <div class="sect-head"><span>앰비언트 무드램프</span><span class="t3 amb-name"></span></div><div class="ambient-controls dots"></div>
-      <div class="foot">터널에서 햇빛이 들기 10초 전, 그 방향 조명이 앰버로 먼저 밝아집니다 · 화면 미리보기</div>`;
+      <div style="display:none"><span class="amb-name"></span><div class="ambient-controls dots"></div></div>`;
     const linear = rgb => [16, 8, 0].map(b => Math.pow((rgb >> b & 255) / 255, 2.2));
     // 실차 스마트 비전 루프: 앞에서 뒤로 가로 띠 6줄(RoofZone.ROW_1..6). 1~3줄 uRoofA, 4~6줄 uRoofB.
     const zoneNames = ['ROW_1', 'ROW_2', 'ROW_3', 'ROW_4', 'ROW_5', 'ROW_6'];

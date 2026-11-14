@@ -517,6 +517,13 @@ class MainActivity : AppCompatActivity() {
 
         startButton.applyPressEffect()
         startButton.setOnClickListener { startDrive(visual = false) }
+        findViewById<View>(R.id.filmingButton).apply {
+            applyPressEffect()
+            setOnClickListener {
+                setPlaying(false)
+                startActivity(Intent(this@MainActivity, FilmingActivity::class.java))
+            }
+        }
         findViewById<View>(R.id.parkingButton).apply {
             applyPressEffect()
             setOnClickListener {
@@ -727,7 +734,7 @@ class MainActivity : AppCompatActivity() {
 
         tripStart.text = trip.start
         tripEnd.text = trip.end
-        vehicleButton.text = "${geometry.name} · ${paint.label}"
+        vehicleButton.text = "${paint.vehicle.label} · ${paint.label}"
         if (swatchPaint != paint) {
             swatchPaint = paint
             // 지금 고른 외장색 견본 원(웹 미리보기와 같은 18dp, 얇은 테두리)
@@ -1450,12 +1457,31 @@ class MainActivity : AppCompatActivity() {
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
     }
 
-    /** 차는 그랜저로 고정. 외장색과 내장색(공식 라인업)만 바꾼다. */
+    /** 차(그랜저 / 싼타페)와 그 차의 외장색·내장색. 색이 차종을 정한다(Paint.vehicle). */
     private fun showVehiclePicker(anchor: View) {
         val content = LayoutInflater.from(this).inflate(R.layout.popup_vehicles, null)
         val list = content.findViewById<LinearLayout>(R.id.vehicleList)
-        content.findViewById<TextView>(R.id.vehicleNote).text = "그랜저 · 외장 / 내장 색상"
+        val car = paint.vehicle
+        content.findViewById<TextView>(R.id.vehicleNote).text = "${car.label} · 외장 / 내장 색상"
         val popup = popup(content, maxOf(anchor.width, dp(340f).toInt()))
+        // 맨 위: 차 고르기. 바꾸면 그 차의 기본 색으로
+        list.addView(com.example.hyundai_sun.ui.SegmentedTabs(this).apply {
+            setItems(com.example.hyundai_sun.model3d.Vehicle.entries.map { it.label })
+            select(car.ordinal)
+            onSelected = { i ->
+                val next = com.example.hyundai_sun.model3d.Vehicle.entries[i]
+                if (next != paint.vehicle) {
+                    paint = com.example.hyundai_sun.model3d.Paint.defaultFor(next)
+                    interior = com.example.hyundai_sun.model3d.Interior.allowed(paint).first()
+                    if (next == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE) com.example.hyundai_sun.ui.GrandeurView.useSantaFe(this@MainActivity)
+                    getSharedPreferences("grandeur", MODE_PRIVATE).edit()
+                        .putString("paint", paint.code).putString("interior", interior.name).apply()
+                    popup.dismiss()
+                    render()
+                    showVehiclePicker(anchor)
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12f).toInt(), dp(8f).toInt(), dp(12f).toInt(), dp(4f).toInt()) })
         val pad = dp(12f).toInt()
         fun header(text: String) = list.addView(TextView(this).apply {
             this.text = text
@@ -1487,7 +1513,7 @@ class MainActivity : AppCompatActivity() {
             list.addView(row)
         }
         header("외장 색상")
-        com.example.hyundai_sun.model3d.Paint.entries.forEach { p -> row(p.label, p.rgb, p.rgb, p == paint) { paint = p } }
+        com.example.hyundai_sun.model3d.Paint.lineup(car).forEach { p -> row(p.label, p.rgb, p.rgb, p == paint) { paint = p } }
         header(if (paint.blackInk) "내장 색상 · 블랙 잉크는 블랙 모노톤" else "내장 색상")
         com.example.hyundai_sun.model3d.Interior.allowed(paint).forEach { i ->
             row(i.label, i.upper, i.seat, i == interior) { interior = i }

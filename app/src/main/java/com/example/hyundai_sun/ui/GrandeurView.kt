@@ -14,7 +14,11 @@ import android.view.TextureView
 import com.example.hyundai_sun.cabin.AmbientZone
 import com.example.hyundai_sun.cabin.Vec3
 import com.example.hyundai_sun.model3d.CameraRig
+import com.example.hyundai_sun.model3d.CityScene
 import com.example.hyundai_sun.model3d.GrandeurModel
+import com.example.hyundai_sun.model3d.Model3D
+import com.example.hyundai_sun.model3d.SantaFeModel
+import com.example.hyundai_sun.model3d.Vehicle
 import com.example.hyundai_sun.model3d.GrandeurShader
 import com.example.hyundai_sun.model3d.Inset
 import com.example.hyundai_sun.model3d.Kind
@@ -72,6 +76,13 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     /** 이 이름(접두어)으로 시작하는 부품은 그리지 않는다. 예: 메인 '앞유리' 화면의 거울. 계산에는 영향 없음. */
     @Volatile var hiddenParts: List<String> = emptyList()
         set(value) { if (field != value) { field = value; renderThread?.requestFrame() } }
+
+    /** 그릴 차. 화면을 붙이기 전에 정한다(렌더 스레드가 만들어질 때 모델을 고른다). */
+    var vehicle: Vehicle = Vehicle.GRANDEUR
+        set(value) {
+            field = value
+            if (value == Vehicle.SANTA_FE && !isInEditMode) useSantaFe(context)
+        }
 
     var onRenderError: (() -> Unit)? = null
 
@@ -135,6 +146,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }.getOrDefault("0")
 
     fun bind(value: VehicleScene) {
+        if (value.vehicle != vehicle) vehicle = value.vehicle
         if (frame == value) return
         val now = System.nanoTime()
         synchronized(motion) {
@@ -278,7 +290,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 window = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
                 check(window != EGL14.EGL_NO_SURFACE) { "EGL surface failed" }
                 check(EGL14.eglMakeCurrent(display, window, window, context)) { "EGL make current failed" }
-                val renderer = Renderer(stencil, es3)
+                var current = vehicle
+                var renderer = Renderer(stencil, es3, current.model)
                 try {
                     while (alive) {
                         synchronized(lock) {
@@ -299,6 +312,12 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                             gauge?.recycle()
                         }
                         val (scene, moving) = smoothed()
+                        // 차종이 바뀌면(메인에서 그랜저↔싼타페) 이 GL 문맥에서 모델 버퍼를 새로 올린다
+                        if (scene.vehicle != current) {
+                            renderer.release()
+                            current = scene.vehicle
+                            renderer = Renderer(stencil, es3, current.model)
+                        }
                         renderer.headlights = headlightsFromCar
                         // 실제 창 크기로 그린다: 뷰 크기가 바뀐 뒤 크기 알림이 늦거나 빠지면 예전 크기로 그려
                         // 위쪽이 비어 검정·초록 줄무늬가 남고 차가 늘어나 보였다
@@ -308,7 +327,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         val override = viewCamera?.let { CameraRig.viewProjection(scene.copy(camera = it), fw, fh, inset) }
                         noteWorldShown(renderer.draw(scene, fw, fh, backdrop, inset, camera = override, lens = lens, city = city, world = world, sunDisc = sunDisc, hidden = hiddenParts))
                         // 루프·블라인드가 움직이는 중이거나 차가 달리는 중이면 다음 프레임도 그린다 (위치 사이를 메워 매끄럽게)
-                        if (renderer.shadesMoving || moving) synchronized(lock) { dirty = true }
+                        if (renderer.shadesMoving || renderer.animating || moving) synchronized(lock) { dirty = true }
                         // 버퍼 크기 변경은 화면을 한 번 넘긴(swap) 뒤에 적용된다: 아직 예전 크기로 그렸으면 한 번 더 그린다
                         if (fw != width || fh != height) synchronized(lock) { dirty = true }
                         if (!EGL14.eglSwapBuffers(display, window)) {
@@ -363,7 +382,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     /** GL 스레드 전용. */
-    private class Renderer(private val stencil: Boolean, private val es3: Boolean = false) {
+    private class Renderer(private val stencil: Boolean, private val es3: Boolean = false, private val model: Model3D = GrandeurModel.model) {
         /** 차가 알려 준 전조등 상태 (null 이면 어두울 때 자동). */
         var headlights: Boolean? = null
         private val program = link(GrandeurShader.VERTEX, GrandeurShader.FRAGMENT)
@@ -373,13 +392,14 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private val aNormal = GLES20.glGetAttribLocation(program, "aNormal")
         private val aUv = GLES20.glGetAttribLocation(program, "aUv")
         private val aAo = GLES20.glGetAttribLocation(program, "aAo")
-        private val model = GrandeurModel.model
         private val floor = GrandeurModel.floor
         private val sky = GrandeurModel.sky
-        private val parts: List<Part> = model.parts + floor + sky + GrandeurModel.tunnel
+        private val parts: List<Part> = model.parts + floor + sky + GrandeurModel.tunnel + CityScene.part
         private val floorIndex = model.parts.size
         private val skyIndex = model.parts.size + 1
         private val tunnelIndex = model.parts.size + 2
+        private val cityIndex = model.parts.size + 3
+        private fun cityAt(offset: Double) = Mat4.identity().also { it[12] = offset.toFloat() }
         private val centres: List<Vec3> = parts.map { SceneLook.centroid(it) }
         private val buffers = IntArray(parts.size)
         private val texture = IntArray(2) // 0: 17인치 화면, 1: 클러스터
@@ -417,10 +437,34 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             if (cluster) hasCluster = true else hasScreen = true
         }
 
+        /** 전동 커튼이 올라온 정도(0 내려감 ~ 1 다 올라옴). 닫힘/열림이 바뀌면 부드럽게 따라간다 (민범 커튼). */
+        private val raise = floatArrayOf(-1f, -1f, -1f)
+        private var raiseAt = 0L
+        var animating = false
+            private set
+
+        private fun curtainIndex(name: String): Int = when {
+            !name.startsWith("curtain:") -> -1
+            name.startsWith("curtain:REAR_LEFT_DOOR") -> 0
+            name.startsWith("curtain:REAR_RIGHT_DOOR") -> 1
+            else -> 2
+        }
+
         /** 그린 뒤 바깥 세계를 그렸으면 true. */
         fun draw(target: VehicleScene, w: Int, h: Int, backdrop: Int, inset: Inset, camera: Pair<Rig, FloatArray>? = null, lens: Boolean = false, city: CityBlocks? = null, world: World? = null, sunDisc: Boolean = true, hidden: List<String> = emptyList()): Boolean {
             val s = shades.follow(target)
             val look = SceneLook(s, backdrop)
+            val now = System.nanoTime()
+            val dt = ((now - raiseAt) / 1e9f).coerceIn(0f, 0.1f)
+            raiseAt = now
+            animating = false
+            for (k in 0..2) {
+                val goal = look.curtains[k]
+                if (raise[k] < 0f) raise[k] = goal
+                // 처음 빠르고 끝에서 느려지는 감속(약 0.9초)
+                raise[k] += (goal - raise[k]) * (1f - kotlin.math.exp(-dt * 4.2f))
+                if (kotlin.math.abs(goal - raise[k]) < 0.004f) raise[k] = goal else animating = true
+            }
             val toPost = lens && post.begin(w, h)
             if (!toPost) GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, w, h)
@@ -455,11 +499,15 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform1f(u("uOutdoor"), if (s.road) 1f else 0f)
             GLES20.glUniform1f(u("uRoad"), if (s.road) 1f else 0f)
             GLES20.glUniform1f(u("uTravel"), (s.distanceM % 11000.0).toFloat())
+            GLES20.glUniform3f(u("uSunTint"), look.sunTint[0], look.sunTint[1], look.sunTint[2])
+            GLES20.glUniform1f(u("uCarLit"), look.carLit)
+            GLES20.glUniform1f(u("uCabinLift"), look.cabinLift)
+            GLES20.glUniform1f(u("uCity"), if (s.city) 1f else 0f)
             GLES20.glUniform3f(u("uBg"), look.floorLinear[0], look.floorLinear[1], look.floorLinear[2])
             // 실내로 들어오는 햇빛도 루프가 바뀌는 만큼, 블라인드가 올라온 만큼 서서히
             GLES20.glUniform3f(u("uRoofA"), shades.roof[0], shades.roof[1], shades.roof[2])
             GLES20.glUniform3f(u("uRoofB"), shades.roof[3], shades.roof[4], shades.roof[5])
-            GLES20.glUniform3f(u("uCurtain"), shades.curtain[0], shades.curtain[1], shades.curtain[2])
+            GLES20.glUniform3f(u("uCurtain"), raise[0], raise[1], raise[2])
             GLES20.glUniform4f(u("uVisor"), look.visors[0], look.visors[1], look.visors[2], look.visors[3])
             GLES20.glUniform1i(u("uScreen"), 0)
             GLES20.glUniform1f(u("uFlat"), 0f)
@@ -538,9 +586,12 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 GLES20.glDisable(GLES20.GL_STENCIL_TEST)
             }
             // 3) 불투명 → 4) 반투명(뒤에서 앞으로)
-            val styles = shades.styles(s, model.parts).let { all ->
-                if (hidden.isEmpty()) all
-                else all.mapIndexed { i, st -> if (hidden.any { model.parts[i].name.startsWith(it) }) st.copy(visible = false) else st }
+            // 커튼은 내려가는 동안에도 그린다(닫힘 상태가 아니라 지금 올라온 정도로 보이기를 정한다)
+            val styles = shades.styles(s, model.parts).mapIndexed { i, st0 ->
+                val part = model.parts[i]
+                val k = curtainIndex(part.name)
+                val st = if (k < 0) st0 else st0.copy(visible = raise[k] > 0.01f && !(k == 2 && s.vehicle == Vehicle.SANTA_FE))
+                if (hidden.any { part.name.startsWith(it) }) st.copy(visible = false) else st
             }
             for (i in model.parts.indices) {
                 val st = styles[i]
@@ -608,7 +659,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private fun Vec3.distanceSquared(o: Vec3) = (x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) + (z - o.z) * (z - o.z)
 
         private fun transformFor(p: Part, s: VehicleScene): FloatArray =
-            SceneLook.wheelTransform(model, p, s.distanceM) ?: shades.curtainTransform(p) ?: identity
+            SceneLook.wheelTransform(model, p, s.distanceM) ?: identity  // 커튼은 민범 방식(uReveal 로 올라오는 만큼 보이기)
 
         private val shades = ShadeMotion(model.parts)
         val shadesMoving get() = shades.moving
@@ -641,6 +692,8 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
             GLES20.glUniform1f(u("uEmit"), m.emit)
             GLES20.glUniform1f(u("uTex"), m.texture)
             GLES20.glUniform1f(u("uQuilt"), m.quilt)
+            val curtain = curtainIndex(p.name)
+            if (curtain >= 0) GLES20.glUniform2f(u("uReveal"), 1f - raise[curtain], if (curtain == 2) 1f else 0f) else GLES20.glUniform2f(u("uReveal"), 0f, 0f)
             val c = centres[index]
             GLES20.glUniform3f(u("uCenter"), c.x.toFloat(), c.y.toFloat(), c.z.toFloat())
             bindPart(index, transformFor(p, s))
@@ -743,6 +796,17 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     companion object {
         /** 건물 벽 색(밝은 회색). 2D 주행 화면의 건물 색과 맞춘다. */
         private const val CITY_COLOR = 0xD3D8DF
+        /** 싼타페 모델: APK 에 구워 둔 파일을 쓰고(없거나 낡았으면 직접 만든다) 백그라운드에서 미리 읽는다. */
+        fun useSantaFe(context: Context) {
+            val assets = context.applicationContext.assets
+            SantaFeModel.useBundled {
+                runCatching {
+                    val revision = assets.open("models/santafe.sha256").bufferedReader().use { it.readText().trim() }
+                    if (revision == BuildConfig.GRANDEUR_MODEL_REVISION) ModelCache.read(GZIPInputStream(assets.open("models/santafe.mesh"))) else null
+                }.getOrNull()
+            }
+            SantaFeModel.prepareAsync()
+        }
 
         internal fun link(vertex: String, fragment: String): Int {
             fun compile(type: Int, source: String): Int {
@@ -785,7 +849,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         }
 
         private fun offscreen(scene: VehicleScene, shots: List<Shot>): List<Bitmap> {
-            GrandeurModel.model // 준비될 때까지 이 스레드에서 기다린다
+            scene.vehicle.model // 준비될 때까지 이 스레드에서 기다린다
             val pw = shots.maxOf { it.width } * 2
             val ph = shots.maxOf { it.height } * 2
             val display = DisplayPool.acquire()
@@ -804,7 +868,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                 surface = EGL14.eglCreatePbufferSurface(display, configs[0], intArrayOf(EGL14.EGL_WIDTH, pw, EGL14.EGL_HEIGHT, ph, EGL14.EGL_NONE), 0)
                 check(context != EGL14.EGL_NO_CONTEXT && surface != EGL14.EGL_NO_SURFACE) { "Pbuffer failed" }
                 check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "make current failed" }
-                val renderer = Renderer(stencil = true)
+                val renderer = Renderer(stencil = true, model = scene.vehicle.model)
                 try {
                     return shots.map { shot ->
                         val w = shot.width * 2
