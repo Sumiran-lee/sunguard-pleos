@@ -299,6 +299,8 @@ class DrivingActivity : AppCompatActivity() {
         // 3D 세계가 그려지면 2D 길은 숨기고 안내 표지만 겹친다. 세계가 없으면(터널·준비 전·실패) 예전 2D 화면 그대로.
         scene.showVehicle = true
         navigationCar.onWorldShown = { shown -> scene.overlayOnly = shown; scene.showVehicle = !shown }
+        // 내비 지도가 있는 경로는 3D 만 쓴다 (2D 옛 화면이 세계를 다시 만드는 순간마다 잠깐 덮였다)
+        if (roadside?.map != null) scene.visibility = View.GONE
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
         cabinTop.appearance(paint, interior)
@@ -440,7 +442,8 @@ class DrivingActivity : AppCompatActivity() {
         visualMode?.renderer?.headlightsFromCar = lightControl?.lowBeamOn
         navigationCar.bind(visualScene.copy(road = true))
         // 3D 시각 모드가 떠 있으면 그쪽 렌더러만 세계를 만든다 (같은 덩어리를 두 번 만들지 않게)
-        navigationCar.world(if (visualMode == null) route else null, roadside, distance, water)
+        // 차량 내부 보기 중에도 내비 3D 를 그린다: 차 안 가운데 화면에 지금 내비 화면이 그대로 비친다
+        navigationCar.world(route, roadside, distance, water)
         cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
         // 앰비언트 예고는 글로 알리지 않는다(조명 자체로 보여 준다)
         if (cue == null && cueWasActive) renderPanels(s, clock, occupied)
