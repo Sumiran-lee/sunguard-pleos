@@ -95,4 +95,7 @@
     <dimen name="drive_end_btn_h">60dp</dimen>
     <dimen name="drive_rail_end">420dp</dimen>
     <dimen name="drive_nav_dest">20sp</dimen>
+    <dimen name="drive_ctrl_h">56dp</dimen>
+    <dimen name="drive_ctrl_x">46dp</dimen>
+    <dimen name="drive_ctrl_x_pad">13dp</dimen>
 </resources>

@@ -232,42 +232,6 @@
 
         </LinearLayout>
 
-        <!-- 가운데 아래: 내비 | 차량 전환 (투명 알약, 지금 화면 쪽이 흰색). 차 모델과 붙지 않게 아래 여백 -->
-        <LinearLayout
-            android:id="@+id/modeToggle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="@dimen/drive_toggle_bottom"
-            android:background="@drawable/bg_clear_pill"
-            android:orientation="horizontal"
-            android:padding="3dp">
-
-            <TextView
-                android:id="@+id/modeNav"
-                android:layout_width="@dimen/drive_toggle_seg"
-                android:layout_height="@dimen/drive_toggle_h"
-                android:background="@drawable/bg_toggle_on"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:text="내비"
-                android:textColor="@color/ivi_text_primary"
-                android:textSize="@dimen/drive_body" />
-
-            <TextView
-                android:id="@+id/visualModeButton"
-                android:layout_width="@dimen/drive_toggle_seg"
-                android:layout_height="@dimen/drive_toggle_h"
-                android:contentDescription="차량 시각 모드 열기"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:shadowColor="#66000000"
-                android:shadowRadius="5"
-                android:text="차량"
-                android:textColor="@android:color/white"
-                android:textSize="@dimen/drive_body" />
-        </LinearLayout>
-
         <FrameLayout
             android:id="@+id/miniMapFrame"
             android:visibility="gone"
@@ -381,25 +345,6 @@
                     android:textColor="@color/glass_text"
                     android:textSize="@dimen/drive_body" />
 
-                <com.example.hyundai_sun.ui.AheadBarView
-                    android:id="@+id/aheadBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/drive_bar_h"
-                    android:layout_marginTop="16dp" />
-
-                <LinearLayout
-                    android:id="@+id/aheadTicks"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:orientation="horizontal" />
-
-                <LinearLayout
-                    android:id="@+id/aheadEvents"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- 차 안 햇빛: 글 없이 그림만 (3D 차 + 스마트 비전 루프) -->
@@ -455,39 +400,110 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- 주행 종료 (도착 시각은 위 안내 알약으로 옮김) -->
-            <FrameLayout
+            <!-- 앞으로: 띠 + 다음 일 목록 -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="@dimen/drive_end_card_h"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/drive_gap"
-                android:background="@drawable/bg_glass_dark">
+                android:background="@drawable/bg_glass_dark"
+                android:orientation="vertical"
+                android:padding="@dimen/drive_card_pad">
 
                 <TextView
-                    android:id="@+id/endButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="@dimen/drive_end_btn_h"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_glass_btn"
-                    android:gravity="center"
-                    android:paddingStart="36dp"
-                    android:paddingEnd="36dp"
-                    android:text="주행 종료"
+                    android:layout_height="wrap_content"
+                    android:text="앞으로"
                     android:textColor="@android:color/white"
-                    android:textSize="@dimen/drive_nav_sub"
+                    android:textSize="@dimen/drive_body"
                     android:textStyle="bold" />
+
+                <com.example.hyundai_sun.ui.AheadBarView
+                    android:id="@+id/aheadBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/drive_bar_h"
+                    android:layout_marginTop="12dp" />
+
+                <LinearLayout
+                    android:id="@+id/aheadTicks"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal" />
+
+                <LinearLayout
+                    android:id="@+id/aheadEvents"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- 조작 줄 (얇게): 내비 | 차량 + X(주행 종료) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/drive_ctrl_h"
+                android:layout_marginTop="@dimen/drive_gap"
+                android:background="@drawable/bg_glass_dark_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="5dp">
+
+                <LinearLayout
+                    android:id="@+id/modeToggle"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_clear_pill"
+                    android:orientation="horizontal"
+                    android:padding="3dp">
+
+                    <TextView
+                        android:id="@+id/modeNav"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_toggle_on"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:text="내비"
+                        android:textColor="@color/ivi_text_primary"
+                        android:textSize="@dimen/drive_body" />
+
+                    <TextView
+                        android:id="@+id/visualModeButton"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:contentDescription="차량 시각 모드 열기"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:text="차량"
+                        android:textColor="@android:color/white"
+                        android:textSize="@dimen/drive_body" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/endButton"
+                    android:layout_width="@dimen/drive_ctrl_x"
+                    android:layout_height="@dimen/drive_ctrl_x"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_glass_btn"
+                    android:contentDescription="주행 종료"
+                    android:padding="@dimen/drive_ctrl_x_pad"
+                    android:src="@drawable/ic_close_x"
+                    app:tint="@android:color/white" />
 
                 <TextView
                     android:id="@+id/etaText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
                     android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/restText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>

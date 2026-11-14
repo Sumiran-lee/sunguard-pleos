@@ -304,11 +304,6 @@ class DrivingActivity : AppCompatActivity() {
         findViewById<View>(R.id.visualModeButton).setOnClickListener { openVisualMode() }
         scrubBar = findViewById(R.id.scrubBar)
         routeRail = findViewById(R.id.routeRail)
-        // 내비 | 차량 버튼은 오른쪽 유리 패널을 뺀 왼쪽 빈 곳의 가운데에
-        findViewById<View>(R.id.rightColumn).addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
-            val free = (v.parent as View).width - (r - l) - (v.layoutParams as android.view.ViewGroup.MarginLayoutParams).marginEnd
-            findViewById<View>(R.id.modeToggle).translationX = (free - (v.parent as View).width) / 2f
-        }
         // 세로 막대를 위아래로 끌면 경로 위 그 지점으로 옮긴다 (예전 위치 끌기 막대처럼)
         routeRail.onSeek = { f, dragging ->
             scrubbing = dragging
@@ -319,7 +314,7 @@ class DrivingActivity : AppCompatActivity() {
         setUpScrub()
         // 디자인 시안·촬영용: 화면 위 안내(내비 카드·속도·버튼·세로 막대)를 모두 숨긴 3D 장면만
         if (intent.getBooleanExtra(EXTRA_CLEAN_UI, false)) {
-            for (id in intArrayOf(R.id.navChip, R.id.speedChip, R.id.modeToggle, R.id.routeRail, R.id.topScrim)) findViewById<View>(id).visibility = View.GONE
+            for (id in intArrayOf(R.id.navChip, R.id.speedChip, R.id.routeRail, R.id.topScrim)) findViewById<View>(id).visibility = View.GONE
         }
         // 디자인 시안용: 오른쪽 열을 숨겨 3D 화면을 가로 전체로
         if (intent.getBooleanExtra(EXTRA_NO_PANEL, false)) findViewById<View>(R.id.rightColumn).visibility = View.GONE
@@ -562,10 +557,10 @@ class DrivingActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(10), 0, 0)
-                addView(text(e.time, R.dimen.drive_body, R.color.ivi_text_secondary).apply { fontFeatureSettings = "tnum" },
+                addView(text(e.time, R.dimen.drive_body, R.color.glass_sub).apply { fontFeatureSettings = "tnum" },
                     LinearLayout.LayoutParams(dp(48), -2))
                 addView(dot(AheadBarView.color(e.kind)), LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(10) })
-                addView(text(e.text, R.dimen.drive_body, R.color.ivi_text_primary))
+                addView(text(e.text, R.dimen.drive_body, R.color.glass_text))
             })
         }
 
