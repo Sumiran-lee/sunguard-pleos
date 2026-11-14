@@ -127,6 +127,13 @@ class ParkingActivity : AppCompatActivity() {
             override fun handleOnBackPressed() = leave()
         })
 
+        // 메인 화면 탭처럼: 연회색 알약 안에서 흰 알약이 미끄러진다
+        fun SegmentedTabs.mainStyle() {
+            pill = true; sliding = true
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFEEF0F3.toInt()); cornerRadius = dp(40).toFloat() }
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        listOf(R.id.lotTabs, R.id.stayTabs, R.id.arriveTabs).forEach { findViewById<SegmentedTabs>(it).mainStyle() }
         findViewById<SegmentedTabs>(R.id.lotTabs).apply {
             setItems(ParkingLot.ALL.map { it.short })
             select(lotIndex)

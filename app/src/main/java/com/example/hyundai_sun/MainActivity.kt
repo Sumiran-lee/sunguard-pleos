@@ -279,6 +279,8 @@ class MainActivity : AppCompatActivity() {
         }
         trips = loadTrips()
         bindViews()
+        // 싼타페 3D 모델을 미리 읽어 둔다: 처음 싼타페로 바꿀 때 몇 초씩 안 바뀌는 것처럼 보였다
+        window.decorView.postDelayed({ if (!isDestroyed) com.example.hyundai_sun.ui.GrandeurView.useSantaFe(this) }, 3000)
         setUpControls()
         buildCards()
 
@@ -613,7 +615,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.parkingButton).apply {
-            applyPressEffect()
+            // 3초 꾹 누르면 시연 설정 (주행 속도 · 탑승자). 눌림 효과도 같이 처리한다
+            var longFired = false
+            val hold = Runnable { longFired = true; scaleX = 1f; scaleY = 1f; showDemoSettings() }
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { longFired = false; v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start(); v.postDelayed(hold, 3000) }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { v.removeCallbacks(hold); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                }
+                longFired  // 설정 창을 띄웠으면 클릭(주차 모드 열기)은 하지 않는다
+            }
             setOnClickListener {
                 setPlaying(false)
                 startActivity(Intent(this@MainActivity, ParkingActivity::class.java)
@@ -644,7 +655,8 @@ class MainActivity : AppCompatActivity() {
                 .putExtra(DrivingActivity.EXTRA_VEHICLE, geometry.name)
                 .putExtra(DrivingActivity.EXTRA_PAINT, paint.code)
                 .putExtra(DrivingActivity.EXTRA_INTERIOR, interior.name)
-                .putExtra(DrivingActivity.EXTRA_OCCUPIED, occupied))
+                .putExtra(DrivingActivity.EXTRA_OCCUPIED, occupied)
+                .apply { demoSpeedKmh().takeIf { it > 0 }?.let { putExtra("debug_speed_kmh", it.toFloat()) } })
         }
     }
 
@@ -1045,6 +1057,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 시연 경로 해 방향 설정 (숨은 창). 터널 전·후 해 방향 넷과 고도. */
+    /** 시연 주행 속도 (km/h). 0 이면 실제 차 속도 / 기본 시뮬레이션. */
+    private fun demoSpeedKmh(): Int = getSharedPreferences("demo_settings", MODE_PRIVATE).getInt("speed_kmh", 0)
+
+    /** 주차모드 3초 꾹: 시연 설정 — 주행 속도, 탑승자. */
+    private fun showDemoSettings() {
+        val prefs = getSharedPreferences("demo_settings", MODE_PRIVATE)
+        var speed = prefs.getInt("speed_kmh", 0)
+        val pad = dp(20f).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val speedText = TextView(this).apply { textSize = 16f; setTextColor(color(R.color.ivi_text_primary)) }
+        fun showSpeed() { speedText.text = if (speed == 0) "주행 속도 · 기본 (실제 차 속도)" else "주행 속도 · $speed km/h" }
+        showSpeed()
+        box.addView(speedText)
+        box.addView(android.widget.SeekBar(this).apply {
+            max = 16; progress = speed / 10   // 0 ~ 160 km/h, 10 단위
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, fromUser: Boolean) { speed = v * 10; showSpeed() }
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f).toInt() })
+        box.addView(TextView(this).apply {
+            text = "탑승자"; textSize = 16f; setTextColor(color(R.color.ivi_text_primary)); setPadding(0, pad, 0, dp(4f).toInt())
+        })
+        val checks = geometry.seats.map { seat ->
+            seat to android.widget.CheckBox(this).apply { text = seat.label; textSize = 15f; isChecked = store.state.isOccupied(seat) }
+        }
+        checks.forEach { (_, cb) -> box.addView(cb) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("시연 설정")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("적용") { _, _ ->
+                prefs.edit().putInt("speed_kmh", speed).apply()
+                val seats = checks.filter { it.second.isChecked }.map { it.first }
+                store.update { st -> st.copy(occupied = seats.associateWith { true }) }
+                render()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
     private fun showDemoSunDialog() {
         val demo = com.example.hyundai_sun.sun.DemoSun
         val dirs = com.example.hyundai_sun.sun.DemoSun.Dir.entries

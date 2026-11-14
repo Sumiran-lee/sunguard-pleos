@@ -313,7 +313,11 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         }
                         val (scene, moving) = smoothed()
                         // 차종이 바뀌면(메인에서 그랜저↔싼타페) 이 GL 문맥에서 모델 버퍼를 새로 올린다
-                        if (scene.vehicle != current) {
+                        // 새 차 모델이 아직 읽히는 중이면 지금 차를 계속 그리며 기다린다 (화면이 멈춘 것처럼 보이지 않게)
+                        if (scene.vehicle != current && !scene.vehicle.isReady) {
+                            if (scene.vehicle == Vehicle.SANTA_FE) SantaFeModel.prepareAsync()
+                            postDelayed({ renderThread?.requestFrame() }, 120)
+                        } else if (scene.vehicle != current) {
                             renderer.release()
                             current = scene.vehicle
                             renderer = Renderer(stencil, es3, current.model)
@@ -324,8 +328,10 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                         val sz = IntArray(1)
                         val fw = if (EGL14.eglQuerySurface(display, window, EGL14.EGL_WIDTH, sz, 0) && sz[0] > 0) sz[0] else width.coerceAtLeast(1)
                         val fh = if (EGL14.eglQuerySurface(display, window, EGL14.EGL_HEIGHT, sz, 0) && sz[0] > 0) sz[0] else height.coerceAtLeast(1)
-                        val override = viewCamera?.let { CameraRig.viewProjection(scene.copy(camera = it), fw, fh, inset) }
-                        noteWorldShown(renderer.draw(scene, fw, fh, backdrop, inset, camera = override, lens = lens, city = city, world = world, sunDisc = sunDisc, hidden = hiddenParts))
+                        if (scene.vehicle != current) continue  // 새 차가 준비될 때까지 마지막 화면(지금 차)을 그대로 둔다
+                        val shown = scene
+                        val override = viewCamera?.let { CameraRig.viewProjection(shown.copy(camera = it), fw, fh, inset) }
+                        noteWorldShown(renderer.draw(shown, fw, fh, backdrop, inset, camera = override, lens = lens, city = city, world = world, sunDisc = sunDisc, hidden = hiddenParts))
                         // 루프·블라인드가 움직이는 중이거나 차가 달리는 중이면 다음 프레임도 그린다 (위치 사이를 메워 매끄럽게)
                         if (renderer.shadesMoving || renderer.animating || moving) synchronized(lock) { dirty = true }
                         // 버퍼 크기 변경은 화면을 한 번 넘긴(swap) 뒤에 적용된다: 아직 예전 크기로 그렸으면 한 번 더 그린다

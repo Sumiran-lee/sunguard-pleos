@@ -32,8 +32,7 @@
                 android:id="@+id/parkBack"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
-                android:layout_marginStart="-10dp"
-                android:background="@drawable/bg_text_button"
+                android:background="@drawable/bg_circle_button"
                 android:contentDescription="뒤로"
                 android:padding="10dp"
                 android:src="@drawable/ic_back" />
