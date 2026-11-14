@@ -40,7 +40,7 @@
     <!-- 주행 화면 -->
     <dimen name="drive_pad">8dp</dimen>
     <dimen name="drive_gap">8dp</dimen>
-    <dimen name="drive_col_width">270dp</dimen>
+    <dimen name="drive_col_width">236dp</dimen>
     <dimen name="drive_card_pad">12dp</dimen>
     <dimen name="drive_title">16sp</dimen>
     <dimen name="drive_body">12sp</dimen>
@@ -90,12 +90,13 @@
     <dimen name="drive_navpill_h">34dp</dimen>
     <dimen name="drive_navpill_icon_box">34dp</dimen>
     <dimen name="drive_navpill_div">14dp</dimen>
-    <dimen name="drive_roof_w">54dp</dimen>
+    <dimen name="drive_roof_w">40dp</dimen>
     <dimen name="drive_end_card_h">66dp</dimen>
     <dimen name="drive_end_btn_h">44dp</dimen>
-    <dimen name="drive_rail_end">300dp</dimen>
+    <dimen name="drive_rail_end">256dp</dimen>
     <dimen name="drive_nav_dest">14sp</dimen>
     <dimen name="drive_ctrl_h">42dp</dimen>
     <dimen name="drive_ctrl_x">32dp</dimen>
     <dimen name="drive_ctrl_x_pad">9dp</dimen>
+    <dimen name="drive_legend_w">60dp</dimen>
 </resources>

@@ -388,16 +388,17 @@
                         android:id="@+id/roofPanel"
                         android:layout_width="@dimen/drive_roof_w"
                         android:layout_height="match_parent"
-                        android:layout_marginStart="8dp"
-                        android:layout_marginEnd="16dp" />
-                </LinearLayout>
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="12dp" />
 
-                <LinearLayout
-                    android:id="@+id/seatLegend"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:orientation="vertical"
-                    android:visibility="gone" />
+                    <!-- 상태: 운전석·동승석(탄 자리만)·루프·블라인드 -->
+                    <LinearLayout
+                        android:id="@+id/seatLegend"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="@dimen/drive_legend_w"
+                        android:orientation="vertical" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- 앞으로: 띠 + 다음 일 목록 -->

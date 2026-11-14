@@ -519,32 +519,21 @@ class DrivingActivity : AppCompatActivity() {
         shadeControl?.update(shade)
         whoText.text = who(occupied)
         seatLegend.removeAllViews()
-        listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").forEach { (seat, name) ->
+        // 차 안 햇빛 옆 상태: 작은 이름 + 큰 값 (탄 좌석만, 그리고 루프·블라인드)
+        fun stat(name: String, value: String, valueColor: Int) {
+            seatLegend.addView(text(name, R.dimen.drive_small, R.color.glass_sub))
+            seatLegend.addView(text(value, R.dimen.drive_nav_sub, R.color.glass_text).apply {
+                setTextColor(valueColor); typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setPadding(0, 0, 0, dp(10))
+            })
+        }
+        listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").filter { it.first in occupied }.forEach { (seat, name) ->
             val e = s.moment.cabin.seats[seat]?.exposure
-            val taken = seat in occupied
-            seatLegend.addView(legendRow(name, if (taken) seatState(e, s.moment.cabin.seats[seat]?.window) else "빈 자리",
-                if (taken) CabinTopView.seatColor(e) else null))
+            val glare = e == com.example.hyundai_sun.cabin.SunExposure.GLARE || e == com.example.hyundai_sun.cabin.SunExposure.DIRECT
+            stat(name, seatState(e, s.moment.cabin.seats[seat]?.window), if (glare) 0xFFFFA85C.toInt() else 0xFFFFFFFF.toInt())
         }
-        shadeLine(shade)?.let { line ->
-            seatLegend.addView(text(line, R.dimen.drive_body, R.color.ivi_text_secondary).apply { setPadding(0, dp(12), 0, 0) })
-        }
-        s.rearPercent?.let { (l, r) ->
-            val leftBetter = l <= r
-            seatLegend.addView(text("", R.dimen.drive_body, R.color.ivi_text_secondary).apply {
-                val side = if (leftBetter) "왼쪽" else "오른쪽"
-                val line = "뒷좌석은 ${side}이 덜 눈부셔요"
-                text = SpannableString(line).apply {
-                    val i = line.indexOf(side)
-                    setSpan(ForegroundColorSpan(color(R.color.ivi_sun_shade)), i, i + side.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                setPadding(0, dp(14), 0, dp(8))
-            })
-            seatLegend.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(pill("왼쪽 $l%", leftBetter))
-                addView(pill("오른쪽 $r%", !leftBetter), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-            })
-        }
+        stat("루프", if (shade.roofOpaque.isEmpty()) "모두 투명" else "${shade.roofOpaque.size}칸 가림", 0xFFFFFFFF.toInt())
+        stat("블라인드", if (shade.blinds.isEmpty()) "내림" else "올림", 0xFFFFFFFF.toInt())
 
         // 앞으로 20분
         aheadBar.bind(s.spans)
