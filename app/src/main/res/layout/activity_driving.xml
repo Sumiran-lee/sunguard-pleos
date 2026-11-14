@@ -380,11 +380,29 @@
                     android:gravity="center"
                     android:orientation="horizontal">
 
+                    <!-- 위에서 본 차 + 둘레의 해 -->
                     <FrameLayout
-                        android:id="@+id/cabinInsetHolder"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:layout_weight="1" />
+                        android:layout_weight="1">
+
+                        <com.example.hyundai_sun.ui.GrandeurTopView
+                            android:id="@+id/cabinTop"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:layout_margin="@dimen/drive_top_car_margin" />
+
+                        <com.example.hyundai_sun.ui.SunAroundView
+                            android:id="@+id/sunAround"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+
+                        <FrameLayout
+                            android:id="@+id/cabinInsetHolder"
+                            android:layout_width="0dp"
+                            android:layout_height="0dp"
+                            android:visibility="gone" />
+                    </FrameLayout>
 
                     <com.example.hyundai_sun.ui.RoofPanelView
                         android:id="@+id/roofPanel"
@@ -392,11 +410,6 @@
                         android:layout_height="match_parent"
                         android:layout_marginStart="12dp" />
 
-                    <com.example.hyundai_sun.ui.GrandeurTopView
-                        android:id="@+id/cabinTop"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
 
                     <LinearLayout
                         android:id="@+id/seatLegend"

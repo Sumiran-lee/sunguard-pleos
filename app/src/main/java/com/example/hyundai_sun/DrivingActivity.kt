@@ -304,6 +304,7 @@ class DrivingActivity : AppCompatActivity() {
         cabinTop.appearance(paint, interior)
         cabinInset = com.example.hyundai_sun.ui.GrandeurCabinView(this).apply {
             useAsInset(); showSeatChips = false; sunEdge = true; zoomInterior(1.45f)
+            visibility = View.GONE
             appearance(paint, interior)
         }
         findViewById<FrameLayout>(R.id.cabinInsetHolder).addView(cabinInset, FrameLayout.LayoutParams(-1, -1))
@@ -523,8 +524,9 @@ class DrivingActivity : AppCompatActivity() {
         val shade = updateShade(here.distanceM, clock, occupied, sun.isUp)
         // 3D 위 시점에도 차광 일정(올린 블라인드·불투명 루프 칸)을 그대로 보여 준다
         cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, sun.elevationDeg, shade)
-        cabinInset.setRoad(route, here.distanceM, null, null)
-        cabinInset.bind(geometry, s.moment.sun, emptyList(), s.moment.cabin, occupied, here.headingDeg, editable = false)
+        // 위에서 본 차 둘레의 해: 실제 방향 (해가 차에 들 때만)
+        findViewById<com.example.hyundai_sun.ui.SunAroundView>(R.id.sunAround).bind(
+            s.moment.cabin.relativeBearingDeg.takeIf { sunVisible }, s.kind == DriveKind.FRONT)
         roofPanel.bind(shade)
         shadeControl?.update(shade)
         whoText.text = who(occupied)
