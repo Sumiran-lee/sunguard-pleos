@@ -152,7 +152,7 @@ class TmapPredictionSource(private val onProfile: (Route, Int, TrafficProfile) -
     private companion object {
         const val TAG = "TmapPrediction"
         /** TMAP 예상 교통 호출을 막는다 (테스트 기간). */
-        const val PAUSED = true
+        const val PAUSED = false
         const val ENDPOINT = "https://apis.openapi.sk.com/tmap/routes/prediction?version=1&reqCoordType=WGS84GEO&resCoordType=WGS84GEO&sort=index"
         const val LENGTH_TOLERANCE = 0.2
         const val RETRY_MS = 20_000L
