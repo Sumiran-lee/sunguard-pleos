@@ -96,6 +96,7 @@
 
         <TextView
             android:id="@+id/vehicleConnection"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
@@ -106,6 +107,7 @@
 
         <TextView
             android:id="@+id/drivingStatus"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
@@ -171,6 +173,7 @@
             <!-- 촬영용: 실제 싼타페에서 화면 공유로 찍을 세 장면(터널 출구·도심 주행·자동 주차) -->
             <TextView
                 android:id="@+id/filmingButton"
+                android:visibility="gone"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
@@ -608,14 +611,54 @@
                     style="@style/Text.Small"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="12dp" />
+                    android:layout_marginEnd="14dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="@color/ivi_text_primary" />
 
-                <TextView
-                    android:id="@+id/nowButton"
-                    style="@style/TextButton"
+                <!-- 날짜 변경 · 지금: 탭 줄과 같은 연회색 알약 하나에 -->
+                <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="지금" />
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_chip_track"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="4dp">
+
+                    <TextView
+                        android:id="@+id/dateButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_chip_item"
+                        android:drawableStart="@drawable/ic_calendar_small"
+                        android:drawablePadding="6dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="16dp"
+                        android:text="날짜 변경"
+                        android:textColor="@color/ivi_text_primary"
+                        android:textSize="14sp" />
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="16dp"
+                        android:layout_marginStart="2dp"
+                        android:layout_marginEnd="2dp"
+                        android:background="#FFD5D9DF" />
+
+                    <TextView
+                        android:id="@+id/nowButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_chip_item"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:text="지금"
+                        android:textColor="@color/ivi_accent"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <ImageView
                     android:id="@+id/sheetArrow"
@@ -650,12 +693,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1" />
 
-                    <TextView
-                        android:id="@+id/dateButton"
-                        style="@style/TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="날짜 변경" />
                 </LinearLayout>
 
                 <com.example.hyundai_sun.ui.DepartureChartView

@@ -190,6 +190,8 @@ object CameraRig {
         }
         // 거울 시점은 확대가 화각 대신 앞뒤 이동이다(위에서 처리).
         if (!mirror) fov = (fov / scene.zoom.coerceIn(0.70f, 1.90f)).coerceIn(14.0, 100.0)
+        // 싼타페는 그랜저보다 높고 커 보여서 바깥 시점에서 조금 물러선다
+        if (scene.vehicle == Vehicle.SANTA_FE && (scene.camera == Camera.EXTERIOR || scene.camera == Camera.CABIN || scene.camera == Camera.TOP)) fov *= 1.12
         // 좁은 카드에서도 5 m 차체가 다 들어오게 물러선다.
         val fit = FIT[scene.camera] ?: 0.0
         val fitted = if (aspect < fit) target + (eye - target) * (fit / aspect) else eye

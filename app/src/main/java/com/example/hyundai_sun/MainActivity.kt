@@ -322,7 +322,7 @@ class MainActivity : AppCompatActivity() {
         val infoBottom = dp(58f).toInt()  // 시점 탭 아래
         // 차는 카드보다 작게: 둘레의 지면 원·해·해를 가린 산·건물이 차에 가리지 않고 보이게
         val side = cabinCard.layoutParams.width * 0.13f
-        val showInset = insetOn && !mapBig && cabinView.isExterior
+        val showInset = insetOn && !mapBig
         val insetRight = if (showInset) cabinCard.layoutParams.width * 0.30f + dp(14f) else side
         val target = com.example.hyundai_sun.model3d.Inset(
             left = if (showInset) side * 0.4f else side,
@@ -1195,7 +1195,7 @@ class MainActivity : AppCompatActivity() {
         // 오른쪽 '탑승자 햇빛' 창 (지도를 볼 때는 숨긴다)
         val barH = dp(64f).toInt()
         val insetW = (innerW * 0.30f).toInt()
-        val insetVisible = insetOn && !mapBig && cabinView.isExterior  // 실내·좌석에서는 큰 화면이 이미 좌석을 보여 준다
+        val insetVisible = insetOn && !mapBig
 
         if (animate) {
             TransitionManager.beginDelayedTransition(stage, ChangeBounds().apply { duration = 420; interpolator = EASE; excludeTarget(insetCard, true) })  // 탑승자 창은 따로 미끄러진다
