@@ -34,6 +34,7 @@ class BakeModelTest {
             assertEquals(a.material, b.material)
             assertTrue(a.vertices.contentEquals(b.vertices))
         }
+        asset.delete()  // Windows: 이미 있으면 renameTo 가 실패한다
         check(temp.renameTo(asset))
         File(dir, "$name.sha256").writeText(BuildConfig.GRANDEUR_MODEL_REVISION + "\n")
         println("BAKED $name vertices=${model.vertexCount} bytes=${asset.length()} decodeMs=${(System.nanoTime()-start)/1_000_000}")

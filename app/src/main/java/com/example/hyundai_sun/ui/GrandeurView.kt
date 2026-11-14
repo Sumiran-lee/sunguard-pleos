@@ -121,6 +121,7 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     private var presented = false
 
     init {
+        if (!isInEditMode) registerSantaFe(context)
         isOpaque = false
         surfaceTextureListener = this
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -824,14 +825,23 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
         private const val CITY_COLOR = 0xD3D8DF
         /** 싼타페 모델: APK 에 구워 둔 파일을 쓰고(없거나 낡았으면 직접 만든다) 백그라운드에서 미리 읽는다. */
         fun useSantaFe(context: Context) {
+            registerSantaFe(context)
+            SantaFeModel.prepareAsync()
+        }
+
+        /**
+         * 싼타페 모델을 앱에 들어 있는 파일에서 읽도록 알려 둔다 (읽기는 처음 쓸 때). 이걸 하기 전에 누가 모델을 쓰면
+         * (지도 위 차 그림 등) 파일 대신 처음부터 만들어서 40초 가까이 걸렸다.
+         */
+        fun registerSantaFe(context: Context) {
             val assets = context.applicationContext.assets
             SantaFeModel.useBundled {
                 runCatching {
                     val revision = assets.open("models/santafe.sha256").bufferedReader().use { it.readText().trim() }
-                    if (revision == BuildConfig.GRANDEUR_MODEL_REVISION) ModelCache.read(GZIPInputStream(assets.open("models/santafe.mesh"))) else null
-                }.getOrNull()
+                    if (revision == BuildConfig.GRANDEUR_MODEL_REVISION) ModelCache.read(GZIPInputStream(assets.open("models/santafe.mesh")))
+                    else { Log.w("SantaFeModel", "bundled revision $revision != ${BuildConfig.GRANDEUR_MODEL_REVISION}"); null }
+                }.onFailure { Log.w("SantaFeModel", "bundled read failed", it) }.getOrNull()
             }
-            SantaFeModel.prepareAsync()
         }
 
         internal fun link(vertex: String, fragment: String): Int {
