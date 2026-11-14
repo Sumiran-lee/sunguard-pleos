@@ -522,7 +522,10 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
         private fun carHull(vp: FloatArray): android.graphics.Path? {
             val src = (if (GrandeurModel.isReady) bodyPoints else null) ?: return null
             val pts = ArrayList<android.graphics.PointF>(src.size / 3)
-            for (k in 0 until src.size / 3) pts += project(vp, src[3 * k].toDouble(), src[3 * k + 1].toDouble(), src[3 * k + 2].toDouble()) ?: continue
+            // 차 윤곽은 그랜저 모델에서 뽑는다. 싼타페는 더 높고 넓으니 그만큼 키운다
+            val santa = scene.vehicle == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE
+            val sz = if (santa) 1.25 else 1.0; val sy = if (santa) 1.06 else 1.0
+            for (k in 0 until src.size / 3) pts += project(vp, src[3 * k].toDouble(), src[3 * k + 1] * sy, src[3 * k + 2] * sz + (if (santa) 0.05 else 0.0)) ?: continue
             if (pts.size < 3) return null
             val sorted = pts.sortedWith(compareBy({ it.x }, { it.y }))
             fun cross(o: android.graphics.PointF, a: android.graphics.PointF, b: android.graphics.PointF) = (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
@@ -630,7 +633,8 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             bottoms.asReversed().forEach { path.lineTo(it.x, it.y) }
             path.close()
             c.save()
-            if (behindCar && hull != null) c.clipOutPath(hull)
+            // 건물·산이 차 앞에 와도 차를 덮지 않게 늘 차 모양은 비운다
+            if (hull != null) c.clipOutPath(hull)
             val topY = tops.minOf { it.y }; val bottomY = bottoms.maxOf { it.y }
             if (building) {
                 // 해: 건물 꼭대기 바로 뒤 (빛무리가 건물 위로 번지고, 원반은 건물에 반쯤 가린다)

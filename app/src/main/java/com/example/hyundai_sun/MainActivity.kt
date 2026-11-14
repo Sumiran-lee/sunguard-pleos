@@ -1238,7 +1238,7 @@ class MainActivity : AppCompatActivity() {
 
         routeMap.interactive = mapBig
         fadeTo(mapLegend, mapBig)  // 범례(원활·서행·…)는 지도 위 왼쪽 위 원래 자리
-        fadeTo(briefRow, !mapBig)  // 지도를 펼치면 '출발 전 …' 대신 범례만
+        briefRow.visibility = View.VISIBLE; briefRow.alpha = 1f  // 지도를 펼쳐도 브리핑 줄은 그대로
         map3dButton.visibility = View.GONE
         if (!mapBig) setMap3d(false)
         swapButton.contentDescription = if (mapBig) "시뮬레이션 크게 보기" else "지도 크게 보기"
