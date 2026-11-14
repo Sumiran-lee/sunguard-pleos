@@ -1148,43 +1148,42 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDemoSunDialog() {
         val demo = com.example.hyundai_sun.sun.DemoSun
-        val dirs = com.example.hyundai_sun.sun.DemoSun.Dir.entries
-        val picked = demo.phases.toMutableList()
-        var elev = demo.elevationDeg
+        val dirs = demo.dirs.toMutableList()
+        val heights = demo.heights.toMutableList()
         val pad = dp(20f).toInt()
-        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
         val onSwitch = android.widget.Switch(this).apply { text = "시연 해 방향 쓰기"; isChecked = demo.enabled; textSize = 16f }
         box.addView(onSwitch)
-        val titles = listOf("1번 터널 들어가기 전", "1번 터널 나온 뒤", "2번 터널 들어가기 전", "2번 터널 나온 뒤")
-        titles.forEachIndexed { i, title ->
-            box.addView(TextView(this).apply { text = title; textSize = 14f; setPadding(0, pad / 2, 0, 0) })
-            val group = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.HORIZONTAL }
-            dirs.forEach { d ->
-                val rb = android.widget.RadioButton(this).apply { text = d.label; id = View.generateViewId(); isChecked = picked[i] == d }
-                rb.setOnCheckedChangeListener { _, on -> if (on) picked[i] = d }
-                group.addView(rb)
-            }
-            box.addView(group)
-        }
-        val elevText = TextView(this).apply { textSize = 14f; setPadding(0, pad / 2, 0, 0) }
-        fun showElev() { elevText.text = "해 고도 ${elev.toInt()}° (낮을수록 눈부심이 세다)" }
-        showElev()
-        box.addView(elevText)
-        box.addView(android.widget.SeekBar(this).apply {
-            max = 50; progress = (elev - 5).toInt().coerceIn(0, 50)
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, fromUser: Boolean) { elev = 5.0 + v; showElev() }
-                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
-                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
-            })
+        box.addView(TextView(this).apply {
+            text = "해가 '높게'면 스마트 비전 루프가 칸마다 바뀌고, '낮게'면 옆창·앞유리 눈부심이에요."
+            textSize = 13f; setTextColor(color(R.color.ivi_text_secondary)); setPadding(0, dp(4f).toInt(), 0, 0)
         })
+        fun radios(labels: List<String>, selected: Int, onPick: (Int) -> Unit) = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            labels.forEachIndexed { k, label ->
+                addView(android.widget.RadioButton(this@MainActivity).apply {
+                    text = label; id = View.generateViewId(); isChecked = k == selected
+                    setOnCheckedChangeListener { _, on -> if (on) onPick(k) }
+                })
+            }
+        }
+        val dirValues = com.example.hyundai_sun.sun.DemoSun.Dir.entries
+        val heightValues = com.example.hyundai_sun.sun.DemoSun.Height.entries
+        demo.segmentTitles.forEachIndexed { i, title ->
+            box.addView(TextView(this).apply {
+                text = "${i + 1}. $title"; textSize = 15f; setTextColor(color(R.color.ivi_text_primary))
+                setPadding(0, pad * 3 / 4, 0, 0)
+            })
+            box.addView(radios(dirValues.map { it.label }, dirValues.indexOf(dirs[i])) { dirs[i] = dirValues[it] })
+            box.addView(radios(heightValues.map { "해 ${it.label}" }, heightValues.indexOf(heights[i])) { heights[i] = heightValues[it] })
+        }
         android.app.AlertDialog.Builder(this)
             .setTitle("시연 햇빛 (복정역 → 수지)")
             .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setPositiveButton("적용") { _, _ ->
                 demo.enabled = onSwitch.isChecked
-                demo.phases = picked.toList()
-                demo.elevationDeg = elev
+                demo.dirs = dirs.toList()
+                demo.heights = heights.toList()
                 demo.save(this)
                 chartKey = null
                 render()

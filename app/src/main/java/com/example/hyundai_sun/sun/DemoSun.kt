@@ -7,26 +7,30 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * 시연용 해 방향 (숨은 설정). 시연 경로([ROUTE_ID]) 위에서만 실제 계산 대신 정해 둔 해를 쓴다:
- * 해는 늘 차 진행 방향 기준 [Dir] 쪽, 고도 [elevationDeg]. 시간과 상관없이 낮이다.
+ * 시연용 해 방향 (숨은 설정). 시연 경로([ROUTE_ID]) 위에서만 실제 계산 대신 정해 둔 해를 쓴다.
  *
- * 구간: 0 1번 터널 전, 1 1번 터널 나온 뒤, 2 2번 터널 들어가기 전, 3 2번 터널 나온 뒤.
- * 두 터널 사이에서는 가운데 300 m 동안 1 → 2 방향으로 천천히 돈다 (터널 안에서는 해가 안 보이므로 바로 바뀐다).
- * 메인 화면 시각(시계)을 길게 누르면 정하는 창이 뜬다.
+ * 길을 [SEGMENTS]개 구간으로 나눈다: 출발~1번 터널 2구간, 두 터널 사이 3구간, 2번 터널 뒤 1구간.
+ * 구간마다 해 방향([Dir])과 높이([Height])를 정한다. 탁 트인 길에서 구간이 바뀔 때는 200 m 동안 천천히 돌고,
+ * 터널을 나오면 바로 다음 구간의 해다. 해가 높으면(25° 이상) 스마트 비전 루프가 칸마다 바뀐다.
+ * 메인 화면 출발 시각을 길게 누르면 정하는 창이 뜬다.
  */
 object DemoSun {
     const val ROUTE_ID = "demo_bokjeong_suji"
     private const val PREFS = "demo_sun"
+    const val SEGMENTS = 6
+    val segmentTitles = listOf("출발 직후", "1번 터널 앞", "터널 사이 ①", "터널 사이 ②", "터널 사이 ③", "2번 터널 나온 뒤")
 
     enum class Dir(val label: String, val relDeg: Double) {
         FRONT("정면", 0.0), LEFT("왼쪽", -85.0), RIGHT("오른쪽", 85.0), BACK("뒤", 180.0)
     }
+    /** 해 높이: 낮으면 옆창·앞유리 눈부심, 높으면 지붕(비전 루프)으로 든다. */
+    enum class Height(val label: String, val deg: Double) { LOW("낮게", 15.0), MID("중간", 35.0), HIGH("높게", 58.0) }
 
     /** 설정을 바꿀 때마다 늘어난다 (화면이 다시 계산할지 알 수 있게). */
     @Volatile var version = 0
     @Volatile var enabled = true
-    @Volatile var phases: List<Dir> = listOf(Dir.FRONT, Dir.LEFT, Dir.FRONT, Dir.RIGHT)
-    @Volatile var elevationDeg = 18.0
+    @Volatile var dirs: List<Dir> = listOf(Dir.FRONT, Dir.LEFT, Dir.LEFT, Dir.FRONT, Dir.RIGHT, Dir.RIGHT)
+    @Volatile var heights: List<Height> = listOf(Height.LOW, Height.MID, Height.HIGH, Height.MID, Height.HIGH, Height.LOW)
     @Volatile private var route: Route? = null
     private var minLat = 0.0; private var maxLat = 0.0; private var minLon = 0.0; private var maxLon = 0.0
 
@@ -34,8 +38,8 @@ object DemoSun {
     fun load(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         enabled = p.getBoolean("enabled", true)
-        elevationDeg = p.getFloat("elevation", 18f).toDouble()
-        phases = (0..3).map { i -> runCatching { Dir.valueOf(p.getString("phase$i", null) ?: "") }.getOrNull() ?: phases[i] }
+        dirs = (0 until SEGMENTS).map { i -> runCatching { Dir.valueOf(p.getString("seg${i}_dir", null) ?: "") }.getOrNull() ?: dirs[i] }
+        heights = (0 until SEGMENTS).map { i -> runCatching { Height.valueOf(p.getString("seg${i}_h", null) ?: "") }.getOrNull() ?: heights[i] }
         if (route == null) runCatching {
             val r = Route.parse(context.assets.open("routes/$ROUTE_ID.json").bufferedReader().use { it.readText() })
             minLat = r.nodes.minOf { it.latitude } - 0.002; maxLat = r.nodes.maxOf { it.latitude } + 0.002
@@ -48,8 +52,8 @@ object DemoSun {
         version++
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
             putBoolean("enabled", enabled)
-            putFloat("elevation", elevationDeg.toFloat())
-            phases.forEachIndexed { i, d -> putString("phase$i", d.name) }
+            dirs.forEachIndexed { i, d -> putString("seg${i}_dir", d.name) }
+            heights.forEachIndexed { i, h -> putString("seg${i}_h", h.name) }
         }.apply()
     }
 
@@ -60,27 +64,40 @@ object DemoSun {
         if (latitudeDeg !in minLat..maxLat || longitudeDeg !in minLon..maxLon) return null
         val along = alongOf(r, latitudeDeg, longitudeDeg) ?: return null
         val heading = r.positionAtDistance(along).headingDeg
-        val rel = relAt(r, along)
-        return SunPosition(elevationDeg, ((heading + rel) % 360.0 + 360.0) % 360.0)
+        val (rel, elev) = sunAt(r, along)
+        return SunPosition(elev, ((heading + rel) % 360.0 + 360.0) % 360.0)
     }
 
-    private fun relAt(r: Route, a: Double): Double {
+    /** 구간 [시작, 끝] 과 그 구간 뒤가 탁 트인 길로 이어지는지 (터널로 끊기면 false). */
+    private fun segments(r: Route): List<Triple<Double, Double, Boolean>> {
         val t = r.tunnels
-        if (t.size < 2) return phases[0].relDeg
-        val t1 = t[0]; val t2 = t[1]
-        return when {
-            a < t1.endInclusive -> phases[0].relDeg
-            a > t2.start -> phases[3].relDeg
-            else -> {
-                // 두 터널 사이: 가운데 300 m 에서 구간 1 → 2 로 (짧은 쪽으로 돈다)
-                val mid = (t1.endInclusive + t2.start) / 2
-                val k = ((a - (mid - 150.0)) / 300.0).coerceIn(0.0, 1.0)
-                val s = k * k * (3 - 2 * k)
-                val from = phases[1].relDeg; var to = phases[2].relDeg
-                if (to - from > 180) to -= 360.0 else if (from - to > 180) to += 360.0
-                from + (to - from) * s
-            }
+        val len = r.lengthM
+        val (a1, b1) = if (t.isNotEmpty()) t[0].start to t[0].endInclusive else len * 0.3 to len * 0.3
+        val (a2, b2) = if (t.size > 1) t[1].start to t[1].endInclusive else len * 0.7 to len * 0.7
+        val m = (b2 - b1) / 3
+        return listOf(
+            Triple(0.0, a1 / 2, true), Triple(a1 / 2, a1, false),
+            Triple(b1, b1 + m, true), Triple(b1 + m, b1 + 2 * m, true), Triple(b1 + 2 * m, a2, false),
+            Triple(b2, len, false),
+        )
+    }
+
+    private fun sunAt(r: Route, a: Double): Pair<Double, Double> {
+        val segs = segments(r)
+        // 터널 안이면 다음 구간 (나오자마자 그 해)
+        val i = segs.indexOfFirst { a <= it.second }.let { if (it < 0) SEGMENTS - 1 else it }
+        var rel = dirs[i].relDeg; var elev = heights[i].deg
+        val seg = segs[i]
+        if (seg.third && i + 1 < SEGMENTS && a > seg.second - 200.0) {
+            // 끝 200 m: 다음 구간 해로 천천히 (짧은 쪽으로 돈다)
+            val k = ((a - (seg.second - 200.0)) / 200.0).coerceIn(0.0, 1.0)
+            val s = k * k * (3 - 2 * k)
+            var to = dirs[i + 1].relDeg
+            if (to - rel > 180) to -= 360.0 else if (rel - to > 180) to += 360.0
+            rel += (to - rel) * s
+            elev += (heights[i + 1].deg - elev) * s
         }
+        return rel to elev
     }
 
     /** 경로 꺾은선에서 가장 가까운 점의 출발부터 거리 (60 m 넘게 떨어지면 null). */
@@ -102,7 +119,6 @@ object DemoSun {
     }
 
     /** 설정 창 요약 한 줄. */
-    fun summary(): String =
-        if (!enabled) "꺼짐 (실제 해)" else "1번 터널 ${phases[0].label}→${phases[1].label} · 2번 터널 ${phases[2].label}→${phases[3].label} · 고도 ${elevationDeg.toInt()}°"
+    fun summary(): String = if (!enabled) "꺼짐 (실제 해)" else dirs.indices.joinToString(" · ") { "${dirs[it].label}/${heights[it].label}" }
 
 }
