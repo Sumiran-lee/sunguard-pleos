@@ -347,13 +347,12 @@
 
             </LinearLayout>
 
-            <!-- 차 안 햇빛: 글 없이 그림만 (3D 차 + 스마트 비전 루프) -->
+            <!-- 차 안 햇빛: 흰 카드, 높이 고정 (위에서 본 차 + 해 + 스마트 비전 루프) -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
+                android:layout_height="@dimen/drive_cabin_h"
                 android:layout_marginTop="@dimen/drive_gap"
-                android:layout_weight="1"
-                android:background="@drawable/bg_glass_dark"
+                android:background="@drawable/bg_drive_card"
                 android:orientation="vertical"
                 android:padding="@dimen/drive_card_pad">
 
@@ -361,7 +360,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="차 안 햇빛"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/ivi_text_primary"
                     android:textSize="@dimen/drive_body"
                     android:textStyle="bold" />
 
@@ -420,10 +419,11 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- 앞으로: 띠 + 다음 일 목록 -->
+            <!-- 앞으로: 띠 + 다음 일 목록 (남은 높이) -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="1"
                 android:layout_marginTop="@dimen/drive_gap"
                 android:background="@drawable/bg_glass_dark"
                 android:orientation="vertical"

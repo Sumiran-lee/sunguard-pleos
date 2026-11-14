@@ -32,6 +32,9 @@ class RoofPanelView @JvmOverloads constructor(context: Context, attrs: Attribute
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val rect = RectF()
     private val clip = Path()
+    /** 지붕 유리 폭 ÷ 길이. 주행 화면에서는 위에서 본 차 길이에 맞춰 더 길쭉하게. */
+    var aspect = 0.62f
+        set(v) { field = v; invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         val n = ShadePlan.ROOF_ZONES
@@ -41,8 +44,8 @@ class RoofPanelView @JvmOverloads constructor(context: Context, attrs: Attribute
         // 지붕 유리: 세로로 긴 둥근 사각형 (차 지붕 비율)
         val maxW = width - dp(8f)
         val maxH = height - labelH - captionH - dp(6f)
-        val w = min(maxW, maxH * 0.62f)
-        val h = min(maxH, w / 0.62f)
+        val w = min(maxW, maxH * aspect)
+        val h = min(maxH, w / aspect)
         val left = (width - w) / 2
         val top = labelH + (maxH - h) / 2
         rect.set(left, top, left + w, top + h)

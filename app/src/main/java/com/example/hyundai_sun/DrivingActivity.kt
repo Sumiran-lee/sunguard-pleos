@@ -327,6 +327,8 @@ class DrivingActivity : AppCompatActivity() {
         // 디자인 시안용: 오른쪽 열을 숨겨 3D 화면을 가로 전체로
         if (intent.getBooleanExtra(EXTRA_NO_PANEL, false)) findViewById<View>(R.id.rightColumn).visibility = View.GONE
         roofPanel = findViewById(R.id.roofPanel)
+        roofPanel.aspect = 0.36f
+        findViewById<com.example.hyundai_sun.ui.GrandeurTopView>(R.id.cabinTop).renderer.backdrop = 0xFFFFFFFF.toInt()  // 흰 카드와 같은 바탕 (네모 자국 없이)
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
         navDistance = findViewById(R.id.navDistance)
