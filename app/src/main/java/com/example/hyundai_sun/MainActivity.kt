@@ -199,7 +199,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var insetCard: FrameLayout
     private lateinit var insetView: com.example.hyundai_sun.ui.GrandeurCabinView
     private lateinit var topActions: LinearLayout
-    private lateinit var occupantSwitch: com.example.hyundai_sun.ui.SwitchPill
+    private lateinit var occupantSwitch: TextView
     private lateinit var mapButton: TextView
     private var insetOn = true
     private lateinit var briefRow: View
@@ -416,17 +416,23 @@ class MainActivity : AppCompatActivity() {
             addView(insetView, FrameLayout.LayoutParams(-1, -1))
         }
         stage.addView(insetCard)
-        occupantSwitch = com.example.hyundai_sun.ui.SwitchPill(this, "탑승자").apply {
-            on = insetOn
+        // 탑승자 보기: '경로 지도'와 같은 모양의 알약 버튼. 켜면 검은 알약
+        occupantSwitch = TextView(this).apply {
+            text = "탑승자"; textSize = 15f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(18f).toInt(), 0, dp(18f).toInt(), 0)
+            applyPressEffect()
             setOnClickListener { setInset(!insetOn) }
         }
+        styleOccupant()
         mapButton = TextView(this).apply {
             text = "경로 지도"; textSize = 15f
             setTextColor(color(R.color.ivi_text_primary))
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             gravity = android.view.Gravity.CENTER
             setPadding(dp(16f).toInt(), 0, dp(16f).toInt(), 0)
-            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_outline_button)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20f); setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFDADDE3.toInt()) }
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_map_outline, 0, 0, 0)
             compoundDrawablePadding = dp(8f).toInt()
             applyPressEffect()
@@ -441,10 +447,20 @@ class MainActivity : AppCompatActivity() {
         stage.addView(topActions)
     }
 
+    private fun styleOccupant() {
+        val on = insetOn
+        occupantSwitch.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(20f)
+            if (on) setColor(0xFF1C1E22.toInt()) else { setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFDADDE3.toInt()) }
+        }
+        occupantSwitch.setTextColor(if (on) 0xFFFFFFFF.toInt() else color(R.color.ivi_text_primary))
+        occupantSwitch.contentDescription = if (on) "탑승자 보기 끄기" else "탑승자 보기 켜기"
+    }
+
     /** '탑승자 햇빛' 창 켜기/끄기. 켜면 큰 화면은 외관으로 돌아간다. */
     private fun setInset(on: Boolean) {
         insetOn = on
-        occupantSwitch.on = on
+        styleOccupant()
         if (on) cabinView.showInterior(false)
         layoutStage(animate = true)
         render()
@@ -1117,6 +1133,7 @@ class MainActivity : AppCompatActivity() {
         // 그림자는 elevation 으로: 큰 카드 위에 올린 것들은 카드보다 높아야 가려지지 않는다 (차 칸 자체는 그림자 없이)
         val z = dp(5f)
         heroCard.elevation = z
+        heroCard.outlineProvider = null  // 그림자 없이: 큰 카드와 바탕을 구분 없이 흰색으로 (출발 시각 판만 떠 있다)
         cabinCard.outlineProvider = null
         listOf(briefRow, briefDivider, playCard).forEach { it.elevation = z }
         // 지도는 '경로 지도'를 눌렀을 때만, 차 칸 자리에 크게
@@ -1127,6 +1144,7 @@ class MainActivity : AppCompatActivity() {
         mapCard.visibility = if (mapBig) View.VISIBLE else View.GONE
         place(insetCard, innerL + innerW - pad - insetW, cabinTop + barH, insetW, cabinBottom - cabinTop - barH - pad)
         insetCard.elevation = z + dp(3f)
+        insetCard.outlineProvider = null
         insetCard.visibility = if (insetVisible) View.VISIBLE else View.GONE
         topActions.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         place(topActions, innerL + innerW - pad - topActions.measuredWidth, cabinTop + (barH - topActions.measuredHeight) / 2, topActions.measuredWidth, topActions.measuredHeight)

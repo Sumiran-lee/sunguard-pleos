@@ -51,10 +51,21 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     /** '앞유리' 탭: 지붕을 걷어 낸 실내(CABIN)를 앞유리 쪽에서 가까이 (보닛은 화면 밖, 실내만). */
     private var interiorView = false
     /** 시점 탭: 글자만, 고른 탭은 진하게 + 짧은 밑줄. */
-    private val tabs = TextTabs(context, listOf("외관", "실내", "좌석")) {
-        interiorView = false
-        scene = scene.copy(camera = cameras[it], orbit = 0f, cameraPitch = 0f, zoom = 1f)
-        update()
+    private val tabBar = SegmentedTabs(context).apply {
+        fitted = false; dark = true
+        setItems(listOf("외관", "실내", "좌석"), dp(40), 15f * resources.displayMetrics.scaledDensity)
+        pill = true
+        onSelected = {
+            interiorView = false
+            scene = scene.copy(camera = cameras[it], orbit = 0f, cameraPitch = 0f, zoom = 1f)
+            update()
+        }
+    }
+    /** 탭 바탕: 연회색 알약 (차량 시각 모드 아래 독과 같은 모양). */
+    private val tabs = LinearLayout(context).apply {
+        setPadding(dp(5), dp(5), dp(5), dp(5))
+        background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFF1F2F5.toInt()); cornerRadius = dp(30).toFloat() }
+        addView(tabBar)
     }
 
     /** '탑승자 햇빛' 작은 창으로 쓴다: 지붕 없는 실내를 앞유리 쪽에서, 탭·상태 줄 없이. */
@@ -178,7 +189,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             }
         }
         clipToOutline = true
-        renderer.backdrop = 0xFFEDEEF1.toInt()
+        renderer.backdrop = 0xFFFFFFFF.toInt()  // 카드와 같은 흰 바탕 (구분 없이)
         renderer.sunDisc = false  // 해는 아래 SunOverlay 가 부드럽게 그린다 (GL 별빛 모양 대신)
         addView(renderer, LayoutParams(-1, -1))
         addView(overlay, LayoutParams(-1, -1))
@@ -225,7 +236,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
     }
 
     private fun update() {
-        tabs.select(if (interiorView) -1 else cameras.indexOf(scene.camera))
+        tabBar.select(if (interiorView) null else cameras.indexOf(scene.camera))
         protect.on = scene.previewProtection
         // 평소 권고는 정보 판 '출발 전'에 이미 있다. 미리보기 중에만 무엇을 적용했는지 한 줄로 쓴다.
         val applied = scene.plan.actions.filter { it.kind != SunCareAction.Kind.CLEAR }.joinToString(" · ") { it.text }
@@ -281,7 +292,7 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             // 스튜디오 비네트: 가운데는 그대로, 가장자리만 아주 살짝 어둡게 (차가 떠 보이게)
             vignette.shader = android.graphics.RadialGradient(width * 0.5f, height * 0.58f, maxOf(width, height) * 0.72f,
                 intArrayOf(0x00000000, 0x00000000, 0x1A5A6474), floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), vignette)
+            // (비네트 없이: 흰 바탕 그대로)
             val cx = -0.07
             val radius = if (scene.camera == Camera.TOP) 2.9 else 3.2
             // 지면 원: 가까운 쪽은 또렷하게, 먼 쪽은 옅고 굵게(초점 밖처럼) 그려 깊이를 준다
