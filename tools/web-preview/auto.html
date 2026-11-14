@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>안드로이드 오토 미리보기</title>
+<!-- 안드로이드 오토 화면 배치 재현(실제 캡처 아님): 왼쪽 시스템 막대 + 내비게이션 템플릿(지도 자리 = 앱 3D).
+     카드·버튼 문구는 auto/CarVehicleScreen.kt 의 onGetTemplate 과 같다.
+     mode=app 이면 앱 화면 모드(앱의 기존 화면을 차 화면에 그대로): app=main|drive|visual (+ app.html 쿼리 vcam 등)
+     쿼리: vehicle=santafe, vcam=CHASE|DRIVER|REAR_SEAT|LOUNGE|WINDSHIELD|CABIN, sun=0..4, curtain=1, w,h -->
+<style>
+html,body{margin:0;background:#000;font-family:Roboto,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased}
+#frame{position:relative;overflow:hidden;background:#000}
+#rail{position:absolute;left:0;top:0;bottom:0;width:92px;background:#0E0F11;display:flex;flex-direction:column;align-items:center;padding:18px 0;box-sizing:border-box;gap:22px;color:#E8EAED}
+#rail .clock{font-size:22px;font-weight:500;letter-spacing:.3px}
+#rail .sig{display:flex;gap:6px;opacity:.85}
+#rail .ico{width:52px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center}
+#rail .ico.on{background:#2B2D31}
+#rail .grow{flex:1}
+#app{position:absolute;left:92px;top:0;right:0;bottom:0;background:#E9EEF4}
+canvas{display:block;width:100%;height:100%}
+.card{position:absolute;left:20px;top:20px;width:330px;background:#1F2023;border-radius:18px;padding:18px 20px;color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.card .t{font-size:24px;font-weight:500}
+.card .s{font-size:18px;color:#C4C7CC;margin-top:8px;line-height:1.45}
+.strip{position:absolute;right:18px;top:20px;display:flex;gap:10px}
+.btn{height:52px;padding:0 22px;border-radius:26px;background:#2B2D31;color:#fff;font-size:19px;font-weight:500;display:flex;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.mapstrip{position:absolute;right:18px;bottom:22px;display:flex;flex-direction:column;gap:12px}
+.round{width:60px;height:60px;border-radius:30px;background:#2B2D31;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#log{position:absolute;left:100px;bottom:6px;font:12px monospace;color:#c00}
+</style></head>
+<body><div id="frame">
+  <div id="rail">
+    <div class="clock">7:38</div>
+    <div class="sig">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="#E8EAED"><path d="M2 22h20V2z"/></svg>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="#E8EAED"><path d="M15.7 4H14V2h-4v2H8.3C7.6 4 7 4.6 7 5.3v15.3c0 .8.6 1.4 1.3 1.4h7.3c.8 0 1.4-.6 1.4-1.3V5.3C17 4.6 16.4 4 15.7 4z"/></svg>
+    </div>
+    <div class="ico on"><svg width="28" height="28" viewBox="0 0 24 24" fill="#F5A524"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="#F5A524" stroke-width="2" stroke-linecap="round"/></svg></div>
+    <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="#E8EAED"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg></div>
+    <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="#E8EAED"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></div>
+    <div class="grow"></div>
+    <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="#E8EAED"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></div>
+    <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="#E8EAED"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/></svg></div>
+  </div>
+  <div id="app"><canvas id="c"></canvas></div>
+  <div id="log"></div>
+</div>
+<script src="grandeur.js"></script>
+<script>
+const q0 = new URLSearchParams(location.search);
+if (q0.get('mode') === 'app') {
+  const W0 = +(q0.get('w') || 1280), H0 = +(q0.get('h') || 720);
+  const fr = document.getElementById('frame'); fr.style.width = W0 + 'px'; fr.style.height = H0 + 'px';
+  const box = document.getElementById('app'); box.innerHTML = '';
+  const sub = new URLSearchParams(); sub.set('screen', q0.get('app') || 'main'); const TOP = 88; sub.set('w', W0 - 92); sub.set('h', H0 - TOP); // 오토 버튼 줄(안정 영역 밖)은 비워 둔다
+  for (const k of ['vehicle', 'vcam', 'scene', 'protect', 'paint', 'settings']) if (q0.has(k)) sub.set(k, q0.get(k));
+  const f = document.createElement('iframe'); f.src = 'app.html?' + sub; f.style.cssText = 'border:0;width:100%;height:calc(100% - ' + TOP + 'px);margin-top:' + TOP + 'px;display:block'; box.appendChild(f);
+  const strip = document.createElement('div'); strip.className = 'strip'; strip.innerHTML = ['처음 화면', '뒤로', '3D 화면'].map(t => `<div class="btn">${t}</div>`).join(''); box.appendChild(strip);
+  if (0) { const ms = document.createElement('div'); ms.className = 'mapstrip'; ms.innerHTML = '<div class="round"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 9 5h2v4h2V5h2zM12 22l3-3h-2v-4h-2v4H9zM2 12l3 3v-2h4v-2H5V9zM22 12l-3-3v2h-4v2h4v2z"/></svg></div>'; box.appendChild(ms); }
+  const wait = setInterval(() => { try { if (f.contentDocument.title === 'done') { clearInterval(wait); Grandeur.load('').then(() => setTimeout(() => document.title = 'done', 300)); } } catch (e) {} }, 100);
+  const probe = document.createElement('canvas'); probe.width = probe.height = 1; probe.style.display = 'none'; probe.getContext('webgl'); document.body.appendChild(probe); // 캡처 도구의 그림 확인용
+  throw 'app mode';
+}
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1280), H = +(q.get('h') || 720);
+const frame = document.getElementById('frame'); frame.style.width = W + 'px'; frame.style.height = H + 'px';
+const santa = q.get('vehicle') === 'santafe';
+const vcam = q.get('vcam') || 'CHASE';
+const CAMS = { CHASE: ['외부', 'chase'], DRIVER: ['운전석', 'driver'], REAR_SEAT: ['뒷자리', 'rear-seat'], LOUNGE: ['실내', q.has('curtain') ? 'lounge-protect' : 'lounge'], WINDSHIELD: ['앞유리', 'windshield'], CABIN: ['전체', 'road-cabin'] };
+// CarVehicleScreen.SUNS 와 같은 순서
+const SUNS = [['왼쪽 앞', -45, 32], ['오른쪽 앞', 45, 32], ['왼쪽', -90, 25], ['뒤쪽', 180, 22], ['낮은 정면', 0, 8]];
+const [camLabel, sceneName] = CAMS[vcam];
+const [sunLabel, , sunEl] = SUNS[+(q.get('sun') || 0)];
+const closed = q.has('curtain');
+const app = document.getElementById('app');
+const ui = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; app.appendChild(d); return d; };
+ui('card', `<div class="t">선가드 · ${camLabel}</div><div class="s">해 ${sunLabel} · 높이 ${sunEl}°<br>${closed ? '전동 커튼 올림 · 차광 중' : '차광 미리보기'}</div>`);
+ui('strip', [camLabel, santa ? '싼타페' : '그랜저', closed ? '커튼 내리기' : '커튼 올리기', '해 ' + sunLabel].map(t => `<div class="btn">${t}</div>`).join(''));
+const svg = p => `<div class="round"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff">${p}</svg></div>`;
+ui('mapstrip', [
+  svg('<path d="M12 2 9 5h2v4h2V5h2zM12 22l3-3h-2v-4h-2v4H9zM2 12l3 3v-2h4v-2H5V9zM22 12l-3-3v2h-4v2h4v2z"/>'),
+  svg('<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/>'),
+  svg('<path d="M5 11h14v2H5z"/>'),
+  svg('<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/>'),
+].join(''));
+Grandeur.load('').then(() => {
+  const v = new Grandeur.View(document.getElementById('c'), { scene: sceneName, distance: 120, orbit: +(q.get('orbit') || 0), pitch: +(q.get('pitch') || 0), zoom: +(q.get('zoom') || 1) });
+  v.draw();
+  v.interactive();
+  document.title = 'done';
+}).catch(e => { document.getElementById('log').textContent = e.message; });
+</script></body></html>
