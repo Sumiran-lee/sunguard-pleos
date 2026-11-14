@@ -193,6 +193,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
     }
 
     /** 17인치 화면에 띄울 그림. 소유권을 넘긴다(렌더 스레드가 다 쓰고 recycle). */
+    /** 0 보다 크면 프레임 사이를 이만큼 쉰다 (보이지 않는 화면의 GPU 부담 줄이기). */
+    @Volatile var minFrameMs = 0L
+
     fun dashboard(bitmap: Bitmap) {
         dashboard.getAndSet(bitmap)?.recycle()
         renderThread?.requestFrame()
@@ -341,6 +344,9 @@ class GrandeurView @JvmOverloads constructor(context: Context, attrs: AttributeS
                             if (!alive) break
                             error("EGL swap failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
                         }
+                        // 가려진 화면은 천천히 그린다 (차량 내부 보기 뒤의 내비: 차 안 화면에 1초에 한 번만 비친다)
+                        val gap = minFrameMs
+                        if (gap > 0) Thread.sleep(gap)
                     }
                 } finally {
                     renderer.release()

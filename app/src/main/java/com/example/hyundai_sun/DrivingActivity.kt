@@ -453,7 +453,9 @@ class DrivingActivity : AppCompatActivity() {
         // 창밖으로 보이는 도로 옆 실제 건물 (2D 주행 화면과 같은 자료)
         visualMode?.renderer?.buildings(route.buildings, distance)
         visualMode?.renderer?.world(route, roadside, distance, water)
-        if (visualMode != null && now - captureAtMs >= 500) {
+        // 차량 내부 보기 중에는 뒤의 내비를 천천히 그리고, 차 안 화면 캡처도 1초에 한 번만 (메인 스레드가 멈칫해 끊겨 보였다)
+        navigationCar.minFrameMs = if (visualMode != null) 120L else 0L
+        if (visualMode != null && now - captureAtMs >= 1000) {
             captureAtMs = now
             captureDashboard()
             // 싼타페는 12.3인치 8:3 계기판(넓은 그림), 그랜저는 9.9인치 슬림 화면
@@ -754,6 +756,7 @@ class DrivingActivity : AppCompatActivity() {
         val view = visualMode ?: return
         (view.parent as ViewGroup).removeView(view)
         visualMode = null
+        navigationCar.minFrameMs = 0L
         distance = resumeDistance
         startClock = Instant.ofEpochMilli(resumeClockMs).atZone(zone)
         startWallMs = SystemClock.elapsedRealtime()
@@ -796,7 +799,7 @@ class DrivingActivity : AppCompatActivity() {
         val target = visualMode?.renderer ?: return
         val root = findViewById<View>(R.id.driveRoot)
         if (root.width <= 0 || root.height <= 0) return
-        val width = 1024
+        val width = 720
         val height = (root.height.toFloat()/root.width*width).roundToInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -806,7 +809,7 @@ class DrivingActivity : AppCompatActivity() {
         // TextureView is not included by View.draw(Canvas); composite each GL child explicitly.
         for (texture in listOf(navigationCar,cabinTop.renderer)) {
             if (!texture.isAvailable || texture.width <= 0 || texture.height <= 0) continue
-            val image = texture.getBitmap(texture.width.coerceAtMost(512),texture.height.coerceAtMost(512)) ?: continue
+            val image = texture.getBitmap(texture.width.coerceAtMost(384),texture.height.coerceAtMost(384)) ?: continue
             val at = IntArray(2); texture.getLocationInWindow(at)
             val left=at[0]-origin[0]; val top=at[1]-origin[1]
             canvas.drawBitmap(image,null,Rect(left,top,left+texture.width,top+texture.height),null)
