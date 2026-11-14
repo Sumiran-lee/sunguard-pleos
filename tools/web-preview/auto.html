@@ -2,6 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><title>안드로이드 오토 미리보기</title>
 <!-- 안드로이드 오토 화면 배치 재현(실제 캡처 아님): 왼쪽 시스템 막대 + 내비게이션 템플릿(지도 자리 = 앱 3D).
      카드·버튼 문구는 auto/CarVehicleScreen.kt 의 onGetTemplate 과 같다.
+     mode=app 이면 앱 화면 모드(앱의 기존 화면을 차 화면에 그대로): app=main|drive|visual (+ app.html 쿼리 vcam 등)
      쿼리: vehicle=santafe, vcam=CHASE|DRIVER|REAR_SEAT|LOUNGE|WINDSHIELD|CABIN, sun=0..4, curtain=1, w,h -->
 <style>
 html,body{margin:0;background:#000;font-family:Roboto,"Noto Sans KR","Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased}
@@ -42,6 +43,20 @@ canvas{display:block;width:100%;height:100%}
 </div>
 <script src="grandeur.js"></script>
 <script>
+const q0 = new URLSearchParams(location.search);
+if (q0.get('mode') === 'app') {
+  const W0 = +(q0.get('w') || 1280), H0 = +(q0.get('h') || 720);
+  const fr = document.getElementById('frame'); fr.style.width = W0 + 'px'; fr.style.height = H0 + 'px';
+  const box = document.getElementById('app'); box.innerHTML = '';
+  const sub = new URLSearchParams(); sub.set('screen', q0.get('app') || 'main'); const TOP = 88; sub.set('w', W0 - 92); sub.set('h', H0 - TOP); // 오토 버튼 줄(안정 영역 밖)은 비워 둔다
+  for (const k of ['vehicle', 'vcam', 'scene', 'protect', 'paint', 'settings']) if (q0.has(k)) sub.set(k, q0.get(k));
+  const f = document.createElement('iframe'); f.src = 'app.html?' + sub; f.style.cssText = 'border:0;width:100%;height:calc(100% - ' + TOP + 'px);margin-top:' + TOP + 'px;display:block'; box.appendChild(f);
+  const strip = document.createElement('div'); strip.className = 'strip'; strip.innerHTML = ['처음 화면', '뒤로', '3D 화면'].map(t => `<div class="btn">${t}</div>`).join(''); box.appendChild(strip);
+  if (0) { const ms = document.createElement('div'); ms.className = 'mapstrip'; ms.innerHTML = '<div class="round"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 9 5h2v4h2V5h2zM12 22l3-3h-2v-4h-2v4H9zM2 12l3 3v-2h4v-2H5V9zM22 12l-3-3v2h-4v2h4v2z"/></svg></div>'; box.appendChild(ms); }
+  const wait = setInterval(() => { try { if (f.contentDocument.title === 'done') { clearInterval(wait); Grandeur.load('').then(() => setTimeout(() => document.title = 'done', 300)); } } catch (e) {} }, 100);
+  const probe = document.createElement('canvas'); probe.width = probe.height = 1; probe.style.display = 'none'; probe.getContext('webgl'); document.body.appendChild(probe); // 캡처 도구의 그림 확인용
+  throw 'app mode';
+}
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1280), H = +(q.get('h') || 720);
 const frame = document.getElementById('frame'); frame.style.width = W + 'px'; frame.style.height = H + 'px';

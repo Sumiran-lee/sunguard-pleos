@@ -1411,6 +1411,7 @@ class MainActivity : AppCompatActivity() {
             list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     /** 차대번호가 새로 들어오면 차종을 알아낸다. 알면 그 차로 바꾸고, 모르면 지금 차를 그대로 쓴다. */
@@ -1455,6 +1456,7 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     /** 차(그랜저 / 싼타페)와 그 차의 외장색·내장색. 색이 차종을 정한다(Paint.vehicle). */
@@ -1520,6 +1522,7 @@ class MainActivity : AppCompatActivity() {
         }
         content.findViewById<View>(R.id.vehicleScroll).layoutParams.height = (resources.displayMetrics.heightPixels * 0.65f).toInt()
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     /** 색 견본 원. 왼쪽 반과 오른쪽 반 색이 다르면 투톤. */
@@ -1589,6 +1592,7 @@ class MainActivity : AppCompatActivity() {
         content.measure(View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val at = IntArray(2).also { anchor.getLocationInWindow(it) }
         popup.showAtLocation(anchor, Gravity.TOP or Gravity.START, at[0] - dp(20f).toInt(), at[1] - content.measuredHeight - dp(16f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     private fun style(picker: NumberPicker) {

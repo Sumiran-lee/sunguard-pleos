@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.activity.OnBackPressedCallback
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
@@ -34,8 +35,9 @@ import com.example.hyundai_sun.sun.SunPosition
 import com.example.hyundai_sun.ui.GrandeurView
 
 /**
- * 안드로이드 오토 화면. 내비게이션 템플릿의 지도 자리에 앱의 3D 차량 렌더러를 그대로 그린다.
- * 차 화면 규칙에 맞춰 조작은 오른쪽 버튼 4개(시점·차종·커튼·해 방향)와 지도 버튼(이동·확대·축소)으로 줄였다.
+ * 안드로이드 오토 화면. 내비게이션 템플릿의 지도 자리(차 화면 Surface)에 두 가지 중 하나를 그린다.
+ * - 앱 화면(기본): 앱의 모든 화면(메인·주행·주차·촬영·차량 시각 뷰)을 [AppDisplay] 가상 화면에서 그대로 돌린다. 차 화면 터치는 앱으로 넘긴다.
+ * - 3D 화면: 차 전용으로 줄인 3D 차량 화면(시점·차종·커튼·해 방향 버튼). 앱 화면을 띄우지 못하면 저절로 이쪽으로 온다.
  */
 class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
 
@@ -59,6 +61,20 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
     private var height = 0
     private var density = 1f
     private var attached = false
+    private var dpi = 160
+    private var surface: android.view.Surface? = null
+
+    /** true: 앱 화면, false: 3D 화면. */
+    private var appMode = true
+    /** 앱 화면을 띄우지 못한 까닭(있으면 3D 화면 카드에 보인다). */
+    private var appProblem: String? = null
+    private val app = AppDisplay(carContext).apply {
+        onFailed = { reason ->
+            appProblem = reason
+            if (appMode) switchMode(app = false)
+        }
+        onReady = { appProblem = null; invalidate() }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val drive = object : Runnable {
@@ -86,6 +102,13 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
                 handler.removeCallbacks(drive)
                 runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(null) }
                 view.detachSurface()
+                app.release()
+            }
+        })
+        // 차의 뒤로 버튼: 앱 화면에서는 앱의 뒤로, 3D 화면에서는 앱 화면으로
+        carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (appMode) app.back() else if (appProblem == null) switchMode(app = true) else carContext.finishCarApp()
             }
         })
     }
@@ -96,18 +119,50 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
         val surface = container.surface ?: return
         width = container.width; height = container.height
         density = (container.dpi / 160f).takeIf { it > 0f } ?: 1f
+        dpi = container.dpi
+        this.surface = surface
         Log.i(TAG, "surface ${width}x$height dpi=${container.dpi}")
-        view.attachSurface(surface, width, height)
-        attached = true
-        push()
+        if (appMode) app.attach(surface, width, height, dpi) else { view.attachSurface(surface, width, height); attached = true; push() }
     }
 
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
         attached = false
+        surface = null
         view.detachSurface()
+        app.detachSurface()
+    }
+
+    /** 앱 화면 ↔ 3D 화면. 같은 차 화면을 한쪽에서 떼어 다른 쪽에 붙인다. */
+    private fun switchMode(app: Boolean) {
+        if (appMode == app) { invalidate(); return }
+        appMode = app
+        val s = surface
+        if (app) {
+            attached = false
+            view.detachSurface()
+            if (s != null) this.app.attach(s, width, height, dpi)
+        } else {
+            this.app.detachSurface()
+            // 가상 화면이 차 화면을 다 놓을 때까지 잠깐 기다렸다가 3D 렌더러를 붙인다
+            if (s != null) handler.postDelayed({
+                if (!appMode && surface === s) { view.attachSurface(s, width, height); attached = true; push() }
+            }, 150)
+        }
+        invalidate()
+    }
+
+    override fun onClick(x: Float, y: Float) {
+        if (appMode) app.click(x, y)
+    }
+
+    /** 오토 버튼이 늘 덮는 곳을 뺀 영역: 앱 화면 내용을 그 안에 둔다. */
+    override fun onStableAreaChanged(stableArea: Rect) {
+        if (width <= 0 || height <= 0 || stableArea.isEmpty) return
+        app.setInsets(stableArea.left, stableArea.top, (width - stableArea.right).coerceAtLeast(0), (height - stableArea.bottom).coerceAtLeast(0))
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
+        if (appMode) return
         if (width <= 0 || height <= 0 || visibleArea.isEmpty) return
         // 버튼·카드가 덮는 곳을 빼고 남은 곳에 차를 맞춘다
         view.inset = Inset(
@@ -117,6 +172,7 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
     }
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
+        if (appMode) { app.scroll(distanceX, distanceY); return }
         val camera = CAMERAS[cameraIndex].first
         if (camera == Camera.CABIN) return
         pose = CameraMotion.drag(camera, pose, -distanceX / density, -distanceY / density, height / density)
@@ -124,6 +180,7 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
     }
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+        if (appMode) { app.scale(focusX, focusY, scaleFactor); return }
         pose = CameraMotion.scale(pose, scaleFactor)
         push()
     }
@@ -157,7 +214,21 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
 
     // ---- 템플릿 ----
 
-    override fun onGetTemplate(): Template {
+    override fun onGetTemplate(): Template = if (appMode) appTemplate() else viewTemplate()
+
+    /** 앱 화면: 화면 대부분을 앱에 내주고 버튼 셋만(처음 화면 · 뒤로 · 3D 화면). */
+    private fun appTemplate(): Template {
+        val strip = ActionStrip.Builder()
+            .addAction(text("처음 화면") { app.home() })
+            .addAction(text("뒤로") { app.back() })
+            .addAction(text("3D 화면") { switchMode(app = false) })
+            .build()
+        // 지도 버튼은 두지 않는다(앱 화면 오른쪽 아래를 가리지 않게). 터치는 앱으로 바로 간다.
+        return NavigationTemplate.Builder().setActionStrip(strip).build()
+    }
+
+    /** 3D 화면: 차 전용 조작. */
+    private fun viewTemplate(): Template {
         val camera = CAMERAS[cameraIndex].second
         val sun = SUNS[sunIndex].first
         val shown = scene()
@@ -180,12 +251,12 @@ class CarVehicleScreen(carContext: CarContext) : Screen(carContext), SurfaceCall
             .addAction(Action.PAN)
             .addAction(icon(R.drawable.ic_car_zoom_in) { pose = CameraMotion.scale(pose, 1.15f) })
             .addAction(icon(R.drawable.ic_car_zoom_out) { pose = CameraMotion.scale(pose, 1f / 1.15f) })
-            .addAction(icon(R.drawable.ic_car_recenter) { pose = CameraMotion.Pose() })
+            .addAction(icon(R.drawable.ic_car_apps) { appProblem = null; switchMode(app = true) })
             .build()
         val status = buildString {
             append("해 ").append(sun).append(" · 높이 ").append(SUNS[sunIndex].third.toInt()).append("°")
         }
-        val detail = if (closed) "전동 커튼 올림 · 차광 중" else "차광 미리보기"
+        val detail = appProblem ?: if (closed) "전동 커튼 올림 · 차광 중" else "차광 미리보기"
         return NavigationTemplate.Builder()
             .setActionStrip(strip)
             .setMapActionStrip(map)

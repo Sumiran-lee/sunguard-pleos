@@ -1,33 +1,6 @@
 [
   {
-    "name": "auto-santafe-exterior",
-    "rig": [],
-    "errors": [
-      0
-    ],
-    "log": "",
-    "vertices": 1334487
-  },
-  {
-    "name": "auto-santafe-driver",
-    "rig": [],
-    "errors": [
-      0
-    ],
-    "log": "",
-    "vertices": 1334487
-  },
-  {
-    "name": "auto-santafe-rear-seat",
-    "rig": [],
-    "errors": [
-      0
-    ],
-    "log": "",
-    "vertices": 1334487
-  },
-  {
-    "name": "auto-grandeur-curtain",
+    "name": "auto-app-main",
     "rig": [],
     "errors": [
       0
@@ -36,12 +9,21 @@
     "vertices": 905715
   },
   {
-    "name": "auto-grandeur-exterior",
+    "name": "auto-app-drive",
     "rig": [],
     "errors": [
       0
     ],
     "log": "",
     "vertices": 905715
+  },
+  {
+    "name": "auto-app-visual",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1334487
   }
 ]
