@@ -495,7 +495,7 @@ class MainActivity : AppCompatActivity() {
         insetOn = on
         animateSafeNext = true  // 왼쪽 차도 탑승자 창과 같이 부드럽게 옮겨 간다
         styleOccupant()
-        if (on) cabinView.showInterior(false)
+        // 탑승자 창을 켜고 꺼도 지금 고른 시점(외관·실내·좌석)은 그대로 둔다
         layoutStage(animate = true)
         render()
     }

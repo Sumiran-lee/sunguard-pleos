@@ -319,7 +319,8 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             // 해: 실제 방향의 하늘에 부드러운 원반 + 빛무리. 그늘이면 해를 가린 산 능선·건물을 해 앞에 세운다
             val sun = sunNow
             if (sun != null && sun.isUp && !tunnel && scene.camera != Camera.TOP) {
-                drawSun(c, vp, sun, dimmed = shade != null)
+                // 건물 그늘이면 해는 건물 바로 뒤에 숨긴다 (drawBlocker 가 그린다)
+                if (shade != Route.Shade.BUILDING) drawSun(c, vp, sun, dimmed = shade != null)
                 if (shade != null) drawBlocker(c, vp, sun)
             }
             if (interiorView && !inset) drawRoundFrame(c)
@@ -587,9 +588,21 @@ class GrandeurCabinView @JvmOverloads constructor(context: Context, attrs: Attri
             c.save()
             if (behindCar && hull != null) c.clipOutPath(hull)
             val topY = tops.minOf { it.y }; val bottomY = bottoms.maxOf { it.y }
+            if (building) {
+                // 해: 건물 꼭대기 바로 뒤 (빛무리가 건물 위로 번지고, 원반은 건물에 반쯤 가린다)
+                val sx = tops.sumOf { it.x.toDouble() }.toFloat() / tops.size
+                val sy = topY + dp(6)
+                val halo = dp(70).toFloat()
+                sunPaint.shader = android.graphics.RadialGradient(sx, sy, halo,
+                    intArrayOf(0xCCFFC446.toInt(), 0x66FFB040, 0x00FFB040), floatArrayOf(0f, 0.35f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                c.drawCircle(sx, sy, halo, sunPaint)
+                sunPaint.shader = null
+                sunPaint.color = 0xFFFFB224.toInt()
+                c.drawCircle(sx, sy, dp(10).toFloat(), sunPaint)
+            }
             val (hi, lo) = if (building) color(R.color.ivi_building_top) to color(R.color.ivi_building) else color(R.color.ivi_skyline_ridge) to color(R.color.ivi_skyline_mountain)
             blockPaint.shader = android.graphics.LinearGradient(0f, topY, 0f, bottomY, hi, lo, android.graphics.Shader.TileMode.CLAMP)
-            blockPaint.alpha = 110  // 예전처럼 반투명 (뒤의 해가 비쳐 보인다)
+            blockPaint.alpha = if (building) 235 else 110  // 건물은 거의 불투명 (해가 뒤에 숨는다)
             c.drawPath(path, blockPaint)
             blockPaint.alpha = 255
             blockPaint.shader = null
