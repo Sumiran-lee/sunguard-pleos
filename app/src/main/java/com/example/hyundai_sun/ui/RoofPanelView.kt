@@ -39,41 +39,56 @@ class RoofPanelView @JvmOverloads constructor(context: Context, attrs: Attribute
     override fun onDraw(canvas: Canvas) {
         val n = ShadePlan.ROOF_ZONES
         text.textSize = dp(11f)
-        val captionH = dp(20f)
-        val maxW = width - dp(4f)
-        val maxH = height - captionH - dp(4f)
+        val labelH = dp(16f)
+        val captionH = dp(18f)
+        // 지붕 유리: 세로로 긴 둥근 사각형 (차 지붕 비율)
+        val maxW = width - dp(8f)
+        val maxH = height - labelH - captionH - dp(6f)
         val w = min(maxW, maxH * aspect)
         val h = min(maxH, w / aspect)
         val left = (width - w) / 2
-        val top = (maxH - h) / 2
-        val gap = dp(3f)
-        val band = (h - gap * (n - 1)) / n
-        val r = min(dp(6f), band / 3)
+        val top = labelH + (maxH - h) / 2
+        rect.set(left, top, left + w, top + h)
+        val r = w * 0.16f
+
+        // 지붕 테두리(차체 프레임)
+        fill.color = FRAME
+        canvas.drawRoundRect(RectF(rect.left - dp(4f), rect.top - dp(4f), rect.right + dp(4f), rect.bottom + dp(4f)), r + dp(4f), r + dp(4f), fill)
+
+        canvas.save()
+        clip.reset(); clip.addRoundRect(rect, r, r, Path.Direction.CW)
+        canvas.clipPath(clip)
+        val band = h / n
         for (i in 0 until n) {
-            val t = top + i * (band + gap)
-            rect.set(left, t, left + w, t + band)
-            // 맨 앞·맨 뒤 칸은 바깥 모서리를 더 둥글게 (지붕 유리 모양)
-            val outer = w * 0.28f
+            val t = rect.top + band * i
+            val b = t + band
             val on = i in opaque
+            fill.color = 0xFFFFFFFF.toInt() // shader로 칠할 때 paint 투명도가 곱해지므로 앞 칸의 반사광 색을 지운다
+            fill.shader = LinearGradient(0f, t, 0f, b,
+                if (on) intArrayOf(FROST_TOP, FROST_BOTTOM) else intArrayOf(GLASS_TOP, GLASS_BOTTOM), null, Shader.TileMode.CLAMP)
+            canvas.drawRect(rect.left, t, rect.right, b, fill)
             fill.shader = null
-            fill.color = if (on) OPAQUE else CLEAR
-            clip.reset()
-            val radii = when (i) {
-                0 -> floatArrayOf(outer, outer, outer, outer, r, r, r, r)
-                n - 1 -> floatArrayOf(r, r, r, r, outer, outer, outer, outer)
-                else -> floatArrayOf(r, r, r, r, r, r, r, r)
-            }
-            clip.addRoundRect(rect, radii, Path.Direction.CW)
-            canvas.drawPath(clip, fill)
             if (!on) {
-                // 유리 결: 위쪽에 아주 옅은 흰 빛
-                fill.shader = LinearGradient(0f, t, 0f, t + band, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-                canvas.drawPath(clip, fill)
-                fill.shader = null
+                // 유리 반사광
+                fill.color = 0x26FFFFFF
+                canvas.drawRect(rect.left + w * 0.12f, t + band * 0.18f, rect.left + w * 0.55f, t + band * 0.3f, fill)
+            }
+            // 칸 사이 선
+            if (i > 0) {
+                stroke.color = SEAM; stroke.strokeWidth = dp(1.5f)
+                canvas.drawLine(rect.left, t, rect.right, t, stroke)
             }
         }
+        canvas.restore()
+        stroke.color = FRAME_EDGE; stroke.strokeWidth = dp(1f)
+        canvas.drawRoundRect(rect, r, r, stroke)
+
+        // 위: 차 앞 표시
+        text.color = LABEL
+        canvas.drawText("앞", width / 2f, labelH - dp(4f), text)
+        // 아래: 상태
         text.color = if (opaque.isEmpty()) LABEL else CAPTION_ON
-        canvas.drawText(caption(), width / 2f, height - dp(5f), text)
+        canvas.drawText(caption(), width / 2f, height - dp(4f), text)
     }
 
     private fun caption(): String = when {
@@ -87,8 +102,6 @@ class RoofPanelView @JvmOverloads constructor(context: Context, attrs: Attribute
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 
     private companion object {
-        const val CLEAR = 0xFFDCE6EF.toInt()
-        const val OPAQUE = 0xFF2B3036.toInt()
         const val FRAME = 0xFF2E343C.toInt()
         const val FRAME_EDGE = 0xFF1C2127.toInt()
         const val GLASS_TOP = 0xFF4A5868.toInt()

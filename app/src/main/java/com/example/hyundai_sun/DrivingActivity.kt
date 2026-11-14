@@ -327,7 +327,7 @@ class DrivingActivity : AppCompatActivity() {
         // 디자인 시안용: 오른쪽 열을 숨겨 3D 화면을 가로 전체로
         if (intent.getBooleanExtra(EXTRA_NO_PANEL, false)) findViewById<View>(R.id.rightColumn).visibility = View.GONE
         roofPanel = findViewById(R.id.roofPanel)
-        roofPanel.aspect = 0.36f
+        roofPanel.aspect = 0.5f
         findViewById<com.example.hyundai_sun.ui.GrandeurTopView>(R.id.cabinTop).renderer.apply { backdrop = 0xFFFFFFFF.toInt(); sunDisc = false; lens = false }  // 흰 카드 바탕, 3D 쪽 해 빛무리 없이
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
@@ -533,21 +533,13 @@ class DrivingActivity : AppCompatActivity() {
         shadeControl?.update(shade)
         whoText.text = who(occupied)
         seatLegend.removeAllViews()
-        // 차 안 햇빛 옆 상태: 작은 이름 + 큰 값 (탄 좌석만, 그리고 루프·블라인드)
-        fun stat(name: String, value: String, valueColor: Int) {
-            seatLegend.addView(text(name, R.dimen.drive_small, R.color.glass_sub))
-            seatLegend.addView(text(value, R.dimen.drive_nav_sub, R.color.glass_text).apply {
-                setTextColor(valueColor); typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                setPadding(0, 0, 0, dp(10))
-            })
-        }
+        // 차 안 햇빛 옆 상태: 점 + 좌석 + 상태 (탄 좌석만), 아래 비전 루프
         listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").filter { it.first in occupied }.forEach { (seat, name) ->
             val e = s.moment.cabin.seats[seat]?.exposure
-            val glare = e == com.example.hyundai_sun.cabin.SunExposure.GLARE || e == com.example.hyundai_sun.cabin.SunExposure.DIRECT
-            stat(name, seatState(e, s.moment.cabin.seats[seat]?.window), if (glare) 0xFFFFA85C.toInt() else 0xFFFFFFFF.toInt())
+            seatLegend.addView(legendRow(name, seatState(e, s.moment.cabin.seats[seat]?.window), CabinTopView.seatColor(e)))
         }
-        stat("루프", if (shade.roofOpaque.isEmpty()) "모두 투명" else "${shade.roofOpaque.size}칸 가림", 0xFFFFFFFF.toInt())
-        stat("블라인드", if (shade.blinds.isEmpty()) "내림" else "올림", 0xFFFFFFFF.toInt())
+        seatLegend.addView(text(if (shade.roofOpaque.isEmpty()) "비전 루프 투명" else "비전 루프 ${shade.roofOpaque.size}칸 가림",
+            R.dimen.drive_body, R.color.ivi_text_secondary).apply { setPadding(0, dp(10), 0, 0) })
 
         // 앞으로 20분
         aheadBar.bind(s.spans)
