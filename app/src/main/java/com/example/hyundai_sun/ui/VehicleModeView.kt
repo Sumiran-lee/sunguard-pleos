@@ -31,7 +31,7 @@ import kotlin.math.roundToInt
  */
 class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> Unit) : FrameLayout(context) {
     val renderer = GrandeurView(context)
-    var camera = Camera.CHASE
+    var camera = Camera.DRIVER  // 운전석 시점부터
     /** 차광 미리보기: 보통 켜 두고 보므로 기본값은 켬. 스위치는 실내 설정 시트 안에 있다. */
     var protection = true
     var orbit = 0f
@@ -54,10 +54,32 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         addView(cabinControls, LayoutParams(-1, -2))
     }
     /** 외부 · 운전석 · 실내(거울) · 앞유리(보닛에서 들여다보기) · 전체 */
-    private val cameras = listOf(Camera.CHASE, Camera.DRIVER, Camera.REAR_SEAT, Camera.LOUNGE, Camera.WINDSHIELD, Camera.CABIN)
+    private val cameras = listOf(Camera.DRIVER, Camera.CHASE, Camera.REAR_SEAT, Camera.LOUNGE, Camera.WINDSHIELD, Camera.CABIN)
 
-    private val speedText = text(44f, R.color.ivi_text_primary, "sans-serif-light").apply {
-        includeFontPadding = false; fontFeatureSettings = "tnum"; letterSpacing = -0.02f
+    private val speedText = text(52f, R.color.ivi_text_primary).apply {
+        includeFontPadding = false; fontFeatureSettings = "tnum"; letterSpacing = -0.02f; typeface = Typeface.DEFAULT_BOLD
+    }
+    private val navHead = LinearLayout(context)
+    private val navArrow = android.widget.ImageView(context).apply { setColorFilter(color(R.color.ivi_text_primary)) }
+    private val navDist = text(28f, R.color.ivi_text_primary, "sans-serif-medium").apply { includeFontPadding = false; fontFeatureSettings = "tnum"; isSingleLine = true }
+    private val navUnit = text(15f, R.color.ivi_text_secondary)
+    private val navDest = text(20f, R.color.ivi_text_primary, "sans-serif-medium")
+    private val navEta = text(15f, R.color.ivi_text_secondary).apply { fontFeatureSettings = "tnum" }
+
+    /** 왼쪽 위 내비 안내를 주행 화면과 같게 맞춘다. */
+    fun navInfo(arrow: android.graphics.drawable.Drawable?, distance: CharSequence, unit: CharSequence, dest: CharSequence, eta: CharSequence) {
+        navArrow.setImageDrawable(arrow?.constantState?.newDrawable()?.mutate())
+        // 숫자(크게) + 단위(작게) + 목적지를 한 줄 글자로 (따로 두면 바뀐 폭이 반영되지 않아 잘렸다)
+        val line = android.text.SpannableStringBuilder().apply {
+            append(distance)
+            if (unit.isNotEmpty()) { val st = length; append(" ").append(unit); setSpan(android.text.style.RelativeSizeSpan(0.55f), st, length, 33)
+                setSpan(android.text.style.ForegroundColorSpan(color(R.color.ivi_text_secondary)), st, length, 33) }
+            if (dest.isNotEmpty()) { val st = length; append("  ").append(dest); setSpan(android.text.style.RelativeSizeSpan(0.72f), st, length, 33) }
+        }
+        if (navDist.text.toString() != line.toString() || navEta.text.toString() != eta.toString()) {
+            navDist.text = line; navEta.text = eta
+            navDist.requestLayout(); navHead.post { navHead.requestLayout(); (navHead.parent as? View)?.requestLayout() }
+        }
     }
     private val subtitle = text(13f, R.color.ivi_text_secondary).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum" }
     private val adviceDot = View(context)
@@ -71,7 +93,7 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
     private val adviceText = text(15f, R.color.ivi_text_primary, "sans-serif-medium").apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val tabs = SegmentedTabs(context).apply {
         fitted = false; dark = true
-        setItems(listOf("외부", "운전석", "뒷자리", "실내", "앞유리", "전체"), dp(48), sp(15f))
+        setItems(listOf("운전석", "외부", "뒷자리", "실내", "앞유리", "전체"), dp(48), sp(15f))
         pill = true
         onSelected = { camera = cameras[it]; resetCamera(); select(it) }
     }
@@ -99,25 +121,25 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
         renderer.backdrop = 0xFFE9EEF4.toInt() // 도로 장면의 지평선 색
         addView(renderer, LayoutParams(-1, -1))
 
-        // 위 왼쪽: 속도 | 차 이름·상태
-        val head = LinearLayout(context).apply {
+        // 위 왼쪽: 내비 안내 (주행 화면과 같은 모양) · 아래 왼쪽: 속도
+        val head = navHead.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(12), dp(22), dp(12))
-            background = panel(GLASS, 20)
-            addView(speedText)
+            setPadding(dp(18), dp(10), dp(26), dp(10))
+            background = panel(GLASS, 40)
+            addView(navArrow, LinearLayout.LayoutParams(dp(30), dp(30)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(13f, R.color.ivi_text_tertiary).apply { text = "km/h" })
-                addView(text(13f, R.color.ivi_text_primary).apply { text = "D"; typeface = Typeface.DEFAULT_BOLD })
-            }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(8), 0, dp(20), 0) })
-            addView(View(context).apply { setBackgroundColor(color(R.color.ivi_divider)) }, LinearLayout.LayoutParams(dp(1), dp(40)))
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(nameText)
-                addView(subtitle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(20) })
+                addView(navDist, LinearLayout.LayoutParams(-2, -2))
+                addView(navEta, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2) })
+            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(14) })
         }
         addView(head, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(24), dp(24), 0, 0) })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; isBaselineAligned = true
+            setPadding(dp(22), dp(8), dp(22), dp(10)); background = panel(GLASS, 28)
+            addView(speedText)
+            addView(text(17f, R.color.ivi_text_secondary).apply { text = "km/h" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        }, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(24), 0, 0, dp(28)) })
 
         // 위 오른쪽: 시점 초기화(시점을 바꿨을 때만) + 닫기
         val corner = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
@@ -149,7 +171,6 @@ class VehicleModeView(context: Context, val close: () -> Unit, val pause: () -> 
             addView(tabs, LinearLayout.LayoutParams(-2, -2))
             addView(divider(), LinearLayout.LayoutParams(dp(1), dp(28)).apply { setMargins(dp(6), 0, dp(6), 0) })
             addView(settingsButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
-            addView(pauseButton, LinearLayout.LayoutParams(IconButton.size(context), IconButton.size(context)))
         }
         footer.addView(dock, LinearLayout.LayoutParams(-2, dp(64)))
         addView(footer, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(24) })

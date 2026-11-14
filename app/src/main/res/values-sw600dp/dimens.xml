@@ -102,4 +102,5 @@
     <dimen name="drive_inset_w">210dp</dimen>
     <dimen name="drive_top_car_margin">30dp</dimen>
     <dimen name="drive_cabin_h">400dp</dimen>
+    <dimen name="drive_legend_h">64dp</dimen>
 </resources>

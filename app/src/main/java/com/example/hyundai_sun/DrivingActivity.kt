@@ -446,6 +446,7 @@ class DrivingActivity : AppCompatActivity() {
         if (cue == null && cueWasActive) renderPanels(s, clock, occupied)
         cueWasActive = cue != null
         visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
+        visualMode?.navInfo(turnIcon.drawable, navDistance.text, findViewById<TextView>(R.id.navUnit).text, navWhere.text, findViewById<TextView>(R.id.navEta).text)
         // 창밖으로 보이는 도로 옆 실제 건물 (2D 주행 화면과 같은 자료)
         visualMode?.renderer?.buildings(route.buildings, distance)
         visualMode?.renderer?.world(route, roadside, distance, water)
@@ -494,7 +495,7 @@ class DrivingActivity : AppCompatActivity() {
             .take(2).joinToString(" · ") { it.text }
         // 한 줄만 (같은 말이 두 줄로 겹쳐 보였다): 안내 문장, 없으면 차가 하는 일
         adviceDetail.text = a.detail.ifBlank { careText }
-        adviceDetail.visibility = if (adviceDetail.text.isEmpty()) View.GONE else View.VISIBLE
+        adviceDetail.visibility = if (adviceDetail.text.isEmpty()) View.INVISIBLE else View.VISIBLE  // 자리는 남긴다 (차 그림 크기 고정)
         val icon = when (a.icon) {
             DriveAdvice.Icon.VISOR -> R.drawable.ic_tip_visor
             DriveAdvice.Icon.SIDE -> R.drawable.ic_drive_side
