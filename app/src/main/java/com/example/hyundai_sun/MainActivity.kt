@@ -544,7 +544,7 @@ class MainActivity : AppCompatActivity() {
         vehicleButton.applyPressEffect()
         vehicleButton.setOnClickListener { showVehiclePicker(it) }
         // 테스트용: 길게 누르면 차량 제어 메뉴 (에뮬레이터·실차에서만 동작)
-        vehicleButton.setOnLongClickListener { showControlTest(it); true }
+        // (차 버튼 꾹 누르기 제어 시험 창은 없앴다)
 
         playBar.scrubbable = true
         playBar.onProgressChanged = { value ->
