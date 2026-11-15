@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 전환 버튼에서 지금 고른 쪽 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F2FFFFFF" />
+    <corners android:radius="999dp" />
+</shape>

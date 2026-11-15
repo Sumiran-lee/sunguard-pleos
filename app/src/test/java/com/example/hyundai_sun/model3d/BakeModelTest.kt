@@ -12,12 +12,18 @@ import java.util.zip.GZIPOutputStream
 class BakeModelTest {
     @Test fun bakeAndVerify() {
         assumeTrue(System.getenv("GRANDEUR_BAKE") == "1")
-        val model = GrandeurModel.model
         val dir = File("src/main/assets/models").apply { mkdirs() }
+        bake(dir, "grandeur", GrandeurModel.model)
+        // 촬영용 싼타페
+        bake(dir, "santafe", SantaFeModel.model)
+        println("BUILD ${GrandeurModel.timings} ${Occlusion.stats}")
+    }
+
+    private fun bake(dir: File, name: String, model: Model3D) {
         // AAPT transparently expands .gz assets and strips that suffix. Keep the gzip
         // payload under .mesh so the renderer receives exactly these compressed bytes.
-        val asset = File(dir, "grandeur.mesh")
-        val temp = File(dir, "grandeur.mesh.tmp")
+        val asset = File(dir, "$name.mesh")
+        val temp = File(dir, "$name.mesh.tmp")
         ModelCache.write(GZIPOutputStream(temp.outputStream()), model)
         val start = System.nanoTime()
         val decoded = ModelCache.read(GZIPInputStream(temp.inputStream()))!!
@@ -28,9 +34,9 @@ class BakeModelTest {
             assertEquals(a.material, b.material)
             assertTrue(a.vertices.contentEquals(b.vertices))
         }
+        asset.delete()  // Windows: 이미 있으면 renameTo 가 실패한다
         check(temp.renameTo(asset))
-        File(dir, "grandeur.sha256").writeText(BuildConfig.GRANDEUR_MODEL_REVISION + "\n")
-        println("BAKED vertices=${model.vertexCount} bytes=${asset.length()} decodeMs=${(System.nanoTime()-start)/1_000_000}")
-        println("BUILD ${GrandeurModel.timings} ${Occlusion.stats}")
+        File(dir, "$name.sha256").writeText(BuildConfig.GRANDEUR_MODEL_REVISION + "\n")
+        println("BAKED $name vertices=${model.vertexCount} bytes=${asset.length()} decodeMs=${(System.nanoTime()-start)/1_000_000}")
     }
 }

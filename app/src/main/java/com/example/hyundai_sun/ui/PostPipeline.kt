@@ -50,7 +50,7 @@ internal class PostPipeline(private val es3: Boolean) {
      * [drawDepth] 는 깊이 프로그램이 쓰이는 상태에서 불리며 uVp/uModel/aPosition 을 직접 채운다.
      * [sunPos] 화면의 (u, v, 깊이). null 이면 해 효과 없음.
      */
-    fun apply(far: Float, drawDepth: () -> Unit, p: PostFx.Params, sunPos: FloatArray?, focus: Float, opaque: Boolean) {
+    fun apply(far: Float, drawDepth: () -> Unit, p: PostFx.Params, sunPos: FloatArray?, focus: Float, opaque: Boolean, dofScale: Float = 1f) {
         // MSAA 장면 → 텍스처(다중 표본을 평균)
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, msaa[0])
         GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, resolve[0])
@@ -111,7 +111,7 @@ internal class PostPipeline(private val es3: Boolean) {
             GLES20.glUniform1f(u("uAspect"), aspect)
             GLES20.glUniform2f(u("uClip"), 0f, far)
             GLES20.glUniform1f(u("uFocus"), focus)
-            GLES20.glUniform4f(u("uDof"), p.focusTolerance, p.aperture, PostFx.MAX_BLUR.toFloat(), p.nearBlur)
+            GLES20.glUniform4f(u("uDof"), p.focusTolerance, p.aperture * dofScale, PostFx.MAX_BLUR.toFloat(), p.nearBlur)
             GLES20.glUniform3f(u("uSunPos"), sun[0], sun[1], sun[2])
             GLES20.glUniform1f(u("uSunOn"), sunOn)
             GLES20.glUniform1f(u("uBloomK"), p.bloom)

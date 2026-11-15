@@ -37,7 +37,7 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     val sunIntensity: Float = if (scene.sunVisible && !scene.inTunnel && scene.sunElevationDeg > 0) 1f else 0f
 
     /** 탑뷰(좌석 도식)는 바닥 그림자를 그리지 않는다. 긴 그림자가 카드 밖으로 뻗어 도식을 어지럽힌다. */
-    val groundShadow: Boolean = sunIntensity > 0f && scene.camera != Camera.TOP
+    val groundShadow: Boolean = scene.groundShadow && sunIntensity > 0f && scene.camera != Camera.TOP
 
     /** 투명 배경이면 그림자가 이 반지름(m) 밖에서 사라진다. 0이면 흐리지 않는다. */
     val shadowFade: Float = if (transparent) 2.9f else 0f
@@ -48,9 +48,28 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
     /** 그림자 방향. 낮은 해도 실제 고도를 쓴다. 수치적으로 지평선에 붙는 경우만 0.2도로 제한한다. */
     val shadowDirection: FloatArray = direction(max(scene.sunElevationDeg, 0.2), scene.sunRelativeDeg)
 
-    val shadowOpacity: Float = if (scene.road) 0.30f else 0.14f
+    /** 도심(촬영용)은 그림자를 짙게: 건물 그림자가 또렷해야 한다. */
+    val shadowOpacity: Float = if (scene.city) 0.52f else if (scene.road) 0.30f else 0.14f
+
+    /**
+     * 해 색: 해가 낮을수록 붉다(아침·석양). 20° 위는 흰 햇빛 그대로. 셰이더 uSunTint(해 빛, 하늘 원반, 건물 그늘색에 곱한다).
+     */
+    val sunTint: FloatArray = run {
+        val e = scene.sunElevationDeg
+        val k = (((e - 2.0) / 22.0).coerceIn(0.0, 1.0)).let { it * it * (3 - 2 * it) }.toFloat()
+        floatArrayOf(1f, 0.60f + 0.40f * k, 0.34f + 0.66f * k)
+    }
+    val carLit: Float = scene.carLight.coerceIn(0f, 1f)
+    val cabinLift: Float = scene.vehicle.cabinLift.toFloat()
     val cabinDim: Float = if (scene.inTunnel) 1f else if (!scene.sunVisible) 0.35f else 0f
-    fun ambient(zone: AmbientZone): FloatArray = linear(scene.ambientColor(zone)).let { floatArrayOf(it[0], it[1], it[2], scene.ambientLevel(zone)) }
+    /**
+     * 앰비언트 띠가 실내에 번지는 빛(rgb, 세기). 촬영용 연출(ambientPower)에서는 띠 자체가 꺼짐 → 켜짐으로 보이도록
+     * 번지는 빛은 줄이고(실내 전체가 물들지 않게) 띠의 밝기([material] 의 emit)만 크게 한다.
+     */
+    fun ambient(zone: AmbientZone): FloatArray = linear(scene.ambientColor(zone)).let {
+        val level = scene.ambientLevel(zone)
+        floatArrayOf(it[0], it[1], it[2], if (scene.ambientPower != null) level * 0.10f else level)
+    }
 
     private val clear = scene.shades.clearRoof
     /** 루프 1~3줄, 4~6줄의 투명(1)/불투명(0). 셰이더 uRoofA/uRoofB. */
@@ -83,7 +102,7 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
         val emit = when {
             n == "lamp:drl" -> 1f
             n == "lamp:rear" -> 0.35f
-            n.startsWith("in:ambient:") -> (0.80f + 1.60f * scene.ambientLevel(AmbientZone.valueOf(n.substringAfterLast(':'))))
+            n.startsWith("in:ambient:") -> scene.ambientLevel(AmbientZone.valueOf(n.substringAfterLast(':'))).let { (if (scene.ambientPower != null) 0.60f + 1.40f * it else 0.80f + 1.60f * it) * (it / 0.05f).coerceIn(0f, 1f) } // 꺼져 있으면 띠도 빛나지 않는다
             else -> 0f
         }
         val insideKind = when {
@@ -163,7 +182,7 @@ class SceneLook(val scene: VehicleScene, backdrop: Int) {
         fun wheelTransform(model: Model3D, part: Part, distanceM: Double): FloatArray? {
             if (!part.name.startsWith("wheel:")) return null
             val centre = model.wheels[part.name.substringBeforeLast(':')] ?: return null
-            val turns = distanceM / GrandeurModel.WHEEL_RADIUS
+            val turns = distanceM / centre.z.coerceAtLeast(0.2) // 축 높이 = 바퀴 반지름
             return Mat4.rotateYAbout(centre, turns % (2 * Math.PI))
         }
     }

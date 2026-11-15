@@ -42,19 +42,20 @@ internal object GrandeurWheels {
         (half + mirrored).toTypedArray()
     }
 
-    fun build(b: MeshBuilder): Map<String, Vec3> {
+    /** @param straight 싼타페 21인치 캘리그래피 휠: 곧은 살이 V 자로 짝지은 모양(12쌍). 기본은 그랜저 터빈 날개. */
+    fun build(b: MeshBuilder, straight: Boolean = false): Map<String, Vec3> {
         val centers = LinkedHashMap<String, Vec3>()
         for ((axleName, axle) in listOf("F" to GrandeurBody.FRONT_AXLE, "R" to GrandeurBody.REAR_AXLE)) for (side in intArrayOf(1, -1)) {
             val name = "wheel:$axleName${if (side > 0) "L" else "R"}"
             val c = Vec3(GrandeurModel.NOSE_X - axle, side * GrandeurBody.TRACK_Y, GrandeurBody.AXLE_Z)
             centers[name] = c
-            wheel(b, name, c, side)
+            wheel(b, name, c, side, straight)
             house(b, c, side)
         }
         return centers
     }
 
-    private fun wheel(b: MeshBuilder, name: String, c: Vec3, side: Int) {
+    private fun wheel(b: MeshBuilder, name: String, c: Vec3, side: Int, straight: Boolean) {
         val tire = Tag("$name:tire", TIRE)
         val rim = Tag("$name:rim", BRIGHT)
         val mid = Tag("$name:mid", MID)
@@ -82,7 +83,18 @@ internal object GrandeurWheels {
         // 날개
         val step = 2 * PI / BLADES
         fun deg(v: Double) = Math.toRadians(v)
-        for (k in 0 until BLADES) {
+        if (straight) for (k in 0 until 12) {
+            val a0 = k * 2 * PI / 12
+            for (m in intArrayOf(1, -1)) {
+                fun poly(vararg p: Double) = Array(p.size / 2) { doubleArrayOf(p[2 * it] * RIM, a0 + m * deg(p[2 * it + 1])) }
+                // 살 몸통(어두운 경사면)과 그 위 절삭면: 허브에서 붙어 나와 림에서 벌어진다
+                prism(b, mid, dark, c, side, FACE - 0.012, 0.032, poly(0.26, 0.0, 0.26, 8.4, 0.992, 12.6, 0.992, 6.4))
+                prism(b, rim, mid, c, side, FACE, 0.014, poly(0.26, 1.0, 0.26, 7.0, 0.997, 11.4, 0.997, 7.6))
+            }
+            // 살 사이 림 쪽 작은 쐐기(절삭면)
+            fun wedge(vararg p: Double) = Array(p.size / 2) { doubleArrayOf(p[2 * it] * RIM, a0 + deg(p[2 * it + 1])) }
+            prism(b, rim, mid, c, side, FACE - 0.004, 0.018, wedge(0.997, -2.2, 0.997, 2.2, 0.80, 0.0))
+        } else for (k in 0 until BLADES) {
             val a0 = k * step
             fun poly(vararg p: Double) = Array(p.size / 2) { doubleArrayOf(p[2 * it] * RIM, a0 + deg(p[2 * it + 1])) }
             // 가운데 층: 어두운 경사면(날개 몸통)

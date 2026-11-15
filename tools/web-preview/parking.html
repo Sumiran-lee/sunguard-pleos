@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주차 모드 미리보기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+/* activity_parking.xml + values-sw600dp/dimens.xml (parking_*) 를 그대로 옮김. 1 CSS px = 1 dp */
+.pk { display: flex; }
+.pk .panel { width: 392px; padding: 22px; display: flex; flex-direction: column; flex: none; }
+.pk .head { display: flex; align-items: center; }
+.pk .back { width: 44px; height: 44px; margin-left: -10px; border-radius: 12px; background: var(--surface); display: flex; align-items: center; justify-content: center; }
+.pk .title { flex: 1; margin-left: 6px; font-size: 24px; font-weight: 500; }
+.pk .clock { font-size: 24px; font-weight: 300; }
+.pk .sunline { margin-top: 4px; font-size: 13px; color: var(--t2); }
+.pk .tabs { display: flex; padding: 4px; border-radius: 14px; background: var(--surface); }
+.pk .tabs span { flex: 1; height: 52px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; color: var(--t2); border-radius: 11px; }
+.pk .tabs.small span { height: 44px; font-size: 15px; }
+.pk .lotchip { position: absolute; left: 18px; top: 18px; background: #fff; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--divider), var(--elev-6); padding: 10px 16px; }
+.pk .legend { display: flex; align-items: center; margin-top: 8px; font-size: 12px; color: var(--t2); }
+.pk .legend i { width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; }
+.pk .legend span + i { margin-left: 12px; }
+.pk .tabs span.on { background: #fff; color: var(--t1); box-shadow: var(--elev-2); }
+.pk .small { font-size: 13px; color: var(--t2); }
+.pk .body { font-size: 17px; }
+.pk .label { font-size: 13px; color: var(--t2); margin: 12px 0 6px; }
+.pk .picktitle { font-size: 13px; font-weight: 500; margin: 18px 0 8px; }
+.pk .card { border-radius: 16px; background: var(--surface); padding: 16px; margin-bottom: 8px; }
+.pk .card.on { background: #fff; box-shadow: inset 0 0 0 2px var(--accent); }
+.pk .card .row { display: flex; align-items: center; }
+.pk .rank { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-track); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; flex: none; }
+.pk .card.on .rank { background: var(--accent); color: #fff; }
+.pk .slotid { flex: 1; margin-left: 10px; font-size: 17px; font-weight: 500; }
+.pk .headline { font-size: 17px; padding-top: 8px; }
+.pk .headline.shade { color: var(--shade); }
+.pk .reason { font-size: 13px; color: var(--t2); padding-top: 3px; line-height: 1.45; white-space: pre-line; }
+.pk .cells { display: flex; gap: 2px; height: 8px; margin-top: 10px; }
+.pk .cells i { flex: 1; border-radius: 2.5px; }
+.pk .grow { flex: 1; min-height: 0; overflow: hidden; }
+.pk .primary { height: 64px; margin-top: 10px; border-radius: 16px; background: var(--accent); color: #fff; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.pk .second { flex: 1; height: 64px; border-radius: 16px; background: var(--surface); font-size: 18px; display: flex; align-items: center; justify-content: center; }
+.pk .note { margin-top: 6px; text-align: center; font-size: 13px; color: var(--t2); }
+.pk .big { font-size: 30px; font-weight: 500; margin-top: 18px; }
+.pk .gears { display: flex; height: 56px; margin-top: 18px; border-radius: 16px; background: var(--surface); padding: 4px; }
+.pk .gears span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 500; color: var(--t3); border-radius: 12px; }
+.pk .gears span.on { background: var(--t1); color: #fff; }
+.pk .stats { display: flex; align-items: center; margin-top: 16px; }
+.pk .stats > div { flex: 1; }
+.pk .value { font-size: 26px; }
+.pk .phase { display: flex; align-items: center; padding: 7px 0; font-size: 15.3px; color: var(--t3); }
+.pk .phase i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--t3); margin-right: 14px; flex: none; }
+.pk .phase.done { color: var(--t2); } .pk .phase.done i { background: var(--shade); box-shadow: none; }
+.pk .phase.now { color: var(--t1); font-weight: 500; } .pk .phase.now i { background: var(--accent); box-shadow: none; }
+.pk .progress { height: 6px; border-radius: 3px; background: var(--pressed); overflow: hidden; }
+.pk .progress i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.pk .tip { display: flex; align-items: center; padding: 7px 0; font-size: 15.3px; }
+.pk .tip svg { width: 24px; height: 24px; flex: none; margin-right: 14px; }
+.pk .map { position: relative; flex: 1; overflow: hidden; }
+.pk .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pk .scrub { position: absolute; left: 18px; right: 18px; bottom: 18px; background: #fff; border-radius: 22px; box-shadow: var(--elev-6); display: flex; align-items: center; padding: 8px 20px; }
+.pk .scrub .track { flex: 1; height: 40px; position: relative; }
+.pk .phasechip { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); height: 44px; padding: 0 20px; border-radius: 22px; background: #fff; box-shadow: var(--elev-6); display: flex; align-items: center; font-size: 16px; font-weight: 500; white-space: nowrap; }
+.devbar { position: absolute; top: calc(var(--h) + 12px); left: 12px; display: flex; gap: 18px; align-items: center; font-size: 14px; }
+.devbar button { height: 36px; padding: 0 14px; margin-right: 4px; border: 0; border-radius: 10px; background: var(--surface); font: inherit; cursor: pointer; }
+.devbar button.on { background: var(--t1); color: #fff; }
+body:has(.devbar) { overflow: auto; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="grandeur.js"></script>
+<script src="parking.js"></script>
+</body>
+</html>

@@ -40,7 +40,7 @@
     <!-- 주행 화면 -->
     <dimen name="drive_pad">16dp</dimen>
     <dimen name="drive_gap">12dp</dimen>
-    <dimen name="drive_col_width">392dp</dimen>
+    <dimen name="drive_col_width">300dp</dimen>
     <dimen name="drive_card_pad">18dp</dimen>
     <dimen name="drive_title">22sp</dimen>
     <dimen name="drive_body">15sp</dimen>
@@ -57,4 +57,50 @@
     <dimen name="drive_scrub_offset">76dp</dimen>
     <dimen name="drive_bar_h">14dp</dimen>
     <dimen name="drive_eta">20sp</dimen>
+
+    <!-- 주차 모드 -->
+    <dimen name="parking_panel_width">392dp</dimen>
+    <dimen name="parking_pad">22dp</dimen>
+    <dimen name="parking_title">24sp</dimen>
+    <dimen name="parking_big">30sp</dimen>
+    <dimen name="parking_card_pad">16dp</dimen>
+    <dimen name="parking_gear">56dp</dimen>
+    <dimen name="parking_gear_text">22sp</dimen>
+    <dimen name="drive_nav_compact">22sp</dimen>
+    <dimen name="drive_turn_icon_compact">30dp</dimen>
+    <dimen name="drive_rail_top">90dp</dimen>
+    <dimen name="drive_rail_bottom">60dp</dimen>
+    <dimen name="drive_nav_arrow">30dp</dimen>
+    <dimen name="drive_nav_card_min">230dp</dimen>
+    <dimen name="drive_speed_box">76dp</dimen>
+    <dimen name="drive_pill_h">52dp</dimen>
+    <dimen name="drive_rail_h">320dp</dimen>
+    <dimen name="drive_scrim_h">130dp</dimen>
+    <dimen name="drive_nav_big">28sp</dimen>
+    <dimen name="drive_nav_sub">15sp</dimen>
+    <dimen name="drive_speed_big">46sp</dimen>
+    <dimen name="drive_round_btn">60dp</dimen>
+    <dimen name="drive_round_btn_pad">14dp</dimen>
+    <dimen name="drive_nav_unit">15sp</dimen>
+    <dimen name="drive_toggle_bottom">10dp</dimen>
+    <dimen name="drive_toggle_seg">70dp</dimen>
+    <dimen name="drive_toggle_h">32dp</dimen>
+    <dimen name="drive_nav_gap">14dp</dimen>
+    <dimen name="drive_nav_text_inset">52dp</dimen>
+    <dimen name="drive_navpill_h">46dp</dimen>
+    <dimen name="drive_navpill_icon_box">48dp</dimen>
+    <dimen name="drive_navpill_div">20dp</dimen>
+    <dimen name="drive_roof_w">62dp</dimen>
+    <dimen name="drive_end_card_h">92dp</dimen>
+    <dimen name="drive_end_btn_h">60dp</dimen>
+    <dimen name="drive_rail_end">22dp</dimen>
+    <dimen name="drive_nav_dest">20sp</dimen>
+    <dimen name="drive_ctrl_h">58dp</dimen>
+    <dimen name="drive_ctrl_x">46dp</dimen>
+    <dimen name="drive_ctrl_x_pad">13dp</dimen>
+    <dimen name="drive_legend_w">92dp</dimen>
+    <dimen name="drive_inset_w">210dp</dimen>
+    <dimen name="drive_top_car_margin">30dp</dimen>
+    <dimen name="drive_cabin_h">400dp</dimen>
+    <dimen name="drive_legend_h">64dp</dimen>
 </resources>

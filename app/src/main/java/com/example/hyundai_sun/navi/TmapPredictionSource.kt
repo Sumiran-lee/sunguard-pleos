@@ -28,7 +28,8 @@ class TmapPredictionSource(private val onProfile: (Route, Int, TrafficProfile) -
     private val io = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
     private val cache = mutableMapOf<String, TrafficProfile?>() // 메인 스레드에서만. null = 요청 중이거나 실패
-    val enabled = BuildConfig.TMAP_APP_KEY.isNotBlank()
+    // 테스트 중 하루 무료 한도(1,000회)를 아끼려고 잠시 끈다. 다시 쓰려면 PAUSED = false
+    val enabled = BuildConfig.TMAP_APP_KEY.isNotBlank() && !PAUSED
 
     /** 이미 받은 예상 교통. 없으면 null. */
     fun cached(route: Route, departure: ZonedDateTime): TrafficProfile? = cache[key(route, departure)]
@@ -150,6 +151,8 @@ class TmapPredictionSource(private val onProfile: (Route, Int, TrafficProfile) -
 
     private companion object {
         const val TAG = "TmapPrediction"
+        /** TMAP 예상 교통 호출을 막는다 (테스트 기간). */
+        const val PAUSED = false
         const val ENDPOINT = "https://apis.openapi.sk.com/tmap/routes/prediction?version=1&reqCoordType=WGS84GEO&resCoordType=WGS84GEO&sort=index"
         const val LENGTH_TOLERANCE = 0.2
         const val RETRY_MS = 20_000L

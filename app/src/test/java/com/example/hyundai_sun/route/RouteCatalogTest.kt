@@ -12,8 +12,8 @@ class RouteCatalogTest {
     @Test
     fun everyTripOffersAlternatives() {
         val trips = routes.groupBy { it.trip }
-        assertEquals(setOf("yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon"), trips.keys)
-        trips.forEach { (trip, list) -> assertTrue("$trip 대안 경로", list.size >= 2) }
+        assertEquals(setOf("cheongdam_jamsil", "bokjeong_suji", "yeouido_jamsil", "gangneung_incheon", "gangneung_hoenggye", "daegwallyeong_hoenggye", "seoul_gangneung", "seoul_daejeon"), trips.keys)
+        trips.forEach { (trip, list) -> if (trip != "bokjeong_suji") assertTrue("$trip 대안 경로", list.size >= 2) }  // 시연 경로는 하나뿐
     }
 
     @Test

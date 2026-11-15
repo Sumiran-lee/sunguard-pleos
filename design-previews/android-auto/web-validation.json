@@ -1,0 +1,29 @@
+[
+  {
+    "name": "auto-app-main",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 905715
+  },
+  {
+    "name": "auto-app-drive",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 905715
+  },
+  {
+    "name": "auto-app-visual",
+    "rig": [],
+    "errors": [
+      0
+    ],
+    "log": "",
+    "vertices": 1334487
+  }
+]

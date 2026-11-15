@@ -29,10 +29,14 @@ GANGNEUNG = (128.8961, 37.7519)
 SEOUL_YANGJAE = (127.0359, 37.4700)
 DAEJEON = (127.3845, 36.3504)
 YEOUIDO = (126.9330, 37.5225)
+CHEONGDAM = (127.04760, 37.52416)  # 압구정로 위, 블록을 한 바퀴 도는 출발 우회가 없게 동쪽을 향한 지점
 POHANG = (129.3000, 36.0000)
 GANGNEUNG_EAST = (128.8700, 37.7600)
 IKSAN = (127.0000, 35.9500)
 INCHEON_SEOCHANG = (126.7450, 37.4300)
+GANGNEUNG_IC = (128.8617, 37.7458)     # 강릉IC 앞 경강로
+HOENGGYE = (128.6959, 37.6862)         # 횡계 대관령IC 앞 회전교차로
+OLD_DAEGWALLYEONG = (128.8250, 37.7155)  # 옛 영동고속도로(지방도 456호선) 들머리
 
 ROUTES = [
     {
@@ -200,6 +204,27 @@ ROUTES = [
         "description": "영동고속도로를 끝까지 타는 길. 조금 멀지만 용인 쪽으로 남서진해 늦은 오후 눈부심이 줄 때가 있다.",
         "waypoints": [GANGNEUNG_EAST, (128.1001, 37.4473), (127.2000, 37.2450), INCHEON_SEOCHANG],
     },
+    # 짧은 시연: 대관령. 시간은 거의 같은데 한쪽은 터널마다 해 방향이 바뀌고, 한쪽은 굽은 고갯길에서 해가 좌우로 오간다.
+    {
+        "id": "gangneung_hoenggye_yeongdong",
+        "trip": "gangneung_hoenggye",
+        "name": "영동고속도로",
+        "direction": "강릉 → 횡계",
+        "start_name": "강릉",
+        "end_name": "횡계",
+        "description": "대관령 터널들을 지나는 고속도로. 터널을 지날 때마다 남동에서 남, 다시 북서로 방향이 바뀌어 해가 오른쪽·정면·왼쪽으로 옮겨 간다.",
+        "waypoints": [GANGNEUNG_IC, HOENGGYE],
+    },
+    {
+        "id": "gangneung_hoenggye_old_road",
+        "trip": "gangneung_hoenggye",
+        "name": "옛 대관령길 (지방도 456호선)",
+        "direction": "강릉 → 횡계",
+        "start_name": "강릉",
+        "end_name": "횡계",
+        "description": "터널 없이 대관령을 굽이굽이 넘는 옛 영동고속도로. 굽은 길마다 해가 좌우로 오간다.",
+        "waypoints": [GANGNEUNG_IC, OLD_DAEGWALLYEONG, HOENGGYE],
+    },
     # 출근 동쪽: 퇴근길(잠실 → 여의도)을 거꾸로 달린다. 길찾기 서버가 섞어 내는 길 대신 같은 도로를 반대로 쓴다.
     {
         "id": "olympic_daero_eastbound",
@@ -220,6 +245,29 @@ ROUTES = [
         "end_name": "잠실",
         "description": "마포대교로 한강을 건너 북단을 따라 동쪽으로 달리는 출근길.",
         "reverse_of": "gangbyeon_westbound",
+    },
+    # 청담 → 잠실 (짧은 시연 경로): 강변 도시고속도로 vs 도심 대로
+    {
+        "id": "olympic_daero_cheongdam",
+        "trip": "cheongdam_jamsil",
+        "name": "올림픽대로",
+        "direction": "청담 → 잠실",
+        "start_name": "청담",
+        "end_name": "잠실",
+        "description": "청담에서 올림픽대로에 올라 한강 남단을 따라 잠실로 가는 길. 청담대교 밑과 종합운동장 지하차도를 지난다.",
+        "all_lit": True,
+        "waypoints": [CHEONGDAM, JAMSIL],
+    },
+    {
+        "id": "yeongdong_olympicro",
+        "trip": "cheongdam_jamsil",
+        "name": "영동대로·올림픽로",
+        "direction": "청담 → 잠실",
+        "start_name": "청담",
+        "end_name": "잠실",
+        "description": "도산대로·영동대로로 삼성역·코엑스 고층 빌딩 사이를 지나 테헤란로·올림픽로로 잠실에 가는 도심 길.",
+        "all_lit": True,
+        "waypoints": [CHEONGDAM, (127.0628, 37.5090), (127.0745, 37.5108), JAMSIL],
     },
 ]
 

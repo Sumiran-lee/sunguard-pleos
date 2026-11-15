@@ -73,4 +73,31 @@
     <color name="ivi_summary_stroke">#FCE3B6</color>
     <color name="ivi_summary_text">#6B5A3A</color>
     <color name="ivi_scrim">#33000000</color>
+    <!-- 주차 모드 항공 지도 -->
+    <color name="ivi_lot_street">#E3E6EA</color>
+    <color name="ivi_lot_asphalt">#CBD0D6</color>
+    <color name="ivi_lot_line">#FFFFFF</color>
+    <color name="ivi_lot_curb">#BCC3CB</color>
+    <color name="ivi_lot_sidewalk">#F0F1F3</color>
+    <color name="ivi_lot_plaza">#F3EEE4</color>
+    <color name="ivi_lot_grass">#D3E2C5</color>
+    <color name="ivi_lot_water">#C6DAEA</color>
+    <color name="ivi_lot_roof">#FBFBFC</color>
+    <color name="ivi_lot_roof_glass">#D9E2EC</color>
+    <color name="ivi_lot_roof_warm">#EFE5D8</color>
+    <color name="ivi_lot_roof_edge">#C9D0D8</color>
+    <color name="ivi_lot_shadow">#25324A</color>
+    <color name="ivi_lot_tree">#7FAA6C</color>
+    <color name="ivi_lot_tree_dark">#55804B</color>
+    <color name="ivi_lot_tree_light">#A9CC93</color>
+    <color name="ivi_lot_ev">#1E9E5A</color>
+    <color name="ivi_lot_accessible">#3E6AE1</color>
+    <color name="ivi_guide_reverse">#F5A524</color>
+    <color name="ivi_sensor_far">#F2C230</color>
+    <color name="ivi_sensor_mid">#F2872F</color>
+    <color name="ivi_sensor_near">#E5484D</color>
+    <!-- 주행 화면 어두운 유리 카드 위 글씨 -->
+    <color name="glass_text">#E6FFFFFF</color>
+    <color name="glass_sub">#A6FFFFFF</color>
+    <color name="ic_launcher_bg">#020D27</color>
 </resources>

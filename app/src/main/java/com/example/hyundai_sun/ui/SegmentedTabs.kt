@@ -29,6 +29,47 @@ class SegmentedTabs @JvmOverloads constructor(
         set(value) { field = value; if (value) { setPadding(0, 0, 0, 0); background = null }; refresh() }
     private var selected: Int? = null
 
+    /** 흰 알약 하나가 고른 항목으로 미끄러져 간다 (튕김 없이). pill·!dark 에서 쓴다. */
+    var sliding = false
+    private val indicator = android.graphics.RectF()
+    private var indicatorAnim: android.animation.ValueAnimator? = null
+    private val indicatorPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt(); setShadowLayer(dp(3f), 0f, dp(1f), 0x26000000)
+    }
+
+    private fun targetRect(): android.graphics.RectF? {
+        val v = selected?.let { getChildAt(it) } ?: return null
+        if (v.width == 0) return null
+        return android.graphics.RectF(v.left.toFloat(), v.top.toFloat(), v.right.toFloat(), v.bottom.toFloat())
+    }
+
+    private fun moveIndicator(animate: Boolean) {
+        val t = targetRect() ?: return
+        indicatorAnim?.cancel()
+        if (!animate || indicator.isEmpty) { indicator.set(t); invalidate(); return }
+        val from = android.graphics.RectF(indicator)
+        indicatorAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 320
+            interpolator = android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
+            addUpdateListener { va ->
+                val k = va.animatedValue as Float
+                indicator.set(from.left + (t.left - from.left) * k, from.top + (t.top - from.top) * k, from.right + (t.right - from.right) * k, from.bottom + (t.bottom - from.bottom) * k)
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (sliding && indicatorAnim?.isRunning != true) targetRect()?.let { indicator.set(it) }
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        if (sliding && !indicator.isEmpty && selected != null) canvas.drawRoundRect(indicator, indicator.height() / 2, indicator.height() / 2, indicatorPaint)
+        super.dispatchDraw(canvas)
+    }
+
     init {
         orientation = HORIZONTAL
         val pad = dp(4f).toInt()
@@ -54,7 +95,7 @@ class SegmentedTabs @JvmOverloads constructor(
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
                 setOnClickListener { onSelected?.invoke(index) }
-                applyPressEffect()
+                if (!sliding) applyPressEffect()  // 미끄러지는 알약에서는 누를 때 튕기는 크기 변화 없이
             }
             addView(item, if (fitted) LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
@@ -66,6 +107,7 @@ class SegmentedTabs @JvmOverloads constructor(
         if (selected == index) return
         selected = index
         refresh()
+        if (sliding) { setWillNotDraw(false); moveIndicator(animate = true) }
     }
 
     private fun refresh() {
@@ -80,9 +122,12 @@ class SegmentedTabs @JvmOverloads constructor(
             item.background = when {
                 !isSelected -> null
                 dark -> GradientDrawable().apply { setColor(ContextCompat.getColor(context, R.color.ivi_text_primary)); cornerRadius = if (pill) dp(24f) else dp(11f) }
+                sliding -> null  // 알약은 dispatchDraw 에서 하나로 그린다
+                pill -> GradientDrawable().apply { setColor(0xFFFFFFFF.toInt()); cornerRadius = dp(24f) }  // 흰 알약이 살짝 떠 있다 (iOS 세그먼트)
                 else -> rounded(R.color.ivi_background, dp(11f))
             }
-            item.elevation = if (isSelected && !pill) dp(2f) else 0f
+            item.elevation = if (isSelected && !sliding && (!pill || !dark)) dp(2f) else 0f
+            if (pill && !dark) item.typeface = android.graphics.Typeface.create("sans-serif-medium", if (isSelected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
     }
 

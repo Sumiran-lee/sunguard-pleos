@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>싼타페 촬영 참고</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+/* 촬영용 탭(FilmingActivity)과 싼타페 3D 모델을 실차 사진과 나란히 보는 참고 페이지. 1 CSS px = 1 dp */
+body { overflow: auto; background: #F5F6F8; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-size: 28px; font-weight: 500; margin: 0 0 4px; }
+.lead { color: var(--t2); font-size: 14px; line-height: 1.6; }
+h2 { font-size: 18px; font-weight: 500; margin: 40px 0 6px; }
+.sub { color: var(--t2); font-size: 13px; margin-bottom: 14px; }
+.grid { display: grid; gap: 16px; }
+.g2 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 860px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+.card { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: var(--elev-1); color: inherit; text-decoration: none; display: block; position: relative; }
+.card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #E3E6EA; }
+.card .cap { padding: 12px 14px; font-size: 15px; font-weight: 500; }
+.card .cap span { display: block; font-size: 12px; color: var(--t2); font-weight: 400; margin-top: 2px; line-height: 1.5; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; }
+.pair img { aspect-ratio: 3 / 2; }
+.pair .tag { position: absolute; top: 10px; font-size: 12px; padding: 4px 9px; border-radius: 8px; background: rgba(255,255,255,.92); }
+.viewer { position: relative; height: 520px; border-radius: 16px; overflow: hidden; background: #F2F3F5; box-shadow: var(--elev-1); }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.viewer .hint { position: absolute; left: 16px; bottom: 14px; font-size: 13px; color: var(--t2); }
+.viewer .seg { position: absolute; right: 14px; top: 14px; display: flex; gap: 6px; }
+.viewer .seg a { font-size: 13px; padding: 7px 12px; border-radius: 10px; background: #fff; color: var(--t1); text-decoration: none; box-shadow: var(--elev-1); }
+.popup { position: absolute; top: 4.5%; left: 50%; transform: translateX(-50%) scale(.62); transform-origin: top center; display: flex; align-items: center; gap: 16px; padding: 16px 24px 16px 20px; border-radius: 26px; background: rgba(255,255,255,.97); box-shadow: 0 10px 30px rgba(0,0,0,.18); white-space: nowrap; }
+.popup .sun { width: 52px; height: 52px; }
+.popup b { display: block; font-size: 20px; }
+.popup span { font-size: 17px; }
+.ring { width: 52px; height: 52px; margin-left: 12px; }
+.steps { font-size: 14px; line-height: 1.7; color: var(--t1); margin: 0; padding-left: 18px; }
+.credit { font-size: 12px; color: var(--t2); margin-top: 10px; line-height: 1.6; }
+.credit a { color: var(--t2); }
+.gallery { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; }
+@media (max-width: 860px) { .gallery { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>싼타페 촬영 참고</h1>
+  <div class="lead">앱의 <b>촬영용</b> 탭이 쓰는 디 올 뉴 싼타페(MX5) 3D 모델과 세 장면. 크리미 화이트 펄 · 그레이 투톤 실내.
+    모델은 제원(전장 4,830 · 전폭 1,900 · 전고 1,720 · 축거 2,815 mm)과 아래 공개 사진을 보고 만든 근사 모형입니다. 3D 화면은 앱과 같은 데이터·셰이더로 그립니다.</div>
+
+  <h2>3D 모델 (끌어서 돌리기 · 휠로 확대)</h2>
+  <div class="viewer" id="viewer">
+    <div class="seg"><a href="#" data-o="-34">앞</a><a href="#" data-o="0">앞 옆</a><a href="#" data-o="56">옆</a><a href="#" data-o="110">뒤 옆</a><a href="#" data-o="146">뒤</a></div>
+    <div class="hint">render 데이터: data/santafe/ (WebPreviewExportTest)</div>
+  </div>
+
+  <h2>실차 사진과 비교</h2>
+  <div class="sub">왼쪽: 실차(크리미 화이트 펄 캘리그래피), 오른쪽: 앱 3D. 앞 H 램프·검은 그릴 띠, 범퍼 모서리 ㄷ자, 각진 아치 클래딩, 검은 필러 창 띠, 차체색 D필러, H 후미등을 맞췄습니다.</div>
+  <div class="grid g2" id="compare"></div>
+
+  <h2>외장 색상 (앱: 메인 → 차 버튼 → 싼타페)</h2>
+  <div class="sub">판매 정보의 색 이름 8가지. 색 값은 사진을 보고 잡은 근사값입니다. 내장은 그레이 투톤 · 피칸 브라운 투톤 · 블랙.</div>
+  <div class="grid g4" id="paints"></div>
+
+  <h2>촬영 장면 (앱: 메인 → 촬영용)</h2>
+  <div class="sub">대본대로 재생되는 시연 화면이며 실제 차량 제어가 아닙니다. 화면 공유 촬영을 위해 재생 중에는 시스템 막대를 숨깁니다(밀어서 잠깐 보기).</div>
+  <div class="grid g3">
+    <div class="card"><div style="position:relative"><img src="shots/santafe/tunnel.png" alt="">
+        <div class="popup"><svg class="sun" viewBox="0 0 52 52"><circle cx="26" cy="26" r="26" fill="#FFF1DC"/><circle cx="26" cy="26" r="7.8" fill="#F0A53C"/><g stroke="#F0A53C" stroke-width="2.4" stroke-linecap="round"><path d="M37.7 26h4.4M10 26h4.3M26 10v4.3M26 37.7v4.4M34.3 17.7l3-3M14.7 37.3l3-3M34.3 34.3l3 3M14.7 14.7l3 3"/></g></svg>
+          <div><b>6초 뒤 정면 햇빛</b><span>운전석 선바이저를 내리세요</span></div>
+          <svg class="ring" viewBox="0 0 52 52"><circle cx="26" cy="26" r="21" fill="none" stroke="#ECEEF1" stroke-width="4.7"/><circle cx="26" cy="26" r="21" fill="none" stroke="#F0A53C" stroke-width="4.7" stroke-linecap="round" stroke-dasharray="79 132" transform="rotate(-90 26 26)"/><text x="26" y="32" text-anchor="middle" font-size="19" font-weight="700" fill="#15181D">6</text></svg></div></div>
+      <div class="cap">1. 터널 출구<span>터널 안에서 앰비언트 자동 켜짐(푸른 보라 → 출구가 가까울수록 해 쪽 주황). 출구 10초 전 위쪽 알림 "운전석 선바이저를 내리세요". 선바이저는 화면에서 내리지 않습니다. 60 km/h, 37초.</span></div>
+      <div style="padding:0 14px 14px"><a href="app.html?screen=visual&vehicle=santafe&vcam=DRIVER&scene=tunnel-driver&w=1280&h=800">터널 안</a> · <a href="app.html?screen=visual&vehicle=santafe&vcam=DRIVER&scene=tunnel-out&w=1280&h=800">출구 뒤</a></div></div>
+    <div class="card"><img src="shots/santafe/city-noon.png" alt="">
+      <div class="cap">2. 도심 주행 · 낮 12:30<span>도로 양옆 건물과 짙은 그림자(평면 투영, 스텐실). 차가 그림자를 지나면 차도 어두워지고, 10초 안의 그늘·햇빛 변화를 위 알림으로 보여 줍니다. 45 km/h, 끝없이.</span></div>
+      <div style="padding:0 14px 14px"><a href="app.html?screen=visual&vehicle=santafe&vcam=CHASE&scene=city-noon&w=1280&h=800">열기</a></div></div>
+    <div class="card"><a href="parking.html?lot=park&tools=1"><img src="shots/design/park.png" alt=""></a>
+      <div class="cap">3. 자동 주차<span>강변 공원 주차장을 싼타페(크리미 화이트)로 열고 2.2초 뒤 1순위 자리에 바로 자동 주차. 웹 미리보기의 내 차 그림은 그랜저입니다.</span></div>
+      <div style="padding:0 14px 14px"><a href="parking.html?lot=park&state=parking&t=20&tools=1">주차 중</a> · <a href="parking.html?lot=park&state=done&tools=1">완료</a></div></div>
+  </div>
+
+  <h2>도심 주행 시간대</h2>
+  <div class="sub">해 높이·방향이 다르고 해가 낮을수록 햇빛·하늘이 붉습니다(셰이더 uSunTint). 아침 12° 오른쪽 앞, 낮 55° 왼쪽 앞, 석양 5° 왼쪽 뒤.</div>
+  <div class="grid g3" id="times"></div>
+
+  <h2>터널: 앰비언트 라이트 꺼짐 → 켜짐 → 출구 10초 전(해 쪽 주황)</h2>
+  <div class="grid g3" id="ambient"></div>
+
+  <h2>시점 (차량 시각 모드와 같다)</h2>
+  <div class="grid g4" id="views"></div>
+
+  <h2>실차 사진 24장</h2>
+  <div class="gallery" id="gallery"></div>
+  <div class="credit">사진: Damian B Oh, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, 위키미디어 공용 "Hyundai Santa Fe 2.5T Calligraphy MX5 Creamy White Pearl (1–24)". 각 사진을 누르면 원본 페이지가 열립니다. 720 px 로 줄여 실었습니다.</div>
+</div>
+<script src="grandeur.js"></script>
+<script>
+const PAIRS = [['01', 'front34', '앞 옆'], ['11', 'side', '옆'], ['13', 'rear', '뒤'], ['20', 'rear34', '뒤 옆']];
+document.getElementById('compare').innerHTML = PAIRS.map(([n, shot, label]) => `<div class="card"><div class="pair">
+  <div style="position:relative"><img src="ref/santafe/sf${n}.jpg" alt=""><span class="tag" style="left:10px">실차</span></div>
+  <div style="position:relative"><img src="shots/santafe/${shot}.png" alt="" style="object-fit:contain;background:#fff"><span class="tag" style="left:10px">3D</span></div></div>
+  <div class="cap">${label}</div></div>`).join('');
+const PAINTS = [['SF-WHT', '크리미 화이트 펄'], ['SF-WHM', '크리미 화이트 매트'], ['SF-BLK', '어비스 블랙 펄'], ['SF-GRY', '에코트로닉 그레이 펄'], ['SF-BLU', '페블 블루 펄'], ['SF-SAG', '사이버 세이지 펄'], ['SF-GRN', '오카도 그린 펄'], ['SF-BRS', '얼씨 브래스 메탈릭 매트']];
+document.getElementById('paints').innerHTML = PAINTS.map(([c, l]) => `<a class="card" href="render.html?vehicle=santafe&scene=paint-${c}&w=1280&h=800"><img src="shots/santafe/paint-${c}.png" alt=""><div class="cap">${l}</div></a>`).join('');
+const TIMES = [['city-morning', '아침 07:40'], ['city-noon', '낮 12:30'], ['city-sunset', '석양 17:35']];
+document.getElementById('times').innerHTML = TIMES.map(([s, l]) => `<a class="card" href="app.html?screen=visual&vehicle=santafe&vcam=CHASE&scene=${s}&w=1280&h=800"><img src="shots/santafe/${s}.png" alt=""><div class="cap">${l}</div></a>`).join('');
+document.getElementById('ambient').innerHTML = [['tunnel-off', '꺼짐 (0~1.5초)'], ['tunnel-on', '켜짐'], ['tunnel', '출구 10초 전']].map(([n, l]) => `<div class="card"><img src="shots/santafe/${n}.png" alt=""><div class="cap">${l}</div></div>`).join('');
+const VIEWS = [['tunnel-out', '운전석', 'DRIVER&scene=tunnel-out'], ['mirror', '실내(거울)', 'LOUNGE&scene=lounge'], ['windshield', '앞유리', 'WINDSHIELD&scene=windshield'], ['cabin', '전체(절개)', null]];
+document.getElementById('views').innerHTML = VIEWS.map(([s, l, q]) => `<a class="card" href="${q ? `app.html?screen=visual&vehicle=santafe&vcam=${q}&w=1280&h=800` : 'render.html?vehicle=santafe&scene=cabin&w=1280&h=800'}"><img src="shots/santafe/${s}.png" alt=""><div class="cap">${l}</div></a>`).join('');
+fetch('ref/santafe/credits.json').then(r => r.json()).then(list => {
+  document.getElementById('gallery').innerHTML = list.map(o => `<a href="${o.page}" target="_blank" rel="noopener"><img src="ref/santafe/sf${String(o.n).padStart(2, '0')}.jpg" alt="" loading="lazy"></a>`).join('');
+}).catch(() => {});
+// 3D 보기(앱 렌더러를 WebGL 로 옮긴 grandeur.js)
+(async () => {
+  const box = document.getElementById('viewer');
+  const c = document.createElement('canvas'); box.prepend(c);
+  await Grandeur.load('', 'santafe');
+  const v = new Grandeur.View(c, { scene: 'exterior', orbit: 0 });
+  v.interactive();
+  for (const a of box.querySelectorAll('.seg a')) a.onclick = e => { e.preventDefault(); v.opts.orbit = +a.dataset.o; v.draw(); };
+  const fit = () => v.draw();
+  addEventListener('resize', fit); fit();
+  document.title = 'done';
+})().catch(e => { document.getElementById('viewer').querySelector('.hint').textContent = '3D 를 열 수 없습니다: ' + e.message; document.title = 'done'; });
+</script>
+</body>
+</html>

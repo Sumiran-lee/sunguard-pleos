@@ -78,6 +78,9 @@ import kotlin.math.roundToInt
 // - 태블릿 + 에뮬레이터 연결: 에뮬레이터가 보낸 차량 값과 교통을 쓴다.
 // - 태블릿 연결 대기: 마지막 수신 값을 유지하고 연결 상태를 표시한다. 좌석 클릭으로 값을 만들지 않는다.
 class MainActivity : AppCompatActivity() {
+    // 차 화면처럼 dp 로 아주 큰 화면에서는 태블릿과 같은 비율로 키워 보인다
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(com.example.hyundai_sun.ui.UiScale.wrap(newBase))
+
 
     /** 같은 출발 → 도착을 잇는 경로 묶음. 검색창 목록의 한 줄. */
     private class Trip(val id: String, val start: String, val end: String, val routes: List<Route>)
@@ -194,6 +197,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mapLegend: LinearLayout
     private lateinit var swapButton: ImageView
     private lateinit var playCard: View
+    private lateinit var heroCard: View
+    /** 오른쪽 '탑승자 햇빛' 창: 지붕 없는 실내를 앞유리 쪽에서 (켜고 끌 수 있다). */
+    private lateinit var insetCard: FrameLayout
+    private lateinit var insetView: com.example.hyundai_sun.ui.GrandeurCabinView
+    private lateinit var topActions: LinearLayout
+    private lateinit var occupantSwitch: TextView
+    private lateinit var mapButton: TextView
+    private var insetOn = true
+    private var animateSafeNext = false
+    private var safeAnim: android.animation.ValueAnimator? = null
+    private lateinit var briefRow: View
+    private lateinit var briefDivider: View
+    private lateinit var briefTitle: TextView
+    private lateinit var briefSub: TextView
     private lateinit var playButton: ImageView
     private lateinit var playBar: RouteBarView
     private lateinit var startLabel: TextView
@@ -233,6 +250,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.hyundai_sun.sun.DemoSun.load(this)
         val appearance = getSharedPreferences("grandeur", MODE_PRIVATE)
         paint = com.example.hyundai_sun.model3d.Paint.byCode(appearance.getString("paint", null))
         interior = com.example.hyundai_sun.model3d.Interior.resolve(paint, com.example.hyundai_sun.model3d.Interior.byName(appearance.getString("interior", null)))
@@ -251,19 +269,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // 디버그: 출발 시각(하루 중 분)과 탑승 좌석을 adb로 정하기 (시연·캡처용)
-        //   --ei debug_minute 840 --esa debug_occupied DRIVER,PASSENGER,REAR_LEFT,REAR_RIGHT
+        //   --ei debug_minute 840  (탑승 좌석은 차(SDK)에서만 받는다)
         if (BuildConfig.DEBUG) {
             intent.getIntExtra("debug_minute", -1).takeIf { it >= 0 }?.let { live = false; departureMinute = it }
-            intent.getStringArrayExtra("debug_occupied")?.let { names ->
-                val seats = names.mapNotNull { n -> com.example.hyundai_sun.vehicle.Seat.entries.firstOrNull { it.name == n } }
-                window.decorView.postDelayed({
-                    store.update { st -> st.copy(occupied = seats.associateWith { true }) }
-                    render()
-                }, 1500)
-            }
         }
         trips = loadTrips()
         bindViews()
+        // 싼타페 3D 모델을 미리 읽어 둔다: 처음 싼타페로 바꿀 때 몇 초씩 안 바뀌는 것처럼 보였다
+        window.decorView.postDelayed({ if (!isDestroyed) com.example.hyundai_sun.ui.GrandeurView.useSantaFe(this) }, 3000)
         setUpControls()
         buildCards()
 
@@ -293,27 +306,42 @@ class MainActivity : AppCompatActivity() {
             cabinView.safeArea = com.example.hyundai_sun.model3d.Inset.NONE
             return
         }
-        val phone = stage.height < dp(PHONE_MAX_HEIGHT_DP)
-        val gap = dp(if (phone) 8f else 12f)
-        val playH = dp(if (phone) 54f else 76f)
-        val overlap = if (phone) 0f else mapCard.layoutParams.height - playH - gap
-        // 머리글(시각·요약·할 일 칩) 아래부터 차를 둔다. 할 일은 생략 없이 모두(칩 줄은 시점 탭 아래라 카드 폭 전체를 쓴다).
-        // 시각·요약 줄만 오른쪽 시점 탭 앞까지.
-        val headerWidth = (cabinCard.width - dp(if (phone) 16f else 28f)).toInt().coerceAtLeast(dp(160f).toInt())
-        val textWidth = (cabinCard.width - dp(if (phone) 200f else 300f)).toInt().coerceAtLeast(dp(120f).toInt())
-        stateText.maxWidth = textWidth - dp(80f).toInt()
-        cabinBrief.maxWidth = textWidth
-        if (cabinCard.width > 0 && cabinInfo.layoutParams.width != headerWidth) {
-            cabinInfo.layoutParams = cabinInfo.layoutParams.apply { width = headerWidth }
-            return // 다시 배치된 뒤 리스너가 다시 부른다
+        val headerWidth = (cabinCard.width - dp(40f)).toInt().coerceAtLeast(dp(160f).toInt())
+        stateText.maxWidth = headerWidth
+        cabinBrief.maxWidth = headerWidth
+        // 출발 시간 카드를 펼쳐 차 칸이 낮으면: 상태 줄은 숨기고 차를 탭 아래 · 지도 왼쪽 빈 곳에 크게
+        val short = cabinCard.layoutParams.height in 1 until dp(300f).toInt()
+        if (short) {
+            cabinView.safeArea = com.example.hyundai_sun.model3d.Inset(
+                left = 0f, top = dp(50f), right = 0f, bottom = dp(4f),
+            )
+            return
         }
-        val infoBottom = if (cabinInfo.height > 0 && cabinInfo.visibility == View.VISIBLE) cabinInfo.top + cabinInfo.height else 0
-        cabinView.safeArea = com.example.hyundai_sun.model3d.Inset(
-            left = 0f,
-            top = maxOf(dp(40f), infoBottom + dp(if (phone) 4f else 8f)),
-            right = 0f,
-            bottom = maxOf(dp(64f), overlap),
+        val infoBottom = dp(58f).toInt()  // 시점 탭 아래
+        // 차는 카드보다 작게: 둘레의 지면 원·해·해를 가린 산·건물이 차에 가리지 않고 보이게
+        val side = cabinCard.layoutParams.width * 0.13f
+        val showInset = insetOn && !mapBig
+        val insetRight = if (showInset) cabinCard.layoutParams.width * 0.30f + dp(14f) else side
+        val target = com.example.hyundai_sun.model3d.Inset(
+            left = if (showInset) side * 0.4f else side,
+            top = maxOf(infoBottom + dp(4f), cabinCard.layoutParams.height * 0.24f) + dp(10f),
+            right = insetRight,
+            bottom = dp(30f),
         )
+        if (animateSafeNext) {
+            animateSafeNext = false
+            val from = cabinView.safeArea
+            safeAnim?.cancel()
+            safeAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 420; interpolator = EASE
+                addUpdateListener { va ->
+                    val t = va.animatedValue as Float
+                    fun l(a: Float, b: Float) = a + (b - a) * t
+                    cabinView.safeArea = com.example.hyundai_sun.model3d.Inset(l(from.left, target.left), l(from.top, target.top), l(from.right, target.right), l(from.bottom, target.bottom))
+                }
+                start()
+            }
+        } else if (safeAnim?.isRunning != true) cabinView.safeArea = target
     }
 
     private fun loadTrips(): List<Trip> {
@@ -321,6 +349,7 @@ class MainActivity : AppCompatActivity() {
             Route.parse(assets.open("routes/$name").bufferedReader().use { it.readText() })
         }
         return all.groupBy { it.trip }
+            .filterKeys { it in SHOWN_TRIPS }
             .map { (id, routes) -> Trip(id, routes.first().startName, routes.first().endName, routes.sortedBy { it.durationS }) }
             .sortedBy { TRIP_ORDER.indexOf(it.id).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
     }
@@ -341,6 +370,7 @@ class MainActivity : AppCompatActivity() {
         cabinChip = findViewById(R.id.cabinChip)
         placeText = findViewById(R.id.placeText)
         clockText = findViewById(R.id.clockText)
+        // 숨은 시연 설정: 시각을 길게 누르면 시연 경로(복정역→수지)의 해 방향을 정한다
         stateText = findViewById(R.id.stateText)
         factText = findViewById(R.id.factText)
         mapCard = findViewById(R.id.mapCard)
@@ -349,8 +379,14 @@ class MainActivity : AppCompatActivity() {
         map3d = findViewById(R.id.map3d)
         map3dButton = findViewById(R.id.map3dButton)
         mapLegend = findViewById(R.id.mapLegend)
+        // 지도 범례(원활·서행·…)는 지도를 펼쳤을 때 브리핑 줄 자리에 띄운다
         swapButton = findViewById(R.id.swapButton)
         playCard = findViewById(R.id.playCard)
+        heroCard = findViewById(R.id.heroCard)
+        briefRow = findViewById(R.id.briefRow)
+        briefDivider = findViewById(R.id.briefDivider)
+        briefTitle = findViewById(R.id.briefTitle)
+        briefSub = findViewById(R.id.briefSub)
         playButton = findViewById(R.id.playButton)
         playBar = findViewById(R.id.playBar)
         startLabel = findViewById(R.id.startLabel)
@@ -359,6 +395,7 @@ class MainActivity : AppCompatActivity() {
         departurePanel = findViewById(R.id.departurePanel)
         dateText = findViewById(R.id.dateText)
         departureText = findViewById(R.id.departureText)
+        // 숨은 시연 설정: 새 메인 화면은 시각을 숨기므로 "출발 시각"을 길게 눌러 연다
         trafficBadge = findViewById(R.id.trafficBadge)
         arrivalText = findViewById(R.id.arrivalText)
         chartCaption = findViewById(R.id.chartCaption)
@@ -370,6 +407,131 @@ class MainActivity : AppCompatActivity() {
         vehicleConnection = findViewById(R.id.vehicleConnection)
         startButton = findViewById(R.id.startButton)
         drivingStatus = findViewById(R.id.drivingStatus)
+        // 시안: 차 카드 왼쪽 위는 시점 탭, 그 아래 지금 햇빛 상태 한 줄 (시계는 출발 시간 카드에 있다)
+        clockText.visibility = View.GONE
+        cabinInfo.visibility = View.GONE  // "건물 그늘 · 몇 초 뒤 햇빛" 같은 상태 줄은 메인에서 뺀다
+        cabinInfo.layoutParams = (cabinInfo.layoutParams as FrameLayout.LayoutParams).apply {
+            topMargin = dp(62f).toInt(); marginStart = dp(2f).toInt()
+        }
+        cabinChip.visibility = View.GONE
+        mapChip.visibility = View.GONE
+        swapButton.setPadding(dp(8f).toInt(), dp(8f).toInt(), dp(8f).toInt(), dp(8f).toInt())
+        swapButton.visibility = View.GONE
+        buildInsetAndActions()
+    }
+
+    /** 오른쪽 '탑승자 햇빛' 창과 오른쪽 위 버튼(탑승자 켜기·끄기, 경로 지도). */
+    private fun buildInsetAndActions() {
+        insetView = com.example.hyundai_sun.ui.GrandeurCabinView(this).apply {
+            legendOutside = true
+            useAsInset()
+            zoomInterior(1.4f)  // 좌석만 꽉 차게 (보닛 쪽은 잘라 낸다)
+            onLegend = { items -> showInsetLegend(items) }
+        }
+        cabinView.onViewChanged = {
+            animateSafeNext = true
+            layoutStage(animate = true)
+            render()
+        }
+        // 탑승자 범례: 좌석 그림(잘라 낸 탑승자 창) 아래에 따로
+        insetLegend = com.example.hyundai_sun.ui.FlowLayout(this).apply { gapX = dp(6f).toInt(); gapY = dp(6f).toInt() }
+        stage.addView(insetLegend)
+        insetCard = FrameLayout(this).apply {
+            background = rounded(0xFFFFFFFF.toInt(), dp(18f))
+            clipToOutline = true
+            // 머리말 없이 실내 화면만 꽉 (차 7 : 실내 3)
+            addView(insetView, FrameLayout.LayoutParams(-1, -1))
+        }
+        stage.addView(insetCard)
+        // 탑승자: 외관·실내·좌석 탭 줄 안의 칩 (시점과 따로 켜고 끈다)
+        occupantSwitch = cabinView.occupantChip
+        cabinView.onOccupant = { setInset(!insetOn) }
+        styleOccupant()
+        // 경로 지도: 탭 줄과 같은 모양 (연회색 알약 안, 켜면 흰 알약)
+        mapButton = TextView(this).apply {
+            text = "경로 지도"; textSize = 14f
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(16f).toInt(), 0, dp(18f).toInt(), 0)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_map_outline, 0, 0, 0)
+            compoundDrawablePadding = dp(8f).toInt()
+            setOnClickListener { setMapBig(!mapBig) }
+        }
+        topActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt(), dp(4f).toInt())
+            clipToPadding = false; clipChildren = false
+            addView(mapButton, LinearLayout.LayoutParams(-2, dp(36f).toInt()))
+        }
+        styleMap()
+        stage.addView(topActions)
+    }
+
+    private fun showInset(show: Boolean, animate: Boolean) {
+        val slide = dp(48f)
+        insetCard.animate().cancel()
+        if (!animate) {
+            insetCard.visibility = if (show) View.VISIBLE else View.GONE
+            insetCard.alpha = 1f; insetCard.translationX = 0f
+            return
+        }
+        if (show) {
+            if (insetCard.visibility != View.VISIBLE) { insetCard.alpha = 0f; insetCard.translationX = slide; insetCard.visibility = View.VISIBLE }
+            insetCard.animate().alpha(1f).translationX(0f).setDuration(380).setInterpolator(EASE).start()
+        } else if (insetCard.visibility == View.VISIBLE) {
+            insetCard.animate().alpha(0f).translationX(slide).setDuration(300).setInterpolator(EASE)
+                .withEndAction { insetCard.visibility = View.GONE; insetCard.alpha = 1f; insetCard.translationX = 0f }.start()
+        }
+    }
+
+    private lateinit var insetLegend: com.example.hyundai_sun.ui.FlowLayout
+
+    /** 탑승자 창 아래 좌석 범례: 점 + 좌석 + 상태 알약. */
+    private fun showInsetLegend(items: List<Triple<String, String, Int>>) {
+        insetLegend.removeAllViews()
+        for ((who, state, tint) in items) {
+            insetLegend.addView(TextView(this).apply {
+                textSize = 13f
+                setPadding(dp(10f).toInt(), dp(5f).toInt(), dp(12f).toInt(), dp(5f).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14f); setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFE3E6EA.toInt()) }
+                val line = android.text.SpannableStringBuilder("●  $who  ")
+                line.setSpan(android.text.style.ForegroundColorSpan(tint), 0, 1, 33)
+                line.setSpan(android.text.style.ForegroundColorSpan(color(R.color.ivi_text_secondary)), 3, line.length, 33)
+                val st = line.length; line.append(state)
+                line.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, line.length, 33)
+                line.setSpan(android.text.style.ForegroundColorSpan(color(R.color.ivi_text_primary)), st, line.length, 33)
+                text = line
+            })
+        }
+    }
+
+    private fun styleOccupant() {
+        cabinView.setOccupant(insetOn)
+        occupantSwitch.contentDescription = if (insetOn) "탑승자 보기 끄기" else "탑승자 보기 켜기"
+    }
+
+    private fun styleMap() {
+        // 깔끔한 알약: 꺼짐 = 흰 바탕 + 옅은 테두리, 켜짐 = 검은 알약 "지도 닫기"
+        val on = mapBig
+        mapButton.text = if (on) "지도 닫기" else "경로 지도"
+        mapButton.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(18f)
+            if (on) setColor(0xFF1C1E22.toInt()) else { setColor(0xFFFFFFFF.toInt()); setStroke(dp(1f).toInt(), 0xFFDDE0E5.toInt()) }
+        }
+        val ink = if (on) 0xFFFFFFFF.toInt() else color(R.color.ivi_text_primary)
+        mapButton.setTextColor(ink)
+        mapButton.compoundDrawablesRelative[0]?.mutate()?.setTint(ink)
+        mapButton.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    }
+
+    /** '탑승자 햇빛' 창 켜기/끄기. 켜면 큰 화면은 외관으로 돌아간다. */
+    private fun setInset(on: Boolean) {
+        insetOn = on
+        animateSafeNext = true  // 왼쪽 차도 탑승자 창과 같이 부드럽게 옮겨 간다
+        styleOccupant()
+        // 탑승자 창을 켜고 꺼도 지금 고른 시점(외관·실내·좌석)은 그대로 둔다
+        layoutStage(animate = true)
+        render()
     }
 
     private fun setUpControls() {
@@ -382,7 +544,7 @@ class MainActivity : AppCompatActivity() {
         vehicleButton.applyPressEffect()
         vehicleButton.setOnClickListener { showVehiclePicker(it) }
         // 테스트용: 길게 누르면 차량 제어 메뉴 (에뮬레이터·실차에서만 동작)
-        vehicleButton.setOnLongClickListener { showControlTest(it); true }
+        // (차 버튼 꾹 누르기 제어 시험 창은 없앴다)
 
         playBar.scrubbable = true
         playBar.onProgressChanged = { value ->
@@ -393,7 +555,7 @@ class MainActivity : AppCompatActivity() {
         }
         playButton.applyPressEffect()
         playButton.setOnClickListener { setPlaying(!playing) }
-        barCaption.text = "위 교통 · 아래 눈부심"
+        barCaption.text = "위 교통 · 아래 햇빛 (진하면 정면 눈부심)"
 
         routeMap.onTapped = { setMapBig(true) }
         routeMap.onScrub = { fraction ->
@@ -403,7 +565,7 @@ class MainActivity : AppCompatActivity() {
             render()
         }
         routeMap.onRouteSelected = { selectRoute(it) }
-        routeMap.onZoomIn = { setMap3d(true) }
+        routeMap.onZoomIn = null  // 3D 확대 없이 2D 지도만
         map3d.onExit = { setMap3d(false) }
         map3d.onScrub = { meters ->
             val length = summaries.getOrNull(routeIndex)?.route?.lengthM ?: 1.0
@@ -439,9 +601,21 @@ class MainActivity : AppCompatActivity() {
 
         startButton.applyPressEffect()
         startButton.setOnClickListener { startDrive(visual = false) }
-        findViewById<View>(R.id.visualButton).apply {
+        findViewById<View>(R.id.filmingButton).apply {
             applyPressEffect()
-            setOnClickListener { startDrive(visual = true) }
+            setOnClickListener {
+                setPlaying(false)
+                startActivity(Intent(this@MainActivity, FilmingActivity::class.java))
+            }
+        }
+        findViewById<View>(R.id.parkingButton).apply {
+            applyPressEffect()
+            setOnClickListener {
+                setPlaying(false)
+                startActivity(Intent(this@MainActivity, ParkingActivity::class.java)
+                    .putExtra(ParkingActivity.EXTRA_PAINT, paint.code)
+                    .putExtra(ParkingActivity.EXTRA_INTERIOR, interior.name))
+            }
         }
 
         cabinView.onSeatTap = null
@@ -467,6 +641,54 @@ class MainActivity : AppCompatActivity() {
                 .putExtra(DrivingActivity.EXTRA_PAINT, paint.code)
                 .putExtra(DrivingActivity.EXTRA_INTERIOR, interior.name)
                 .putExtra(DrivingActivity.EXTRA_OCCUPIED, occupied))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // 디버그: 차(에뮬레이터)에서 문장 하나를 Pleos TTS로 읽게 한다 (음성 녹음용)
+        //   adb shell am start -n com.example.hyundai_sun/.MainActivity --es debug_say "문장"
+        // 디버그: 이 기기 TTS 의 한국어 목소리마다 같은 문장을 파일로 만든다 (files/tts_samples/*.wav)
+        if (BuildConfig.DEBUG) intent.getStringExtra("debug_tts_samples")?.let { text -> ttsSamples(text) }
+        // 디버그: files/tts_batch.tsv (파일이름<TAB>문장) 의 모든 문장을 한 목소리로 파일로 만든다 → files/tts_batch/
+        if (BuildConfig.DEBUG) intent.getStringExtra("debug_tts_batch")?.let { voiceName -> ttsBatch(voiceName) }
+        if (BuildConfig.DEBUG) intent.getStringExtra("debug_say")?.let {
+            if (voice == null) voice = VoiceGuide(this)  // 태블릿: 녹음한 현대차 음성 확인용
+            if (intent.getBooleanExtra("media", false)) voice?.useMediaUsage()
+            voice?.speak(it)
+        }
+    }
+
+    private var sampleTts: android.speech.tts.TextToSpeech? = null
+    private fun ttsBatch(voiceName: String) {
+        val base = getExternalFilesDir(null)
+        val rows = java.io.File(base, "tts_batch.tsv").readLines().mapNotNull { l -> l.split('\u0009').takeIf { it.size == 2 } }
+        val dir = java.io.File(base, "tts_batch").apply { deleteRecursively(); mkdirs() }
+        sampleTts = android.speech.tts.TextToSpeech(this) { status ->
+            val t = sampleTts ?: return@TextToSpeech
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) return@TextToSpeech
+            t.voices.orEmpty().firstOrNull { it.name == voiceName }?.let { t.voice = it }
+            t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { Log.i("TtsBatch", "done $id") }
+                @Deprecated("old") override fun onError(id: String?) { Log.w("TtsBatch", "error $id") }
+            })
+            rows.forEach { (name, text) -> t.synthesizeToFile(text, null, java.io.File(dir, name), name) }
+            Log.i("TtsBatch", "queued ${rows.size} voice=${t.voice?.name}")
+        }
+    }
+
+    private fun ttsSamples(text: String) {
+        val dir = java.io.File(getExternalFilesDir(null), "tts_samples").apply { deleteRecursively(); mkdirs() }
+        sampleTts = android.speech.tts.TextToSpeech(this) { status ->
+            val t = sampleTts ?: return@TextToSpeech
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) return@TextToSpeech
+            val voices = t.voices.orEmpty().filter { it.locale.language == "ko" }.sortedBy { it.name }
+            Log.i("TtsSamples", "voices: " + voices.joinToString { it.name })
+            voices.forEach { v ->
+                t.voice = v
+                t.synthesizeToFile(text, null, java.io.File(dir, v.name + ".wav"), v.name)
+            }
         }
     }
 
@@ -552,7 +774,7 @@ class MainActivity : AppCompatActivity() {
             ticker.removeCallbacks(requestPrediction)
             ticker.postDelayed(requestPrediction, PREDICTION_DELAY_MS)
         }
-        val key = listOf(trip.id, departure, geometry, profiles.map { it?.measuredAtMs })
+        val key = listOf(trip.id, departure, geometry, profiles.map { it?.measuredAtMs }, com.example.hyundai_sun.sun.DemoSun.version)
         if (key != summariesKey && key != pendingKey) {
             // 긴 경로는 계산이 무거워서 백그라운드에서 하고, 끝나면 다시 그린다
             pendingKey = key
@@ -600,15 +822,35 @@ class MainActivity : AppCompatActivity() {
         cabinView.appearance(paint, interior)
         com.example.hyundai_sun.ui.CarSprite.prepare(paint, interior)
         cabinView.bind(geometry, sun, dayPath(sunTimes, position), moment.cabin, occupied, position.headingDeg, editable = false)
+        if (insetOn && !mapBig) {
+            insetView.setRoad(drive, position.distanceM, shade, blocker)
+            insetView.appearance(paint, interior)
+            insetView.bind(geometry, sun, dayPath(sunTimes, position), moment.cabin, occupied, position.headingDeg, editable = false)
+        }
+        // 재생 중에는 지금 햇빛 상태를 한마디로 (정면 햇빛 · 오른쪽 햇빛 · 건물 그늘 …)
+        val playSample = summary.samples.firstOrNull { progress >= it.startFraction && progress < it.endFraction }
+        val rel = moment.cabin.relativeBearingDeg
+        val (statusText, statusTint) = when {
+            !(playing || speedDriving) || !sun.isUp -> null to 0
+            position.inTunnel -> "터널" to color(R.color.ivi_text_tertiary)
+            shade == Route.Shade.BUILDING -> "건물 그늘" to color(R.color.ivi_sun_shade)
+            shade == Route.Shade.MOUNTAIN -> "산 그늘" to color(R.color.ivi_sun_shade)
+            (playSample?.glare ?: 0f) > 0f -> "정면 눈부심" to color(R.color.ivi_sun_direct)
+            kotlin.math.abs(rel) < 30 -> "정면 햇빛" to color(R.color.ivi_sun_direct)
+            rel in 30.0..150.0 -> "오른쪽 햇빛" to color(R.color.ivi_sun)
+            rel in -150.0..-30.0 -> "왼쪽 햇빛" to color(R.color.ivi_sun)
+            else -> "뒤쪽 햇빛" to color(R.color.ivi_sun)
+        }
+        cabinView.setStatus(statusText, statusTint, "${moment.time.format(TIME)} · 해 고도 ${sun.elevationDeg.roundToInt()}°")
 
         // 지도와 재생 막대
         routeMap.bind(trip.routes, routeIndex, summary.samples, false, progress, sun.azimuthDeg.takeIf { sun.isUp && !position.inTunnel })
         if (map3dOn) map3d.bind(drive, summary.samples, position.distanceM, moment.cabin.relativeBearingDeg.takeIf { sun.isUp }, sun.elevationDeg, night, position.inTunnel)
         playBar.setSamples(summary.samples, false, animate = true)
         playBar.setProgress(progress)
-        startLabel.text = "${departure.format(TIME)} ${route.startName}"
-        endLabel.text = "${route.endName} ${arrival.format(TIME)}"
-        barCaption.text = if (speedDriving) "속도로 경로 이동 · GPS 위치 아님" else "위 교통 · 아래 눈부심"
+        startLabel.text = departure.format(TIME)
+        endLabel.text = arrival.format(TIME)
+        barCaption.text = if (speedDriving) "속도로 경로 이동 · GPS 위치 아님" else "위 교통 · 아래 햇빛 (진하면 정면 눈부심)"
         renderLegend()
 
         // 출발 시각 패널
@@ -618,13 +860,13 @@ class MainActivity : AppCompatActivity() {
         renderBadge(profiles[routeIndex], liveTraffic(route, departure) != null)
         val originTimes = SolarCalculator.times(date, zone, drive.nodes[0].latitude, drive.nodes[0].longitude)
         arrivalText.text = "${arrival.format(TIME)} 도착"
-        chartCaption.text = "출발 시각별 눈부심 · ${route.name} · ${season(date)} · 일출 ${originTimes.sunrise?.format(TIME) ?: "-"} 일몰 ${originTimes.sunset?.format(TIME) ?: "-"}"
+        chartCaption.text = "출발 시각별 햇빛 (진하면 눈부심) · ${route.name} · ${season(date)} · 일출 ${originTimes.sunrise?.format(TIME) ?: "-"} 일몰 ${originTimes.sunset?.format(TIME) ?: "-"}"
         val nowMinute = ZonedDateTime.now(zone).let { if (it.toLocalDate() == date) it.hour * 60 + it.minute else null }
         departureChart.setMinute(departureMinute / 15 * 15, nowMinute)
 
         tripStart.text = trip.start
         tripEnd.text = trip.end
-        vehicleButton.text = "${geometry.name} · ${paint.label}"
+        vehicleButton.text = "${paint.vehicle.label} · ${paint.label}"
         if (swatchPaint != paint) {
             swatchPaint = paint
             // 지금 고른 외장색 견본 원(웹 미리보기와 같은 18dp, 얇은 테두리)
@@ -795,6 +1037,7 @@ class MainActivity : AppCompatActivity() {
             else -> Triple("실시간 교통", R.color.ivi_sun_shade, R.color.ivi_sun_shade_fill)
         }
         trafficBadge.text = label
+        trafficBadge.visibility = View.GONE  // '정체 없을 때 기준 / TMAP 기준' 표시는 쓰지 않는다
         trafficBadge.setTextColor(color(fg))
         trafficBadge.background = rounded(color(bg), dp(10f))
     }
@@ -811,7 +1054,7 @@ class MainActivity : AppCompatActivity() {
         mark("●", R.color.ivi_traffic_slow, "서행")
         mark("●", R.color.ivi_traffic_delay, "지체")
         mark("●", R.color.ivi_traffic_jam, "정체")
-        mark("━", R.color.ivi_sun, "눈부심")
+        mark("━", R.color.ivi_sun, "햇빛 · 진하면 눈부심")
         mark("▬", R.color.ivi_tunnel_casing, "터널")
         legendText.text = text
     }
@@ -843,6 +1086,94 @@ class MainActivity : AppCompatActivity() {
             root.animate().alpha(1f).translationY(0f).setStartDelay(60L * i).setDuration(360).setInterpolator(EASE).start()
         }
         summariesKey = null
+    }
+
+    /** 시연 경로 해 방향 설정 (숨은 창). 터널 전·후 해 방향 넷과 고도. */
+    /** 시연 주행 속도 (km/h). 0 이면 실제 차 속도 / 기본 시뮬레이션. */
+    private fun demoSpeedKmh(): Int = getSharedPreferences("demo_settings", MODE_PRIVATE).getInt("speed_kmh", 0)
+
+    /** 주차모드 3초 꾹: 시연 설정 — 주행 속도, 탑승자. */
+    private fun showDemoSettings() {
+        val prefs = getSharedPreferences("demo_settings", MODE_PRIVATE)
+        var speed = prefs.getInt("speed_kmh", 0)
+        val pad = dp(20f).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val speedText = TextView(this).apply { textSize = 16f; setTextColor(color(R.color.ivi_text_primary)) }
+        fun showSpeed() { speedText.text = if (speed == 0) "주행 속도 · 기본 (실제 차 속도)" else "주행 속도 · $speed km/h" }
+        showSpeed()
+        box.addView(speedText)
+        box.addView(android.widget.SeekBar(this).apply {
+            max = 16; progress = speed / 10   // 0 ~ 160 km/h, 10 단위
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, fromUser: Boolean) { speed = v * 10; showSpeed() }
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f).toInt() })
+        box.addView(TextView(this).apply {
+            text = "탑승자"; textSize = 16f; setTextColor(color(R.color.ivi_text_primary)); setPadding(0, pad, 0, dp(4f).toInt())
+        })
+        val checks = geometry.seats.map { seat ->
+            seat to android.widget.CheckBox(this).apply { text = seat.label; textSize = 15f; isChecked = store.state.isOccupied(seat) }
+        }
+        checks.forEach { (_, cb) -> box.addView(cb) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("시연 설정")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("적용") { _, _ ->
+                prefs.edit().putInt("speed_kmh", speed).apply()
+                val seats = checks.filter { it.second.isChecked }.map { it.first }
+                store.update { st -> st.copy(occupied = seats.associateWith { true }) }
+                render()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
+    private fun showDemoSunDialog() {
+        val demo = com.example.hyundai_sun.sun.DemoSun
+        val dirs = demo.dirs.toMutableList()
+        val heights = demo.heights.toMutableList()
+        val pad = dp(20f).toInt()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val onSwitch = android.widget.Switch(this).apply { text = "시연 해 방향 쓰기"; isChecked = demo.enabled; textSize = 16f }
+        box.addView(onSwitch)
+        box.addView(TextView(this).apply {
+            text = "해가 '높게'면 스마트 비전 루프가 칸마다 바뀌고, '낮게'면 옆창·앞유리 눈부심이에요."
+            textSize = 13f; setTextColor(color(R.color.ivi_text_secondary)); setPadding(0, dp(4f).toInt(), 0, 0)
+        })
+        fun radios(labels: List<String>, selected: Int, onPick: (Int) -> Unit) = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            labels.forEachIndexed { k, label ->
+                addView(android.widget.RadioButton(this@MainActivity).apply {
+                    text = label; id = View.generateViewId(); isChecked = k == selected
+                    setOnCheckedChangeListener { _, on -> if (on) onPick(k) }
+                })
+            }
+        }
+        val dirValues = com.example.hyundai_sun.sun.DemoSun.Dir.entries
+        val heightValues = com.example.hyundai_sun.sun.DemoSun.Height.entries
+        demo.segmentTitles.forEachIndexed { i, title ->
+            box.addView(TextView(this).apply {
+                text = "${i + 1}. $title"; textSize = 15f; setTextColor(color(R.color.ivi_text_primary))
+                setPadding(0, pad * 3 / 4, 0, 0)
+            })
+            box.addView(radios(dirValues.map { it.label }, dirValues.indexOf(dirs[i])) { dirs[i] = dirValues[it] })
+            box.addView(radios(heightValues.map { "해 ${it.label}" }, heightValues.indexOf(heights[i])) { heights[i] = heightValues[it] })
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("시연 햇빛 (복정역 → 수지)")
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton("적용") { _, _ ->
+                demo.enabled = onSwitch.isChecked
+                demo.dirs = dirs.toList()
+                demo.heights = heights.toList()
+                demo.save(this)
+                chartKey = null
+                render()
+            }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun setCardSelected(card: CardViews, selected: Boolean) {
@@ -907,7 +1238,7 @@ class MainActivity : AppCompatActivity() {
         val r = route
         val g = geometry
         val d = date
-        val key = listOf(r.id, d, g)
+        val key = listOf(r.id, d, g, com.example.hyundai_sun.sun.DemoSun.version)
         if (key == chartKey || worker.isShutdown) return
         chartKey = key
         worker.execute {
@@ -924,41 +1255,75 @@ class MainActivity : AppCompatActivity() {
         layoutStage(animate = true)
     }
 
-    /** 큰 칸 하나와 오른쪽 아래 작은 칸 하나. 시뮬레이션과 지도가 자리를 바꾼다. */
+    /**
+     * 시안 배치: 위 큰 흰 카드(차 · 오른쪽 위 작은 지도 · 출발 전 브리핑 · 재생 막대), 아래 출발 시간 카드.
+     * 출발 시간 카드를 펼치면 그만큼 위 카드가 줄어든다. 지도를 누르면 차와 지도가 자리를 바꾼다.
+     */
     private fun layoutStage(animate: Boolean) {
         val w = stage.width
         val h = stage.height
         if (w == 0 || h == 0) return
-        // 스마트폰 가로 화면처럼 낮은 화면: 작은 카드를 오른쪽 세로 한 줄로 세우고 여백을 줄인다
-        val phone = h < dp(PHONE_MAX_HEIGHT_DP)
-        val m = dp(if (phone) 8f else 16f).toInt()
-        val gap = dp(if (phone) 8f else 12f).toInt()
-        // 출발 시각 시트는 접힌 높이만 자리를 차지하고, 펼치면 위 카드들을 덮으며 올라온다
-        val panelTop = h - resources.getDimensionPixelSize(R.dimen.sheet_header_height)
-        val playH = dp(if (phone) 54f else 76f).toInt()
-        val playBottom = panelTop - gap
-        val miniW = if (phone) (w * 0.38f).toInt() else (w * 0.36f).toInt().coerceIn(dp(260f).toInt(), dp(440f).toInt())
-        val miniH = if (phone) playBottom - m else (miniW * 0.68f).toInt()
-        val bigBottom = playBottom - playH - gap
+        val m = dp(14f).toInt()
+        val gap = dp(12f).toInt()
+        val pad = dp(14f).toInt()
+        // 출발 시각 시트는 접힌 높이만 자리를 차지하고, 펼치면 위 카드를 덮으며 올라온다 (기존 디자인)
+        val heroBottom = h - m - resources.getDimensionPixelSize(R.dimen.sheet_header_height) - gap
+        val innerL = m + pad
+        val innerW = w - 2 * m - 2 * pad
+        val playH = dp(80f).toInt()
+        val briefH = dp(44f).toInt()
+        val playTop = heroBottom - dp(8f).toInt() - playH
+        val dividerTop = playTop - dp(6f).toInt()
+        val briefTop = dividerTop - dp(6f).toInt() - briefH
+        val cabinTop = m + pad
+        val cabinBottom = briefTop - dp(6f).toInt()
+        val rowsW = innerW
+        // 오른쪽 '탑승자 햇빛' 창 (지도를 볼 때는 숨긴다)
+        val barH = dp(64f).toInt()
+        val insetW = (innerW * 0.30f).toInt()
+        val insetVisible = insetOn && !mapBig
 
         if (animate) {
-            TransitionManager.beginDelayedTransition(stage, ChangeBounds().apply { duration = 460; interpolator = EASE })
+            TransitionManager.beginDelayedTransition(stage, ChangeBounds().apply { duration = 420; interpolator = EASE; excludeTarget(insetCard, true) })  // 탑승자 창은 따로 미끄러진다
         }
-        val (big, mini) = if (mapBig) mapCard to cabinCard else cabinCard to mapCard
-        place(big, m, m, if (phone) w - 3 * m - miniW else w - 2 * m, bigBottom - m)
-        place(mini, w - m - miniW, playBottom - miniH, miniW, miniH)
-        big.elevation = 0f
-        mini.elevation = dp(8f)
-        place(playCard, m, playBottom - playH, w - 3 * m - miniW, playH)
-        place(swapButton, w - m - dp(44f).toInt() - dp(10f).toInt(), playBottom - miniH + dp(10f).toInt(), dp(44f).toInt(), dp(44f).toInt())
-        swapButton.elevation = dp(10f)
+        place(heroCard, m, m, w - 2 * m, heroBottom - m)
+        // 그림자는 elevation 으로: 큰 카드 위에 올린 것들은 카드보다 높아야 가려지지 않는다 (차 칸 자체는 그림자 없이)
+        val z = dp(5f)
+        heroCard.elevation = z
+        heroCard.outlineProvider = null  // 그림자 없이: 큰 카드와 바탕을 구분 없이 흰색으로 (출발 시각 판만 떠 있다)
+        cabinCard.outlineProvider = null
+        listOf(briefRow, briefDivider, playCard).forEach { it.elevation = z }
+        // 지도는 '경로 지도'를 눌렀을 때만, 차 칸 자리에 크게
+        place(cabinCard, innerL, cabinTop, innerW, cabinBottom - cabinTop)
+        cabinCard.elevation = z
+        place(mapCard, innerL, cabinTop, innerW, cabinBottom - cabinTop)  // 탭 줄까지 덮는다
+        mapCard.elevation = z + dp(4f)
+        mapCard.visibility = if (mapBig) View.VISIBLE else View.GONE
+        // 탑승자 창: 좌석 부분만 잘라서 (정사각형에 가깝게), 차 칸 세로 가운데에. 좌석 상태는 창 안 좌석 위에
+        val insetH = minOf((insetW * 0.92f).toInt(), cabinBottom - cabinTop - barH - pad)
+        val insetY = cabinTop + barH / 2 + (cabinBottom - cabinTop - barH / 2 - insetH) / 2
+        place(insetCard, innerL + innerW - pad - insetW, insetY, insetW, insetH)
+        place(insetLegend, innerL + innerW - pad - insetW, cabinTop + barH + insetH + dp(12f).toInt(), insetW, dp(80f).toInt())
+        insetLegend.elevation = z + dp(3f)
+        insetLegend.visibility = View.GONE
+        // 탑승자 창: 옅은 그림자로 차 화면과 구분, 켜고 끌 때 옆에서 부드럽게 미끄러져 나온다
+        insetCard.elevation = z + dp(10f)
+        insetCard.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        showInset(insetVisible, animate)
+        topActions.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        // 경로 지도 버튼: 브리핑 줄 오른쪽 끝
+        place(topActions, innerL + innerW - topActions.measuredWidth, briefTop + (briefH - topActions.measuredHeight) / 2, topActions.measuredWidth, topActions.measuredHeight)
+        topActions.elevation = z + dp(6f)
+        styleMap()
+        place(briefRow, innerL + dp(10f).toInt(), briefTop, rowsW - dp(10f).toInt() - topActions.measuredWidth - dp(8f).toInt(), briefH)
+        place(briefDivider, innerL, dividerTop, rowsW, dp(1f).toInt())
+        place(playCard, innerL + dp(4f).toInt(), playTop, rowsW - dp(4f).toInt(), playH)
+        departurePanel.elevation = z + dp(16f)  // 펼친 시트는 카드·지도 위로
 
         routeMap.interactive = mapBig
-        fadeTo(cabinInfo, !mapBig)
-        fadeTo(cabinChip, mapBig)
-        fadeTo(mapChip, !mapBig)
-        fadeTo(mapLegend, mapBig)
-        fadeTo(map3dButton, mapBig)
+        fadeTo(mapLegend, mapBig)  // 범례(원활·서행·…)는 지도 위 왼쪽 위 원래 자리
+        briefRow.visibility = View.VISIBLE; briefRow.alpha = 1f  // 지도를 펼쳐도 브리핑 줄은 그대로
+        map3dButton.visibility = View.GONE
         if (!mapBig) setMap3d(false)
         swapButton.contentDescription = if (mapBig) "시뮬레이션 크게 보기" else "지도 크게 보기"
         updateCabinSafeArea()
@@ -1016,8 +1381,29 @@ class MainActivity : AppCompatActivity() {
             it.visibility = if (advice.briefing == null) View.GONE else View.VISIBLE
         }
         val empty = tips.isEmpty() && advice.briefing == null
-        mapTips.visibility = if (empty) View.GONE else View.VISIBLE
-        cabinTips.visibility = if (tips.isEmpty()) View.GONE else View.VISIBLE
+        mapTips.visibility = View.GONE  // 지도 위에는 범례만 ('출발 전' 단락 없이)
+        // 시안: 할 일은 차 아래 브리핑 줄 하나로 (차 위 칩·요약 줄은 쓰지 않는다)
+        cabinTips.visibility = View.GONE
+        cabinBrief.visibility = View.GONE
+        val tip = tips.firstOrNull()
+        briefTitle.text = "출발 전 · " + when {
+            tip != null -> tip.action
+            !summary.hasDaylight -> "해 진 뒤라 햇빛 걱정이 없어요"
+            summary.glareS < 60 -> "눈부심 없이 갈 수 있어요"
+            else -> "가는 길에 잠깐 눈부실 수 있어요"
+        }
+        briefSub.text = when {
+            tip != null -> listOfNotNull(tip.reason, advice.briefing).distinct().joinToString(" · ")
+            !summary.hasDaylight -> "도착할 때까지 해가 뜨지 않아요"
+            else -> {
+                val right = summary.rightSunS; val left = summary.leftSunS
+                val side = maxOf(right, left)
+                listOfNotNull(
+                    summary.glareS.takeIf { it >= 60 }?.let { "정면 햇빛 ${(it / 60).roundToInt()}분" },
+                    side.takeIf { it >= 60 }?.let { "${if (right >= left) "오른쪽" else "왼쪽"} 창으로 ${(it / 60).roundToInt()}분쯤 햇빛이 들어요" },
+                ).joinToString(" · ").ifEmpty { "차 안으로 햇빛이 거의 들지 않아요" }
+            }
+        }
     }
 
     /** 머리글의 할 일: 아이콘 + 한 줄 글을 흰 알약에 담아 가로로 늘어놓는다(폭이 차면 다음 줄). */
@@ -1209,6 +1595,7 @@ class MainActivity : AppCompatActivity() {
             list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     /** 차대번호가 새로 들어오면 차종을 알아낸다. 알면 그 차로 바꾸고, 모르면 지금 차를 그대로 쓴다. */
@@ -1253,14 +1640,34 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
-    /** 차는 그랜저로 고정. 외장색과 내장색(공식 라인업)만 바꾼다. */
+    /** 차(그랜저 / 싼타페)와 그 차의 외장색·내장색. 색이 차종을 정한다(Paint.vehicle). */
     private fun showVehiclePicker(anchor: View) {
         val content = LayoutInflater.from(this).inflate(R.layout.popup_vehicles, null)
         val list = content.findViewById<LinearLayout>(R.id.vehicleList)
-        content.findViewById<TextView>(R.id.vehicleNote).text = "그랜저 · 외장 / 내장 색상"
+        val car = paint.vehicle
+        content.findViewById<TextView>(R.id.vehicleNote).text = "${car.label} · 외장 / 내장 색상"
         val popup = popup(content, maxOf(anchor.width, dp(340f).toInt()))
+        // 맨 위: 차 고르기. 바꾸면 그 차의 기본 색으로
+        list.addView(com.example.hyundai_sun.ui.SegmentedTabs(this).apply {
+            setItems(com.example.hyundai_sun.model3d.Vehicle.entries.map { it.label })
+            select(car.ordinal)
+            onSelected = { i ->
+                val next = com.example.hyundai_sun.model3d.Vehicle.entries[i]
+                if (next != paint.vehicle) {
+                    paint = com.example.hyundai_sun.model3d.Paint.defaultFor(next)
+                    interior = com.example.hyundai_sun.model3d.Interior.allowed(paint).first()
+                    if (next == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE) com.example.hyundai_sun.ui.GrandeurView.useSantaFe(this@MainActivity)
+                    getSharedPreferences("grandeur", MODE_PRIVATE).edit()
+                        .putString("paint", paint.code).putString("interior", interior.name).apply()
+                    popup.dismiss()
+                    render()
+                    showVehiclePicker(anchor)
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12f).toInt(), dp(8f).toInt(), dp(12f).toInt(), dp(4f).toInt()) })
         val pad = dp(12f).toInt()
         fun header(text: String) = list.addView(TextView(this).apply {
             this.text = text
@@ -1292,13 +1699,14 @@ class MainActivity : AppCompatActivity() {
             list.addView(row)
         }
         header("외장 색상")
-        com.example.hyundai_sun.model3d.Paint.entries.forEach { p -> row(p.label, p.rgb, p.rgb, p == paint) { paint = p } }
+        com.example.hyundai_sun.model3d.Paint.lineup(car).forEach { p -> row(p.label, p.rgb, p.rgb, p == paint) { paint = p } }
         header(if (paint.blackInk) "내장 색상 · 블랙 잉크는 블랙 모노톤" else "내장 색상")
         com.example.hyundai_sun.model3d.Interior.allowed(paint).forEach { i ->
             row(i.label, i.upper, i.seat, i == interior) { interior = i }
         }
         content.findViewById<View>(R.id.vehicleScroll).layoutParams.height = (resources.displayMetrics.heightPixels * 0.65f).toInt()
         popup.showAsDropDown(anchor, 0, dp(8f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     /** 색 견본 원. 왼쪽 반과 오른쪽 반 색이 다르면 투톤. */
@@ -1368,6 +1776,7 @@ class MainActivity : AppCompatActivity() {
         content.measure(View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val at = IntArray(2).also { anchor.getLocationInWindow(it) }
         popup.showAtLocation(anchor, Gravity.TOP or Gravity.START, at[0] - dp(20f).toInt(), at[1] - content.measuredHeight - dp(16f).toInt())
+        com.example.hyundai_sun.auto.AppDisplay.Tracker.popupShown(popup, anchor) // 차 화면 터치를 팝업으로
     }
 
     private fun style(picker: NumberPicker) {
@@ -1503,7 +1912,9 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         // 방향이 겹치지 않게 네 구간: 도심 동쪽, 장거리 서쪽, 장거리 동쪽, 장거리 남쪽
-        val TRIP_ORDER = listOf("yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
+        /** 화면에 보일 여정 (1차: 청담→잠실, 대관령→횡계만). 다른 경로 파일은 그대로 두고 목록에서만 뺀다. */
+        val SHOWN_TRIPS = setOf("cheongdam_jamsil", "daegwallyeong_hoenggye")
+        val TRIP_ORDER = listOf("cheongdam_jamsil", "bokjeong_suji", "daegwallyeong_hoenggye", "gangneung_hoenggye", "yeouido_jamsil", "gangneung_incheon", "seoul_gangneung", "seoul_daejeon")
         const val SPEED_PERMISSION = "android.car.permission.CAR_SPEED"
         const val TRAFFIC_KEY = "traffic." // 릴레이 키: traffic.<경로 id>
         const val TICK_MS = 15_000L

@@ -16,84 +16,87 @@ import android.widget.TextView
 import com.example.hyundai_sun.cabin.Curtain
 import com.example.hyundai_sun.cabin.RoofZone
 import com.example.hyundai_sun.cabin.SunShades
-import com.example.hyundai_sun.model3d.AMBIENT_WHITE
+import com.example.hyundai_sun.model3d.AMBIENT_SUN
 import kotlin.math.roundToInt
 
 /**
  * 시각 모드의 실내 설정 시트(화면에 그린 실내만 바뀐다. 실제 차량 제어 아님).
  * 스마트 비전 루프는 실차 설정 화면처럼 세로 루프 그림(앞→뒤 가로 띠 6줄)과 '모두 투명하게/불투명하게',
- * 전동 커튼(후석 도어 좌우·후면)은 알약 칩, 앰비언트 무드램프는 색 점.
+ * 전동 커튼(후석 도어 좌우·후면)은 알약 칩. 앰비언트 색은 고르지 않는다(햇빛 색 [AMBIENT_SUN] 고정). 설명 글 없이 단순하게.
  * 웹 미리보기(tools/web-preview/app.html?screen=visual&settings=1)와 같은 배치다.
  */
 class CabinControlsView(context: Context, private val changed: (SunShades, Int, Boolean) -> Unit) : LinearLayout(context) {
     private var current = SunShades.NONE
-    private var ambient = AMBIENT_WHITE
+    private var ambient = AMBIENT_SUN
     /** 루프 자동(햇빛 드는 구역만 불투명). 지붕 칸이나 모두 투명/불투명을 누르면 수동이 된다. */
     private var auto = true
     private var rendered = false
-    private val autoSwitch = SwitchPill(context, "자동", 14f, flat = true).apply {
+    private val autoSwitch = SwitchPill(context, "", 14f, flat = true).apply {
+        contentDescription = "스마트 비전 루프 자동"
         setOnClickListener { auto = !auto; refresh(); changed(current, ambient, auto) }
     }
-    private val roofCount = caption()
-    private val ambientName = caption()
     private val roof = RoofMap()
     private val blindChips = linkedMapOf<Curtain, TextView>()
-    private val dots = ArrayList<Pair<Int, View>>()
+    /** 제목 '실내' 오른쪽 끝 (아이콘 버튼 자리). */
+    val titleEnd = android.widget.FrameLayout(context)
+
 
     init {
         orientation = VERTICAL
         setPadding(dp(20), dp(20), dp(20), dp(16))
-        background = GradientDrawable().apply { setColor(0xF2FFFFFF.toInt()); cornerRadius = dp(24).toFloat() }
-        elevation = dp(8).toFloat()
-        addView(text("실내", 20f, IconButton.INK, bold = true))
-
-        // 스마트 비전 루프: 차 설정 화면처럼 왼쪽 세로 루프 그림(가로 띠 6줄), 오른쪽 '모두 투명하게 / 모두 불투명하게'
-        section("스마트 비전 루프", roofCount)
-        val roofRow = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        roofRow.addView(roof, LayoutParams(dp(124), dp(196)).apply { marginEnd = dp(16) })
-        val side = LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        side.addView(pill("모두 투명하게") { auto = false; set(current.copy(clearRoof = RoofZone.entries.toSet())) }, LayoutParams(-1, dp(44)).apply { bottomMargin = dp(8) })
-        side.addView(pill("모두 불투명하게") { auto = false; set(current.copy(clearRoof = emptySet())) }, LayoutParams(-1, dp(44)).apply { bottomMargin = dp(14) })
-        side.addView(LinearLayout(context).apply {
+        background = GradientDrawable().apply { setColor(0xCCFFFFFF.toInt()); cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0x80FFFFFF.toInt()) }
+        // 제목 줄: '실내' + 오른쪽 끝 자리(시각 모드가 새로고침 아이콘을 넣는다)
+        addView(LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(caption().apply { text = "빛에 따라\n자동"; setLineSpacing(0f, 1.1f) }, LayoutParams(0, -2, 1f))
-            addView(autoSwitch, LayoutParams(-2, dp(40)))
-        })
-        roofRow.addView(side, LayoutParams(0, -2, 1f))
-        addView(roofRow)
-        addView(caption().apply { text = "줄을 눌러 하나씩 바꿀 수 있어요" ; textSize = 12f }, LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(text("실내", 20f, IconButton.INK, bold = true), LayoutParams(0, -2, 1f))
+            addView(titleEnd, LayoutParams(-2, -2))
+        }, LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
 
-        section("전동 커튼", null)
+        // 스마트 비전 루프: 제목 줄 오른쪽에 자동 스위치, 아래에 루프 그림(가로 띠 6줄)과 '모두 투명 / 모두 불투명'
+        divider()
+        switchRow("스마트 비전 루프 자동", autoSwitch)
+        val roofRow = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        roofRow.addView(roof, LayoutParams(dp(108), dp(168)).apply { marginEnd = dp(16) })
+        val side = LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        side.addView(pill("모두 투명") { auto = false; set(current.copy(clearRoof = RoofZone.entries.toSet())) }, LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
+        side.addView(pill("모두 불투명") { auto = false; set(current.copy(clearRoof = emptySet())) }, LayoutParams(-1, dp(48)))
+        roofRow.addView(side, LayoutParams(0, -2, 1f))
+        addView(roofRow, LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        divider()
+        addView(text("전동 커튼", 15f, IconButton.INK, medium = true), LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val chips = LinearLayout(context).apply { orientation = HORIZONTAL }
-        listOf(Curtain.REAR_LEFT_DOOR to "왼쪽 도어", Curtain.REAR_RIGHT_DOOR to "오른쪽 도어", Curtain.REAR_GLASS to "후면").forEachIndexed { i, (curtain, name) ->
+        listOf(Curtain.REAR_LEFT_DOOR to "왼쪽", Curtain.REAR_RIGHT_DOOR to "오른쪽", Curtain.REAR_GLASS to "후면").forEachIndexed { i, (curtain, name) ->
             val chip = pill(name) {
                 val closed = current.closedCurtains.toMutableSet()
                 if (!closed.add(curtain)) closed.remove(curtain)
                 set(current.copy(closedCurtains = closed))
             }
             blindChips[curtain] = chip
-            chips.addView(chip, LayoutParams(0, dp(44), 1f).apply { if (i < 2) marginEnd = dp(8) })
+            chips.addView(chip, LayoutParams(0, dp(48), 1f).apply { if (i < 2) marginEnd = dp(8) })
         }
         addView(chips)
-
-        section("앰비언트 무드램프", ambientName)
-        val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        AMBIENT.forEachIndexed { i, (name, rgb) ->
-            val dot = Dot(rgb).apply {
-                contentDescription = "앰비언트 $name"
-                setOnClickListener { ambient = rgb; refresh(); changed(current, ambient, auto) }
-            }
-            dots.add(rgb to dot)
-            row.addView(dot, LayoutParams(dp(44), dp(44)))
-            if (i < AMBIENT.size - 1) row.addView(View(context), LayoutParams(0, 1, 1f))
-        }
-        addView(row)
-        addView(caption().apply {
-            text = "터널에서 햇빛이 들기 10초 전, 그 방향 조명이 앰버로 먼저 밝아집니다 · 화면 미리보기"
-            setLineSpacing(0f, 1.2f)
-        }, LayoutParams(-1, -2).apply { topMargin = dp(16) })
         refresh()
     }
+
+    /** 제목 + 오른쪽 스위치 한 줄. index 를 주면 그 자리에 끼운다(시각 모드가 '차광 미리보기'를 맨 위에 넣는다). */
+    fun switchRow(title: String, switch: View, index: Int = -1) {
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(text(title, 15f, IconButton.INK, medium = true), LayoutParams(0, -2, 1f))
+        row.addView(switch, LayoutParams(-2, dp(44)).apply { marginEnd = -dp(12) })  // 토글을 시트 오른쪽 끝 쪽으로
+        addView(row, index, LayoutParams(-1, dp(48)))
+    }
+
+    /** 제목 + 오른쪽 작은 아이콘 버튼 한 줄 (크기 고정). */
+    fun buttonRow(title: String, button: View, index: Int = -1) {
+        val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(text(title, 15f, IconButton.INK, medium = true), LayoutParams(0, -2, 1f))
+        row.addView(button, LayoutParams(dp(44), dp(44)))
+        row.setOnClickListener { button.performClick() }
+        addView(row, index, LayoutParams(-1, dp(48)))
+    }
+
+    private fun divider() = addView(View(context).apply { setBackgroundColor(0x14000000) }, LayoutParams(-1, dp(1)).apply { setMargins(0, dp(12), 0, dp(12)) })
 
     /** @param shades 지금 화면에 적용된 상태(자동이면 자동 루프 값이 들어 있다) */
     fun update(shades: SunShades, color: Int, autoRoof: Boolean) {
@@ -106,7 +109,6 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
 
     private fun refresh() {
         rendered = true
-        roofCount.text = (if (auto) "자동 · " else "수동 · ") + "투명 ${current.clearRoof.size} / 6줄"
         autoSwitch.on = auto
         roof.invalidate()
         roof.contentDescription = "스마트 비전 루프, 6줄 중 투명 ${current.clearRoof.size}줄"
@@ -117,8 +119,6 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
             chip.isSelected = closed
             chip.contentDescription = "${curtain.label} ${if (closed) "닫힘" else "열림"}"
         }
-        ambientName.text = AMBIENT.firstOrNull { it.second == ambient }?.first ?: ""
-        dots.forEach { (rgb, v) -> v.isSelected = rgb == ambient; v.invalidate() }
     }
 
     /**
@@ -195,31 +195,6 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
         override fun performClick(): Boolean { super.performClick(); return true }
     }
 
-    /** 앰비언트 색 점. 고르면 바깥에 검은 고리. */
-    private inner class Dot(private val rgb: Int) : View(context) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        init { isClickable = true; isFocusable = true; applyPressEffect() }
-        override fun onDraw(c: Canvas) {
-            val cx = width / 2f
-            val cy = height / 2f
-            p.style = Paint.Style.FILL; p.color = 0xFF000000.toInt() or rgb
-            c.drawCircle(cx, cy, dp(17).toFloat(), p)
-            p.style = Paint.Style.STROKE; p.strokeWidth = dp(1).toFloat(); p.color = 0x1A000000
-            c.drawCircle(cx, cy, dp(17).toFloat(), p)
-            if (isSelected) {
-                p.strokeWidth = dp(2).toFloat(); p.color = IconButton.INK
-                c.drawCircle(cx, cy, dp(21).toFloat(), p)
-            }
-        }
-    }
-
-    private fun section(title: String, value: TextView?) {
-        val head = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.BOTTOM }
-        head.addView(text(title, 14f, IconButton.INK, medium = true), LayoutParams(0, -2, 1f))
-        value?.let { head.addView(it) }
-        addView(head, LayoutParams(-1, -2).apply { setMargins(0, dp(18), 0, dp(10)) })
-    }
-
     private fun pill(label: String, clicked: () -> Unit) = text(label, 14f, IconButton.INK, medium = true).apply {
         gravity = Gravity.CENTER
         background = round(SURFACE, 18)
@@ -227,8 +202,6 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
         setOnClickListener { clicked() }
         applyPressEffect()
     }
-
-    private fun caption() = text("", 13f, 0xFF9DA2AA.toInt())
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false, medium: Boolean = false) = TextView(context).apply {
         text = value; textSize = size; setTextColor(color)
@@ -244,12 +217,7 @@ class CabinControlsView(context: Context, private val changed: (SunShades, Int, 
     private fun sp(v: Float) = v * resources.displayMetrics.scaledDensity
 
     companion object {
-        private const val SURFACE = 0xFFF0F2F5.toInt()
+        private const val SURFACE = 0x1215181D // 유리 판 위 옅은 먹색(반투명)
 
-        /** 공식 앰비언트 64색 가운데 고른 6색. 앰버(오렌지)는 햇빛 예고 전용이라 뺐다. */
-        val AMBIENT = listOf(
-            "화이트" to AMBIENT_WHITE, "베이지" to 0xF4E8E8, "스카이 블루" to 0xB7E3FC,
-            "블루" to 0x188EFC, "민트" to 0x04C7C1, "퍼플" to 0x8A25FD,
-        )
     }
 }

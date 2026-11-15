@@ -43,3 +43,11 @@ cd tools/web-preview && python3 -m http.server 8765 --bind 127.0.0.1
 - `render.html?scene=lounge&pitch=18`: 투명 루프 6구역. `scene=lounge-protect`: 불투명 루프와 후석 블라인드.
 - `scene=tunnel-cue-10|tunnel-cue-3|tunnel-exit`: 같은 시점에서 예고 강도와 출구 후 햇빛을 비교한다. 웹 시간은 고정 표본이며 앱의 예측 로직은 단위 테스트로 확인한다.
 - `REVIEW_OUT=../../design-previews/grandeur-upgrade/cabin-lighting REVIEW_TOUCH=1 node review.mjs 'interactive=app.html?screen=visual&vcam=LOUNGE&tunnel=1&settings=1&w=1280&h=800'`: 브라우저 터치 이벤트로 드래그·핀치·초기화·루프·블라인드 상태를 검사한다. 실제 Android 터치 검증과 구분한다.
+
+## 주차 모드
+
+- `parking.html?lot=mart|park|downtown&state=overview|parking|done&t=12&w=1280&h=800`: `ParkingActivity` 화면. 데이터 `data/parking.json` 은
+  `GRANDEUR_WEB=1 sh ./gradlew :app:testDebugUnitTest --tests '*ParkingWebExportTest*'` 가 앱 코드(추천·경로·그림자 모양)로 만든다. 표본 시각 2026-11-12 14:20, 2시간.
+- 차 그림은 `scenes.json` 의 `park-<도장코드>` 장면(WebPreviewExportTest)을 위에서 그린다.
+- `design.html`: 디자인 확인 모음(썸네일은 `REVIEW_OUT=shots/design node review.mjs ...` 로 만든다). `parking.html?tools=1` 은 화면 아래 조작 막대.
+- 질감·나무 그림 다시 만들기: `PARKING_ART=1 sh ./gradlew :app:testDebugUnitTest --tests '*ParkingArtBakeTest*'` → 앱 에셋, 내보내기 때 `data/parking/` 로 복사.

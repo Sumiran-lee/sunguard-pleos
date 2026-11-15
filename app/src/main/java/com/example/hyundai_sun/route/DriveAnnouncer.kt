@@ -80,8 +80,8 @@ class DriveAnnouncer {
         return when {
             after == DriveKind.FRONT -> key to "$out 나가면 바로 정면 눈부심이에요. 선바이저를 내려 두세요."
             !after.isSide() || after == before -> null
-            before != null && before.isSide() -> key to "$out 나가면 햇빛이 ${where(before)}에서 ${where(after)}으로 바뀌어요."
-            else -> key to "$out 나가면 햇빛이 ${where(after)}으로 들어와요."
+            before != null && before.isSide() -> key to "$out 나가면 햇빛이 ${where(before)}에서 ${where(after)}으로 바뀌어요. ${visor(after)}"
+            else -> key to "$out 나가면 햇빛이 ${where(after)}으로 들어와요. ${visor(after)}"
         }
     }
 
@@ -99,7 +99,7 @@ class DriveAnnouncer {
         val what = if (s.roadShade.getOrNull(i - 1) == Route.Shade.MOUNTAIN) "산" else "건물"
         val key = Event(sunM)
         return if (after == DriveKind.FRONT) key to "곧 $what 그늘을 벗어나요. 정면 눈부심에 대비하세요."
-        else key to "곧 $what 그늘을 벗어나요. 햇빛이 ${where(after)}으로 들어와요."
+        else key to "곧 $what 그늘을 벗어나요. 햇빛이 ${where(after)}으로 들어와요. ${visor(after)}"
     }
 
     private fun glareSoon(s: DriveSnapshot, d: Double, v: Double): Pair<Event, String>? {
@@ -118,6 +118,9 @@ class DriveAnnouncer {
         DriveKind.RIGHT -> "오른쪽 창"
         else -> "차 안"
     }
+
+    /** 옆 햇빛일 때 선바이저를 그 창 쪽으로 돌리라는 말. */
+    private fun visor(kind: DriveKind) = "선바이저를 ${where(kind)}으로 돌려 두세요."
 
     private fun DriveKind.isSide() = this == DriveKind.LEFT || this == DriveKind.RIGHT
 

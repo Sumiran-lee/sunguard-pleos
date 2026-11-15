@@ -26,6 +26,8 @@ internal object GrandeurExterior {
     private val BODY_TOP = Tag("body:top", Material(Kind.PAINT, 0xA3A5A7, inside = HEADLINER))
     private val UNDER = Tag("under", Material(Kind.MATTE, 0x0B0B0C))
     private val TRIM = Tag("trim", Material(Kind.GLOSS, 0x0E0E10, inside = LOWER))
+    /** 사이드미러의 검은 부분: 재질은 TRIM 과 같고 이름만 따로 (메인 '앞유리' 화면에서 거울만 숨길 수 있게). */
+    private val MIRROR_TRIM = Tag("mirror:trim", TRIM.material)
     private val PILLAR = Tag("pillar", Material(Kind.GLOSS, 0x09090A, inside = HEADLINER))
     private val CHROME = Tag("chrome", Material(Kind.METAL, 0xC4C8CC))
     private val DLO = Tag("dlo", Material(Kind.METAL, 0xC4C8CC))
@@ -179,7 +181,7 @@ internal object GrandeurExterior {
         Blob.emit(b, housing, c, 44, 26, x) { p, n ->
             when {
                 n.x > 0.75 -> MIRROR_GLASS       // 뒤를 보는 면(n 이 커지는 쪽)
-                p.z < c.z - 0.030 + 0.10 * (c.x - p.x) -> TRIM
+                p.z < c.z - 0.030 + 0.10 * (c.x - p.x) -> MIRROR_TRIM
                 else -> Tag("mirror:paint", BODY.material)
             }
         }
@@ -192,35 +194,14 @@ internal object GrandeurExterior {
             val dy = (y - (foot.y + c.y - 0.03) / 2) / ((c.y - 0.03 - foot.y) / 2 + 0.02)
             0.02 * (1 - (abs(dn).pow(3.0) + abs(dz).pow(3.0) + abs(dy).pow(6.0)).pow(1 / 3.0))
         }
-        Blob.emit(b, stalk, Vec3(foot.x + 0.015, (foot.y + c.y - 0.03) / 2, foot.z + 0.006), 24, 14, x) { _, _ -> TRIM }
+        Blob.emit(b, stalk, Vec3(foot.x + 0.015, (foot.y + c.y - 0.03) / 2, foot.z + 0.006), 24, 14, x) { _, _ -> MIRROR_TRIM }
     }
 
     /**
      * 현대 H 엠블럼: 타원 테두리와 기울어진 H. [at]은 로고 좌표(보는 사람 기준 오른쪽 sx, 위쪽 sy, m)를 차량 좌표 점으로 바꾼다.
      * @param size 타원 반폭(m)
      */
-    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) {
-        val ry = size * 0.56
-        b.grid(48, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
-            val a = 2 * PI * i / 48
-            val k = if (j == 0) 0.84 else 1.0
-            at(size * k * cos(a), ry * (if (j == 0) 0.74 else 1.0) * sin(a))
-        }
-        fun bar(x0: Double, y0: Double, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double) =
-            b.grid(1, 1, hint = { _, _, _ -> out }, tag = { _, _ -> EMBLEM }) { i, j ->
-                val (px, py) = when (j * 2 + i) {
-                    0 -> x0 to y0
-                    1 -> x1 to y1
-                    3 -> x2 to y2
-                    else -> x3 to y3
-                }
-                at(px * size, py * size)
-            }
-        val h = 0.36
-        bar(-0.46, -h, -0.32, -h, -0.16, h, -0.30, h)
-        bar(0.16, -h, 0.30, -h, 0.46, h, 0.32, h)
-        bar(-0.31, -0.06, 0.30, 0.0, 0.30, 0.09, -0.31, 0.03)
-    }
+    private fun emblem(b: MeshBuilder, size: Double, out: Vec3, at: (Double, Double) -> Vec3) = HyundaiEmblem.build(b, EMBLEM, size, out, at)
 
     private fun greenhouse(skin: Skin, patch: Patch, side: Int) {
         val left = side > 0

@@ -76,8 +76,15 @@ import kotlin.math.roundToInt
  * 위치는 GPS가 아니라 수신 속도를 경로 위에서 적분한 값이다.
  */
 class DrivingActivity : AppCompatActivity() {
+    // 차 화면처럼 dp 로 아주 큰 화면에서는 태블릿과 같은 비율로 키워 보인다
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(com.example.hyundai_sun.ui.UiScale.wrap(newBase))
+
 
     private lateinit var route: Route
+    /** 도로 옆 실제 시설(OSM): 가로등·출구·다리. 자료가 없는 경로면 null. */
+    private var roadside: com.example.hyundai_sun.ui.world.RoadsideData? = null
+    /** 강·호수(OSM). 자료가 없는 경로면 null. */
+    private var water: com.example.hyundai_sun.ui.world.WaterData? = null
     private lateinit var geometry: VehicleGeometry
     private val zone: ZoneId = ZoneId.of("Asia/Seoul")
 
@@ -105,6 +112,8 @@ class DrivingActivity : AppCompatActivity() {
     private lateinit var adviceTitle: TextView
     private lateinit var adviceDetail: TextView
     private lateinit var adviceIconBox: FrameLayout
+    /** 차 안 햇빛: 메인 화면 탑승자 창과 같은 실내 3D 보기 (해 방향 표시). */
+    private lateinit var cabinInset: com.example.hyundai_sun.ui.GrandeurCabinView
     private lateinit var adviceIcon: ImageView
     private lateinit var whoText: TextView
     private lateinit var seatLegend: LinearLayout
@@ -143,10 +152,15 @@ class DrivingActivity : AppCompatActivity() {
     private var snapshotAtMs = 0L
     private var snapshotAtM = -1.0
     private var mapSamples: List<RouteSample> = emptyList()
+    private lateinit var routeRail: com.example.hyundai_sun.ui.RouteRailView
+    /** 마지막 속도 (m/s): 앞으로 햇빛 구간(초)을 경로 위치로 바꿀 때. */
+    private var lastSpeedMps: Double? = null
     private val announcer = DriveAnnouncer()
     private var voice: VoiceGuide? = null
     /** 차에서만: 블라인드·스마트 비전 루프 제어. */
     private var shadeControl: com.example.hyundai_sun.vehicle.ShadeController? = null
+    /** 어두워지면 차 전조등·미등을 켠다 (차 SDK, 태블릿에서는 없음). */
+    private var lightControl: com.example.hyundai_sun.vehicle.LightController? = null
     private lateinit var roofPanel: com.example.hyundai_sun.ui.RoofPanelView
     /** 블라인드·비전 루프를 언제 움직일지 (와리가리 방지). */
     private val shadeScheduler = com.example.hyundai_sun.cabin.ShadeScheduler()
@@ -156,13 +170,17 @@ class DrivingActivity : AppCompatActivity() {
     private var shadeHoldUntilMs = 0L
     private val worker = Executors.newSingleThreadExecutor()
     private var lastLog = 0L
+    /** DEBUG 빌드 전용: 차 속도 신호가 없는 태블릿에서 고정 속도로 달려 본다 (--ef debug_speed_kmh 150). */
+    private var debugSpeedMps: Float? = null
     private var cueWasActive = false
 
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
-            val speed = VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
+            // 고정 속도(debug_speed_kmh)는 차량 시각 모드에서도 그대로 (일시정지만 따른다)
+            val speed = debugSpeedMps?.takeIf { visualMode == null }
+                ?: VisualPlayback.speed(visualMode != null, visualPaused, if (visualMode != null) debugSpeedMps ?: VisualPlayback.plannedSpeed(route, distance) else 0f, speedMps(now))
             if (visualMode != null && !visualPaused && distance < route.lengthM) visualClockMs += (now-lastFrame).coerceIn(0L,500L)
             distance = SpeedRoutePlayback.advance(distance, route.lengthM, speed, (now - lastFrame) / 1000.0, speed != null)
             lastFrame = now
@@ -174,6 +192,7 @@ class DrivingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.hyundai_sun.sun.DemoSun.load(this)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_driving)
@@ -181,15 +200,24 @@ class DrivingActivity : AppCompatActivity() {
         val pad = resources.getDimensionPixelSize(R.dimen.drive_pad)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(bars.left + pad, bars.top + pad, bars.right + pad, bars.bottom + pad)
+            // 왼쪽 3D 화면은 가장자리까지 꽉 채우고(상태 표시줄 밑까지), 오른쪽 열만 여백을 둔다
+            v.setPadding(bars.left, 0, bars.right, bars.bottom)  // 아래 작업 표시줄 위까지
+            findViewById<View>(R.id.rightColumn).setPadding(0, bars.top + pad, pad, pad)
+            (findViewById<View>(R.id.navChip).layoutParams as android.view.ViewGroup.MarginLayoutParams).topMargin =
+                bars.top + resources.getDimensionPixelSize(R.dimen.drive_chip_margin)
+            findViewById<View>(R.id.navChip).requestLayout()
             insets
         }
 
         val id = intent.getStringExtra(EXTRA_ROUTE) ?: DEFAULT_ROUTE
         route = Route.parse(assets.open("routes/$id.json").bufferedReader().use { it.readText() })
+        roadside = com.example.hyundai_sun.ui.world.RoadsideData.load(assets, id)
+        water = com.example.hyundai_sun.ui.world.WaterData.load(assets, id)
         geometry = VehicleGeometries.GRANDEUR // 사용자 차량 고정
         paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
         interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
+        if (BuildConfig.DEBUG) com.example.hyundai_sun.ui.world.WorldBuilder.mountainStyle = intent.getIntExtra("debug_mountain_style", 0)
+        // (고정 속도 시험 기능은 껐다: 속도는 차(SDK)에서만)
         if (BuildConfig.DEBUG) debugOccupied = intent.getStringArrayExtra("debug_occupied")
             ?.mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }?.toSet()
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
@@ -218,7 +246,7 @@ class DrivingActivity : AppCompatActivity() {
             visualMode?.orbit = savedInstanceState.getFloat("visualYaw")
             visualMode?.cameraPitch = savedInstanceState.getFloat("visualPitch")
             visualMode?.zoom = savedInstanceState.getFloat("visualZoom", 1f).coerceIn(0.70f, 1.90f)
-            visualMode?.ambient = savedInstanceState.getInt("visualAmbient", com.example.hyundai_sun.model3d.AMBIENT_WHITE)
+            visualMode?.ambient = savedInstanceState.getInt("visualAmbient", com.example.hyundai_sun.model3d.AMBIENT_SUN)
             visualMode?.autoRoof = savedInstanceState.getBoolean("visualAutoRoof", true)
             if (savedInstanceState.getBoolean("visualManual")) {
                 visualMode?.manualShades = com.example.hyundai_sun.cabin.SunShades(
@@ -252,6 +280,7 @@ class DrivingActivity : AppCompatActivity() {
         if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
             carSpeed = CarSpeedSource(this, localStore).also { it.start() }
             shadeControl = runCatching { com.example.hyundai_sun.vehicle.ShadeController(this).also { it.start() } }.getOrNull()
+            lightControl = runCatching { com.example.hyundai_sun.vehicle.LightController(this).also { it.start() } }.getOrNull()
         }
 
         // 작은 지도의 눈부심 표시: 전체 경로 분석은 무거워서 백그라운드
@@ -264,21 +293,48 @@ class DrivingActivity : AppCompatActivity() {
 
     private fun bindViews() {
         scene = findViewById(R.id.scene)
-        scene.showVehicle = false
+        scene.worldTunnels = roadside?.map?.mountain == true || route.id.startsWith("demo_")  // 시연 경로도 실제 3D 산 터널
         navigationCar = findViewById(R.id.navigationCar)
         navigationCar.backdrop = 0 // 주행 장면 위에 차만 얹는다
+        navigationCar.renderScale = 0.6f  // 큰 화면 3D 를 조금 작게 그려 GPU 부담을 줄인다 (끊김)
+        navigationCar.smoothMotion = true
         navigationCar.lens = false // 주행 장면이 해를 따로 그린다: 차 그림 위에 두 번째 해를 얹지 않는다
-        navigationCar.onRenderError = { scene.showVehicle = true; scene.invalidate() }
+        navigationCar.onRenderError = { scene.showVehicle = true; scene.overlayOnly = false; scene.invalidate() }
+        // 3D 세계가 그려지면 2D 길은 숨기고 안내 표지만 겹친다. 세계가 없으면(터널·준비 전·실패) 예전 2D 화면 그대로.
+        scene.showVehicle = true
+        navigationCar.onWorldShown = { shown -> scene.overlayOnly = shown; scene.showVehicle = !shown }
+        // 내비 지도가 있는 경로는 3D 만 쓴다 (2D 옛 화면이 세계를 다시 만드는 순간마다 잠깐 덮였다)
+        if (roadside?.map != null) scene.visibility = View.GONE
         miniMap = findViewById(R.id.miniMap)
         cabinTop = findViewById(R.id.cabinTop)
         cabinTop.appearance(paint, interior)
+        cabinInset = com.example.hyundai_sun.ui.GrandeurCabinView(this).apply {
+            useAsInset(); showSeatChips = false; sunEdge = true; zoomInterior(1.45f)
+            visibility = View.GONE
+            appearance(paint, interior)
+        }
+        findViewById<FrameLayout>(R.id.cabinInsetHolder).addView(cabinInset, FrameLayout.LayoutParams(-1, -1))
         com.example.hyundai_sun.ui.CarSprite.prepare(paint, interior)
         findViewById<View>(R.id.visualModeButton).setOnClickListener { openVisualMode() }
         scrubBar = findViewById(R.id.scrubBar)
+        routeRail = findViewById(R.id.routeRail)
+        // 세로 막대를 위아래로 끌면 경로 위 그 지점으로 옮긴다 (예전 위치 끌기 막대처럼)
+        routeRail.onSeek = { f, dragging ->
+            scrubbing = dragging
+            jumpTo(route.lengthM * f)
+        }
         scrub = findViewById(R.id.scrub)
         scrubText = findViewById(R.id.scrubText)
         setUpScrub()
+        // 디자인 시안·촬영용: 화면 위 안내(내비 카드·속도·버튼·세로 막대)를 모두 숨긴 3D 장면만
+        if (intent.getBooleanExtra(EXTRA_CLEAN_UI, false)) {
+            for (id in intArrayOf(R.id.navChip, R.id.speedChip, R.id.routeRail, R.id.topScrim)) findViewById<View>(id).visibility = View.GONE
+        }
+        // 디자인 시안용: 오른쪽 열을 숨겨 3D 화면을 가로 전체로
+        if (intent.getBooleanExtra(EXTRA_NO_PANEL, false)) findViewById<View>(R.id.rightColumn).visibility = View.GONE
         roofPanel = findViewById(R.id.roofPanel)
+        roofPanel.aspect = 0.5f
+        findViewById<com.example.hyundai_sun.ui.GrandeurTopView>(R.id.cabinTop).renderer.apply { backdrop = 0xFFFFFFFF.toInt(); sunDisc = false; lens = false }  // 흰 카드 바탕, 3D 쪽 해 빛무리 없이
         aheadBar = findViewById(R.id.aheadBar)
         turnIcon = findViewById(R.id.turnIcon)
         navDistance = findViewById(R.id.navDistance)
@@ -298,7 +354,7 @@ class DrivingActivity : AppCompatActivity() {
         aheadEvents = findViewById(R.id.aheadEvents)
         etaText = findViewById(R.id.etaText)
         restText = findViewById(R.id.restText)
-        findViewById<View>(R.id.sceneFrame).clipToOutline = true
+        findViewById<View>(R.id.sceneFrame).clipToOutline = false
         findViewById<View>(R.id.miniMapFrame).clipToOutline = true
         miniMap.navigationMode = true
         findViewById<View>(R.id.endButton).setOnClickListener {
@@ -334,6 +390,7 @@ class DrivingActivity : AppCompatActivity() {
     private fun clock(now: Long): ZonedDateTime = if (visualMode != null) Instant.ofEpochMilli(visualClockMs).atZone(zone) else startClock.plusNanos((now - startWallMs) * 1_000_000)
 
     private fun render(now: Long, speed: Float?) {
+        lastSpeedMps = speed?.toDouble()
         val clock = clock(now)
         val occupied = occupiedSeats()
         if (forecast == null || occupied != forecastSeats) {
@@ -375,7 +432,7 @@ class DrivingActivity : AppCompatActivity() {
         val vehicleScene = VehicleScene(paint = paint, interior = interior, camera = Camera.NAVIGATION,
             distanceM = distance, sunRelativeDeg = relative, sunElevationDeg = sun.elevationDeg, sunVisible = visible,
             plan = SunCareAdvisor.plan(geometry, sun, here.headingDeg, occupied, visible), cabin = s.moment.cabin, occupied = occupied)
-        val predictionSpeed = if (visualMode != null && visualPaused) VisualPlayback.plannedSpeed(route, distance) else speed
+        val predictionSpeed = if (visualMode != null && visualPaused) debugSpeedMps ?: VisualPlayback.plannedSpeed(route, distance) else speed
         val cueShades = visualMode?.manualShades ?: if (visualMode?.protection == true) vehicleScene.plan.shades else com.example.hyundai_sun.cabin.SunShades.NONE
         val cue = forecast!!.ambientCue(distance, clock, predictionSpeed, cueShades)
         // 3D 차의 루프·블라인드는 실제 차량에 보낸 차광 일정(ShadeScheduler → ShadeController)과 같게 그린다
@@ -383,23 +440,38 @@ class DrivingActivity : AppCompatActivity() {
             tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0,
             shadeOverride = com.example.hyundai_sun.ui.GrandeurTopView.toShades(shadePlan))
         visualMode?.drivingStatus = shadeLine(shadePlan) ?: "비전 루프 투명 · 블라인드 내림"
-        navigationCar.bind(visualScene)
+        // 어두워지면(해 고도 2° 아래·터널) 차 전조등을 켜고, 3D 화면도 차가 알려 준 실제 상태로 그린다
+        lightControl?.update(sun.elevationDeg < 2.0 || here.inTunnel)
+        navigationCar.headlightsFromCar = lightControl?.lowBeamOn
+        visualMode?.renderer?.headlightsFromCar = lightControl?.lowBeamOn
+        navigationCar.bind(visualScene.copy(road = true))
+        // 3D 시각 모드가 떠 있으면 그쪽 렌더러만 세계를 만든다 (같은 덩어리를 두 번 만들지 않게)
+        // 차량 내부 보기 중에도 내비 3D 를 그린다: 차 안 가운데 화면에 지금 내비 화면이 그대로 비친다
+        navigationCar.world(route, roadside, distance, water)
         cabinTop.bindScene(visualScene.copy(shadeOverride = visualMode?.override(visualScene), previewProtection = visualMode?.protection == true, ambient = visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE))
-        if (cue != null) {
-            adviceTitle.text = cue.label
-            adviceDetail.text = "터널 밖 햇빛 방향을 조명으로 미리 알려요"
-        } else if (cueWasActive) renderPanels(s, clock, occupied)
+        // 앰비언트 예고는 글로 알리지 않는다(조명 자체로 보여 준다)
+        if (cue == null && cueWasActive) renderPanels(s, clock, occupied)
         cueWasActive = cue != null
         visualMode?.bind(visualScene, speed, visualPaused, clock.format(TIME), distance >= route.lengthM)
+        visualMode?.navInfo(turnIcon.drawable, navDistance.text, findViewById<TextView>(R.id.navUnit).text, navWhere.text, findViewById<TextView>(R.id.navEta).text)
         // 창밖으로 보이는 도로 옆 실제 건물 (2D 주행 화면과 같은 자료)
         visualMode?.renderer?.buildings(route.buildings, distance)
-        if (visualMode != null && now - captureAtMs >= 500) {
+        visualMode?.renderer?.world(route, roadside, distance, water)
+        // 차량 내부 보기 중에는 뒤의 내비를 천천히 그리고, 차 안 화면 캡처도 1초에 한 번만 (메인 스레드가 멈칫해 끊겨 보였다)
+        navigationCar.minFrameMs = if (visualMode != null) 120L else 0L
+        if (visualMode != null && now - captureAtMs >= 1000) {
             captureAtMs = now
             captureDashboard()
-            visualMode?.renderer?.cluster(drawCluster(speed, clock, s, cue))
+            // 싼타페는 12.3인치 8:3 계기판(넓은 그림), 그랜저는 9.9인치 슬림 화면
+            val santaFe = visualMode?.renderer?.vehicle == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE
+            visualMode?.renderer?.cluster(
+                if (santaFe) com.example.hyundai_sun.ui.DashArt.wideCluster(((speed ?: 0f) * 3.6f).roundToInt().coerceAtLeast(0), clock.format(TIME),
+                    cue?.let { "${kotlin.math.ceil(it.secondsToLight).toInt().coerceIn(1, 10)}초 후 ${it.directionLabel} 햇빛" } ?: s.advice.title,
+                    cue != null || s.kind == DriveKind.FRONT || s.kind == DriveKind.AHEAD)
+                else drawCluster(speed, clock, s, cue))
         }
         speedText.text = speed?.let { "${(it * 3.6f).roundToInt().coerceAtLeast(0)}" } ?: "—"
-        speedUnit.text = if (visualMode != null) "km/h · 시뮬레이션" else if (speed == null) "속도 대기" else "km/h"
+        speedUnit.text = "km/h"
         renderNav()
 
         if (BuildConfig.DEBUG && now - lastLog >= 1000) {
@@ -430,16 +502,17 @@ class DrivingActivity : AppCompatActivity() {
             s.moment.sun.isUp && !here.inTunnel && s.kind != DriveKind.SHADE)
         val careText = sunCare.actions.filter { it.kind != com.example.hyundai_sun.cabin.SunCareAction.Kind.CLEAR }
             .take(2).joinToString(" · ") { it.text }
-        adviceDetail.text = listOf(a.detail, careText).filter { it.isNotBlank() }.distinct().joinToString("\n")
-        adviceDetail.visibility = if (adviceDetail.text.isEmpty()) View.GONE else View.VISIBLE
+        // 한 줄만 (같은 말이 두 줄로 겹쳐 보였다): 안내 문장, 없으면 차가 하는 일
+        adviceDetail.text = a.detail.ifBlank { careText }
+        adviceDetail.visibility = if (adviceDetail.text.isEmpty()) View.INVISIBLE else View.VISIBLE  // 자리는 남긴다 (차 그림 크기 고정)
         val icon = when (a.icon) {
             DriveAdvice.Icon.VISOR -> R.drawable.ic_tip_visor
             DriveAdvice.Icon.SIDE -> R.drawable.ic_drive_side
             DriveAdvice.Icon.SHADE -> R.drawable.ic_drive_shade
             DriveAdvice.Icon.NONE -> null
         }
-        adviceIconBox.visibility = if (icon == null) View.GONE else View.VISIBLE
-        if (icon != null) {
+        adviceIconBox.visibility = View.GONE  // 아이콘은 쓰지 않는다
+        if (icon != null && adviceIconBox.visibility == View.VISIBLE) {
             val warm = a.icon != DriveAdvice.Icon.SHADE
             adviceIconBox.setBackgroundResource(if (warm) R.drawable.bg_icon_warm else R.drawable.bg_icon_calm)
             adviceIcon.setImageResource(icon)
@@ -463,36 +536,19 @@ class DrivingActivity : AppCompatActivity() {
         val shade = updateShade(here.distanceM, clock, occupied, sun.isUp)
         // 3D 위 시점에도 차광 일정(올린 블라인드·불투명 루프 칸)을 그대로 보여 준다
         cabinTop.bind(geometry.seats.toSet(), s.moment.cabin, occupied, sunVisible, sun.elevationDeg, shade)
+        // 위에서 본 차 둘레의 해: 실제 방향 (해가 차에 들 때만)
+        findViewById<com.example.hyundai_sun.ui.SunAroundView>(R.id.sunAround).bind(
+            s.moment.cabin.relativeBearingDeg.takeIf { sunVisible }, s.kind == DriveKind.FRONT)
         roofPanel.bind(shade)
         shadeControl?.update(shade)
         whoText.text = who(occupied)
         seatLegend.removeAllViews()
-        listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").forEach { (seat, name) ->
+        // 차 안 햇빛 옆 상태: 점 + 좌석 + 상태 (탄 좌석만), 아래 비전 루프
+        listOf(Seat.DRIVER to "운전석", Seat.PASSENGER to "동승석").filter { it.first in occupied }.forEach { (seat, name) ->
             val e = s.moment.cabin.seats[seat]?.exposure
-            val taken = seat in occupied
-            seatLegend.addView(legendRow(name, if (taken) seatState(e, s.moment.cabin.seats[seat]?.window) else "빈 자리",
-                if (taken) CabinTopView.seatColor(e) else null))
+            seatLegend.addView(legendRow(name, seatState(e, s.moment.cabin.seats[seat]?.window), CabinTopView.seatColor(e)))
         }
-        shadeLine(shade)?.let { line ->
-            seatLegend.addView(text(line, R.dimen.drive_body, R.color.ivi_text_secondary).apply { setPadding(0, dp(12), 0, 0) })
-        }
-        s.rearPercent?.let { (l, r) ->
-            val leftBetter = l <= r
-            seatLegend.addView(text("", R.dimen.drive_body, R.color.ivi_text_secondary).apply {
-                val side = if (leftBetter) "왼쪽" else "오른쪽"
-                val line = "뒷좌석은 ${side}이 덜 눈부셔요"
-                text = SpannableString(line).apply {
-                    val i = line.indexOf(side)
-                    setSpan(ForegroundColorSpan(color(R.color.ivi_sun_shade)), i, i + side.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-                setPadding(0, dp(14), 0, dp(8))
-            })
-            seatLegend.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(pill("왼쪽 $l%", leftBetter))
-                addView(pill("오른쪽 $r%", !leftBetter), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
-            })
-        }
+        // 비전 루프 상태는 루프 그림 아래 글("모두 투명" 등)과 겹쳐서 여기에는 쓰지 않는다
 
         // 앞으로 20분
         aheadBar.bind(s.spans)
@@ -515,30 +571,41 @@ class DrivingActivity : AppCompatActivity() {
         // 도착
         val leftS = route.durationS - here.elapsedS
         etaText.text = if (here.distanceM >= route.lengthM - 1) "도착" else "${clock.plusSeconds(leftS.toLong()).format(TIME)} 도착"
+        findViewById<TextView>(R.id.navEta).text = etaText.text
         restText.text = "남은 거리 ${km(route.lengthM - here.distanceM)}"
 
         miniMap.bind(listOf(route), 0, mapSamples, !sun.isUp, here.distanceM / route.lengthM, sun.azimuthDeg.takeIf { sun.isUp && !here.inTunnel })
+        // 오른쪽 세로 막대: 앞으로 20분 햇빛 구간(초)을 지금 속도(없으면 계획 평균 속도)로 경로 위치로 옮긴다
+        run {
+            val v = lastSpeedMps?.takeIf { it > 1.0 } ?: (route.lengthM / route.durationS.coerceAtLeast(1.0))
+            val len = route.lengthM
+            val sunKinds = setOf(DriveKind.FRONT, DriveKind.AHEAD, DriveKind.LEFT, DriveKind.RIGHT)
+            val suns = s.spans.filter { it.kind in sunKinds }
+                .map { com.example.hyundai_sun.ui.RouteRailView.Sun((here.distanceM + it.startS * v) / len, (here.distanceM + it.endS * v) / len, it.kind) }
+            val next = s.spans.firstOrNull { it.kind in sunKinds }
+            val label = next?.let { "${com.example.hyundai_sun.ui.RouteRailView.whenText(it.startS)} · ${com.example.hyundai_sun.ui.RouteRailView.sideText(it.kind)}" }
+            routeRail.bind(mapSamples, here.distanceM / len, suns, null, next?.kind)  // 글 없이 색 띠만 (사용자 요청)
+        }
     }
 
     private fun renderNav() {
         val left = route.lengthM - distance
         val turn = turns.firstOrNull { it.distance > distance + 10 }
         if (left < 5) {
-            turnIcon.setImageResource(R.drawable.ic_turn_arrive)
-            navDistance.text = "도착"
-            navWhere.text = route.endName
+            turnIcon.setImageResource(R.drawable.ic_nav_arrive)
+            showDistance("도착")
+            navWhere.text = "· ${route.endName}"
             return
         }
         if (turn != null && turn.distance - distance < NAV_TURN_RANGE_M) {
             val sharp = abs(turn.delta) >= 100
-            turnIcon.setImageResource(if (turn.delta > 0) R.drawable.ic_turn_right else R.drawable.ic_turn_left)
-            navDistance.text = meters(turn.distance - distance)
-            navWhere.text = (if (turn.delta > 0) if (sharp) "우회전" else "오른쪽 방향" else if (sharp) "좌회전" else "왼쪽 방향") +
-                " · ${route.endName} 방향"
+            turnIcon.setImageResource(if (turn.delta > 0) R.drawable.ic_nav_right else R.drawable.ic_nav_left)
+            showDistance(meters(turn.distance - distance))
+            navWhere.text = "· ${route.endName}"
         } else {
-            turnIcon.setImageResource(if (left < NAV_TURN_RANGE_M) R.drawable.ic_turn_arrive else R.drawable.ic_turn_straight)
-            navDistance.text = meters(turn?.let { it.distance - distance } ?: left)
-            navWhere.text = if (turn == null) "${route.endName}까지" else "직진 · ${route.name}"
+            turnIcon.setImageResource(if (left < 300.0) R.drawable.ic_nav_arrive else R.drawable.ic_nav_straight)
+            showDistance(meters(turn?.let { it.distance - distance } ?: left))
+            navWhere.text = "· ${route.endName}"
         }
     }
 
@@ -550,7 +617,7 @@ class DrivingActivity : AppCompatActivity() {
             val before = route.positionAtDistance(d - 35).headingDeg
             val after = route.positionAtDistance(d + 35).headingDeg
             val delta = (after - before + 540.0).mod(360.0) - 180
-            if (abs(delta) > 40) {
+            if (abs(delta) > 40 && isJunction(d)) {
                 val last = found.lastOrNull()
                 if (last == null || d - last.distance > 150) found += Turn(d, delta)
                 else if (abs(delta) > abs(last.delta)) found[found.lastIndex] = Turn(d, delta)
@@ -558,6 +625,28 @@ class DrivingActivity : AppCompatActivity() {
             d += 15
         }
         return found
+    }
+
+    /**
+     * 실제 갈림길인지: 지도(navmap)에 이 근처에서 경로를 벗어나 갈라지는 다른 도로가 있어야 한다.
+     * 고갯길 커브는 같은 길이라 회전 안내를 하지 않는다 (경로 모양만 보면 커브마다 좌회전·우회전이 나왔다). 지도가 없으면 모양만 본다.
+     */
+    private fun isJunction(d: Double): Boolean {
+        val map = roadside?.map ?: return true
+        return map.roads.any { r ->
+            val k = r.kind
+            if (k == com.example.hyundai_sun.ui.world.NavMap.Kind.RAIL || k == com.example.hyundai_sun.ui.world.NavMap.Kind.CYCLE) return@any false
+            // 위나 아래로 지나가기만 하는 길(고속도로 본선·고가·다리)은 갈림길이 아니다
+            if (k == com.example.hyundai_sun.ui.world.NavMap.Kind.MAJOR || r.bridge || r.layer != 0 || maxOf(r.z0, r.z1) > 3.0) return@any false
+            if (r.aMax < d - 120 || r.aMin > d + 120) return@any false
+            var touches = false; var leaves = false
+            for (k in 0 until r.pts.size - 1 step 2) {
+                val a = r.pts[k]; val l = abs(r.pts[k + 1])
+                if (abs(a - d) < 40 && l < 20) touches = true
+                if (abs(a - d) < 120 && l > 35) leaves = true
+            }
+            touches && leaves
+        }
     }
 
     // ------------------------------------------------------------ 도움
@@ -595,6 +684,13 @@ class DrivingActivity : AppCompatActivity() {
             a < 160 -> "$side 뒤"
             else -> "뒤"
         }
+    }
+
+    /** "4.2 km" → 숫자는 크게, 단위는 작게 나눠 보인다. */
+    private fun showDistance(t: String) {
+        val i = t.lastIndexOf(' ')
+        navDistance.text = if (i > 0) t.substring(0, i) else t
+        findViewById<TextView>(R.id.navUnit).text = if (i > 0) t.substring(i + 1) else ""
     }
 
     private fun meters(m: Double): String = when {
@@ -645,10 +741,12 @@ class DrivingActivity : AppCompatActivity() {
         visualClockMs = resumeClockMs
         visualPaused = false
         visualMode = VehicleModeView(this, ::closeVisualMode) { visualPaused = !visualPaused }.also { view ->
+            view.renderer.renderScale = 0.65f  // 실내 3D 도 조금 작게 그려 끊김을 줄인다
             val pad = dp(12)
             ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
                 val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                v.setPadding(bars.left + pad,bars.top,bars.right + pad,bars.bottom)
+                v.setPadding(bars.left, 0, bars.right, bars.bottom)  // 3D 는 좌우·위 끝까지 (아래 작업 표시줄은 피한다)
+                (v as VehicleModeView).setTopInset(bars.top)
                 insets
             }
             findViewById<FrameLayout>(android.R.id.content).addView(view, FrameLayout.LayoutParams(-1,-1))
@@ -663,6 +761,7 @@ class DrivingActivity : AppCompatActivity() {
         val view = visualMode ?: return
         (view.parent as ViewGroup).removeView(view)
         visualMode = null
+        navigationCar.minFrameMs = 0L
         distance = resumeDistance
         startClock = Instant.ofEpochMilli(resumeClockMs).atZone(zone)
         startWallMs = SystemClock.elapsedRealtime()
@@ -705,7 +804,7 @@ class DrivingActivity : AppCompatActivity() {
         val target = visualMode?.renderer ?: return
         val root = findViewById<View>(R.id.driveRoot)
         if (root.width <= 0 || root.height <= 0) return
-        val width = 1024
+        val width = 720
         val height = (root.height.toFloat()/root.width*width).roundToInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -715,13 +814,14 @@ class DrivingActivity : AppCompatActivity() {
         // TextureView is not included by View.draw(Canvas); composite each GL child explicitly.
         for (texture in listOf(navigationCar,cabinTop.renderer)) {
             if (!texture.isAvailable || texture.width <= 0 || texture.height <= 0) continue
-            val image = texture.getBitmap(texture.width.coerceAtMost(512),texture.height.coerceAtMost(512)) ?: continue
+            val image = texture.getBitmap(texture.width.coerceAtMost(384),texture.height.coerceAtMost(384)) ?: continue
             val at = IntArray(2); texture.getLocationInWindow(at)
             val left=at[0]-origin[0]; val top=at[1]-origin[1]
             canvas.drawBitmap(image,null,Rect(left,top,left+texture.width,top+texture.height),null)
             image.recycle()
         }
-        target.dashboard(bitmap)
+        // 싼타페 내비 화면은 8:3: 늘이지 않고 꽉 차게 잘라 넣는다
+        target.dashboard(if (target.vehicle == com.example.hyundai_sun.model3d.Vehicle.SANTA_FE) com.example.hyundai_sun.ui.DashArt.fitWide(bitmap) else bitmap)
     }
 
     // ------------------------------------------------------------ 생명주기
@@ -749,7 +849,7 @@ class DrivingActivity : AppCompatActivity() {
         outState.putFloat("visualYaw", visualMode?.orbit ?: 0f)
         outState.putFloat("visualPitch", visualMode?.cameraPitch ?: 0f)
         outState.putFloat("visualZoom", visualMode?.zoom ?: 1f)
-        outState.putInt("visualAmbient", visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_WHITE)
+        outState.putInt("visualAmbient", visualMode?.ambient ?: com.example.hyundai_sun.model3d.AMBIENT_SUN)
         outState.putBoolean("visualManual", visualMode?.manualShades != null)
         outState.putBoolean("visualAutoRoof", visualMode?.autoRoof != false)
         outState.putStringArray("visualRoof", visualMode?.manualShades?.clearRoof?.map { it.name }?.toTypedArray())
@@ -785,7 +885,7 @@ class DrivingActivity : AppCompatActivity() {
      */
     private fun setUpScrub() {
         if (!BuildConfig.DEBUG) return
-        scrubBar.visibility = View.VISIBLE
+        scrubBar.visibility = if (SHOW_SCRUB) View.VISIBLE else View.GONE  // 상단 시뮬레이션 막대: 지금은 숨김
         scrub.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
@@ -849,6 +949,7 @@ class DrivingActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         shadeControl?.release()
+        lightControl?.release()
         relay?.stop()
         carSpeed?.release()
         voice?.release()
@@ -864,6 +965,8 @@ class DrivingActivity : AppCompatActivity() {
         const val EXTRA_ROUTE = "route_id"
         const val EXTRA_DEPARTURE = "departure_ms"
         const val EXTRA_START_M = "start_m"
+        const val EXTRA_CLEAN_UI = "clean_ui"
+        const val EXTRA_NO_PANEL = "no_panel"
         const val EXTRA_START_CLOCK = "start_clock_ms"
         const val EXTRA_VEHICLE = "vehicle"
         const val EXTRA_OCCUPIED = "occupied"
@@ -871,6 +974,8 @@ class DrivingActivity : AppCompatActivity() {
         private const val TAG = "DriveScreen"
         private const val FRAME_MS = 50L
         private const val NAV_TURN_RANGE_M = 3000.0
+        /** 테스트용 상단 위치 끌기 막대를 보일지 (지금은 숨김). */
+        private const val SHOW_SCRUB = false
         private val GLARE = 0xFFE8731A.toInt()
         private val TIME = DateTimeFormatter.ofPattern("HH:mm")
     }

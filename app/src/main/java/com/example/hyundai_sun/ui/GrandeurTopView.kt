@@ -18,7 +18,7 @@ class GrandeurTopView @JvmOverloads constructor(context: Context, attrs: Attribu
     private var driving: com.example.hyundai_sun.cabin.SunShades? = null
 
     fun bindScene(value: VehicleScene) {
-        scene = value.copy(camera = Camera.TOP, road = false, shadeOverride = value.shadeOverride ?: driving)
+        scene = value.copy(camera = Camera.TOP, road = false, orbit = 0f, cameraPitch = 0f, zoom = 1f, shadeOverride = value.shadeOverride ?: driving)
         renderer.bind(scene)
     }
     fun appearance(paint: Paint, interior: Interior) { scene = scene.copy(paint = paint, interior = interior) }
@@ -29,7 +29,7 @@ class GrandeurTopView @JvmOverloads constructor(context: Context, attrs: Attribu
             driving = toShades(shade)
             if (scene.shadeOverride == null || scene.shadeOverride == previous) scene = scene.copy(shadeOverride = driving)
         }
-        scene = scene.copy(cabin = cabin, occupied = occupied, sunVisible = sunVisible, sunRelativeDeg = cabin.relativeBearingDeg, sunElevationDeg = sunElevationDeg)
+        scene = scene.copy(camera = Camera.TOP, orbit = 0f, cameraPitch = 0f, zoom = 1f, cabin = cabin, occupied = occupied, sunVisible = sunVisible, sunRelativeDeg = cabin.relativeBearingDeg, sunElevationDeg = sunElevationDeg)
         renderer.bind(scene)
         contentDescription = seats.joinToString(", ") { "${it.label}: ${if(it in occupied) cabin.seats[it]?.exposure else "빈 좌석"}" }
     }
