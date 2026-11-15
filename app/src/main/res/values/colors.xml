@@ -99,4 +99,5 @@
     <!-- 주행 화면 어두운 유리 카드 위 글씨 -->
     <color name="glass_text">#E6FFFFFF</color>
     <color name="glass_sub">#A6FFFFFF</color>
+    <color name="ic_launcher_bg">#020D27</color>
 </resources>
