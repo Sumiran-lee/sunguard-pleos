@@ -29,17 +29,19 @@ object DemoSun {
     /** 설정을 바꿀 때마다 늘어난다 (화면이 다시 계산할지 알 수 있게). */
     @Volatile var version = 0
     @Volatile var enabled = true
-    @Volatile var dirs: List<Dir> = listOf(Dir.FRONT, Dir.LEFT, Dir.LEFT, Dir.FRONT, Dir.RIGHT, Dir.RIGHT)
-    @Volatile var heights: List<Height> = listOf(Height.LOW, Height.MID, Height.HIGH, Height.MID, Height.HIGH, Height.LOW)
+    // 촬영 대본 기본값: 출발 오른쪽 햇빛(뒷좌석 오른쪽 블라인드) → 1번 터널 앞 정면 눈부심 → 터널 나오면 왼쪽
+    // → 높은 해(비전 루프 불투명) → 낮은 왼쪽 해(비전 루프 다시 투명) → 2번 터널 나오면 오른쪽(블라인드 다시)
+    @Volatile var dirs: List<Dir> = listOf(Dir.RIGHT, Dir.FRONT, Dir.LEFT, Dir.FRONT, Dir.LEFT, Dir.RIGHT)
+    @Volatile var heights: List<Height> = listOf(Height.LOW, Height.LOW, Height.LOW, Height.HIGH, Height.LOW, Height.LOW)
     @Volatile private var route: Route? = null
     private var minLat = 0.0; private var maxLat = 0.0; private var minLon = 0.0; private var maxLon = 0.0
 
     /** 앱 화면마다 한 번 (경로 파일과 저장된 설정을 읽는다). */
     fun load(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        enabled = p.getBoolean("enabled", true)
-        dirs = (0 until SEGMENTS).map { i -> runCatching { Dir.valueOf(p.getString("seg${i}_dir", null) ?: "") }.getOrNull() ?: dirs[i] }
-        heights = (0 until SEGMENTS).map { i -> runCatching { Height.valueOf(p.getString("seg${i}_h", null) ?: "") }.getOrNull() ?: heights[i] }
+        enabled = p.getBoolean("v2_enabled", true)
+        dirs = (0 until SEGMENTS).map { i -> runCatching { Dir.valueOf(p.getString("v2_seg${i}_dir", null) ?: "") }.getOrNull() ?: dirs[i] }
+        heights = (0 until SEGMENTS).map { i -> runCatching { Height.valueOf(p.getString("v2_seg${i}_h", null) ?: "") }.getOrNull() ?: heights[i] }
         if (route == null) runCatching {
             val r = Route.parse(context.assets.open("routes/$ROUTE_ID.json").bufferedReader().use { it.readText() })
             minLat = r.nodes.minOf { it.latitude } - 0.002; maxLat = r.nodes.maxOf { it.latitude } + 0.002
@@ -51,9 +53,9 @@ object DemoSun {
     fun save(context: Context) {
         version++
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
-            putBoolean("enabled", enabled)
-            dirs.forEachIndexed { i, d -> putString("seg${i}_dir", d.name) }
-            heights.forEachIndexed { i, h -> putString("seg${i}_h", h.name) }
+            putBoolean("v2_enabled", enabled)
+            dirs.forEachIndexed { i, d -> putString("v2_seg${i}_dir", d.name) }
+            heights.forEachIndexed { i, h -> putString("v2_seg${i}_h", h.name) }
         }.apply()
     }
 
