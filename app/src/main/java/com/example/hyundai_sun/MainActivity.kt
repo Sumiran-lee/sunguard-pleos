@@ -266,16 +266,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         // 디버그: 출발 시각(하루 중 분)과 탑승 좌석을 adb로 정하기 (시연·캡처용)
-        //   --ei debug_minute 840 --esa debug_occupied DRIVER,PASSENGER,REAR_LEFT,REAR_RIGHT
+        //   --ei debug_minute 840  (탑승 좌석은 차(SDK)에서만 받는다)
         if (BuildConfig.DEBUG) {
             intent.getIntExtra("debug_minute", -1).takeIf { it >= 0 }?.let { live = false; departureMinute = it }
-            intent.getStringArrayExtra("debug_occupied")?.let { names ->
-                val seats = names.mapNotNull { n -> com.example.hyundai_sun.vehicle.Seat.entries.firstOrNull { it.name == n } }
-                window.decorView.postDelayed({
-                    store.update { st -> st.copy(occupied = seats.associateWith { true }) }
-                    render()
-                }, 1500)
-            }
         }
         trips = loadTrips()
         bindViews()
@@ -375,7 +368,6 @@ class MainActivity : AppCompatActivity() {
         placeText = findViewById(R.id.placeText)
         clockText = findViewById(R.id.clockText)
         // 숨은 시연 설정: 시각을 길게 누르면 시연 경로(복정역→수지)의 해 방향을 정한다
-        clockText.setOnLongClickListener { showDemoSunDialog(); true }
         stateText = findViewById(R.id.stateText)
         factText = findViewById(R.id.factText)
         mapCard = findViewById(R.id.mapCard)
@@ -401,7 +393,6 @@ class MainActivity : AppCompatActivity() {
         dateText = findViewById(R.id.dateText)
         departureText = findViewById(R.id.departureText)
         // 숨은 시연 설정: 새 메인 화면은 시각을 숨기므로 "출발 시각"을 길게 눌러 연다
-        departureText.setOnLongClickListener { showDemoSunDialog(); true }
         trafficBadge = findViewById(R.id.trafficBadge)
         arrivalText = findViewById(R.id.arrivalText)
         chartCaption = findViewById(R.id.chartCaption)
@@ -615,16 +606,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.parkingButton).apply {
-            // 3초 꾹 누르면 시연 설정 (주행 속도 · 탑승자). 눌림 효과도 같이 처리한다
-            var longFired = false
-            val hold = Runnable { longFired = true; scaleX = 1f; scaleY = 1f; showDemoSettings() }
-            setOnTouchListener { v, e ->
-                when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { longFired = false; v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start(); v.postDelayed(hold, 3000) }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { v.removeCallbacks(hold); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
-                }
-                longFired  // 설정 창을 띄웠으면 클릭(주차 모드 열기)은 하지 않는다
-            }
+            applyPressEffect()
             setOnClickListener {
                 setPlaying(false)
                 startActivity(Intent(this@MainActivity, ParkingActivity::class.java)
@@ -655,8 +637,7 @@ class MainActivity : AppCompatActivity() {
                 .putExtra(DrivingActivity.EXTRA_VEHICLE, geometry.name)
                 .putExtra(DrivingActivity.EXTRA_PAINT, paint.code)
                 .putExtra(DrivingActivity.EXTRA_INTERIOR, interior.name)
-                .putExtra(DrivingActivity.EXTRA_OCCUPIED, occupied)
-                .apply { demoSpeedKmh().takeIf { it > 0 }?.let { putExtra("debug_speed_kmh", it.toFloat()) } })
+                .putExtra(DrivingActivity.EXTRA_OCCUPIED, occupied))
         }
     }
 

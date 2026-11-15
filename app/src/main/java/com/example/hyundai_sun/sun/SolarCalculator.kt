@@ -42,7 +42,7 @@ object SolarCalculator {
     private const val RISE_SET_GEOMETRIC_ELEVATION_DEG = -0.833
 
     fun position(instant: Instant, latitudeDeg: Double, longitudeDeg: Double): SunPosition {
-        DemoSun.override(latitudeDeg, longitudeDeg)?.let { return it }  // 시연 경로: 숨은 설정의 해
+        // (시연용 가짜 해는 쓰지 않는다: 늘 실제 해 계산)
         val orbit = orbitAt(julianDay(instant))
         val minutesOfUtcDay = Math.floorMod(instant.toEpochMilli(), MILLIS_PER_DAY) / 60_000.0
         val trueSolarTime = (minutesOfUtcDay + orbit.equationOfTimeMin + 4.0 * longitudeDeg).mod(1440.0)

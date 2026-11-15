@@ -214,7 +214,7 @@ class DrivingActivity : AppCompatActivity() {
         paint = Paint.byCode(intent.getStringExtra(EXTRA_PAINT))
         interior = Interior.resolve(paint, Interior.byName(intent.getStringExtra(EXTRA_INTERIOR)))
         if (BuildConfig.DEBUG) com.example.hyundai_sun.ui.world.WorldBuilder.mountainStyle = intent.getIntExtra("debug_mountain_style", 0)
-        if (BuildConfig.DEBUG) debugSpeedMps = intent.getFloatExtra("debug_speed_kmh", 0f).takeIf { it > 0f }?.div(3.6f)
+        // (고정 속도 시험 기능은 껐다: 속도는 차(SDK)에서만)
         if (BuildConfig.DEBUG) debugOccupied = intent.getStringArrayExtra("debug_occupied")
             ?.mapNotNull { n -> Seat.entries.firstOrNull { it.name == n } }?.toSet()
         fallbackOccupied = intent.getStringArrayExtra(EXTRA_OCCUPIED).orEmpty()
