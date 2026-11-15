@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application>
         <activity android:name=".VehicleBridgeActivity" android:exported="true" />
         <service android:name=".VehicleBridgeService" android:exported="false" android:foregroundServiceType="dataSync" />
@@ -9,6 +11,9 @@
         <activity android:name=".BlindProbeActivity" android:exported="true" />
         <activity android:name=".VehicleProbeActivity" android:exported="true" />
         <activity android:name=".TtsProbeActivity" android:exported="true" />
+        <!-- 디버그: Pleos TTS 음성을 차 안에서 그대로 녹음 (AudioPlaybackCapture) -->
+        <activity android:name=".VoiceCaptureActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name=".VoiceCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <!-- 디버그: adb로 원하는 지점부터 주행 화면 열기 -->
         <activity android:name=".DrivingActivity" android:exported="true" tools:replace="android:exported" />
     </application>
