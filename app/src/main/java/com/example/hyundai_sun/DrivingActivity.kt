@@ -76,6 +76,9 @@ import kotlin.math.roundToInt
  * 위치는 GPS가 아니라 수신 속도를 경로 위에서 적분한 값이다.
  */
 class DrivingActivity : AppCompatActivity() {
+    // 차 화면처럼 dp 로 아주 큰 화면에서는 태블릿과 같은 비율로 키워 보인다
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(com.example.hyundai_sun.ui.UiScale.wrap(newBase))
+
 
     private lateinit var route: Route
     /** 도로 옆 실제 시설(OSM): 가로등·출구·다리. 자료가 없는 경로면 null. */

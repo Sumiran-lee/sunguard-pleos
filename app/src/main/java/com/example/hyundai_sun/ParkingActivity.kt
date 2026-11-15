@@ -52,6 +52,9 @@ import kotlin.math.roundToInt
  * 고른 칸으로 자동 주차하는 과정을 화면에서 시뮬레이션한다(실제 차량 제어 아님).
  */
 class ParkingActivity : AppCompatActivity() {
+    // 차 화면처럼 dp 로 아주 큰 화면에서는 태블릿과 같은 비율로 키워 보인다
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(com.example.hyundai_sun.ui.UiScale.wrap(newBase))
+
 
     companion object {
         const val EXTRA_PAINT = "paint"

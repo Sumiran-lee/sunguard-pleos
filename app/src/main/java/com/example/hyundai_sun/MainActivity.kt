@@ -78,6 +78,9 @@ import kotlin.math.roundToInt
 // - 태블릿 + 에뮬레이터 연결: 에뮬레이터가 보낸 차량 값과 교통을 쓴다.
 // - 태블릿 연결 대기: 마지막 수신 값을 유지하고 연결 상태를 표시한다. 좌석 클릭으로 값을 만들지 않는다.
 class MainActivity : AppCompatActivity() {
+    // 차 화면처럼 dp 로 아주 큰 화면에서는 태블릿과 같은 비율로 키워 보인다
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(com.example.hyundai_sun.ui.UiScale.wrap(newBase))
+
 
     /** 같은 출발 → 도착을 잇는 경로 묶음. 검색창 목록의 한 줄. */
     private class Trip(val id: String, val start: String, val end: String, val routes: List<Route>)

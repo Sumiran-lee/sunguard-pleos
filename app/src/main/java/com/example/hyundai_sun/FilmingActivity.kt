@@ -43,6 +43,9 @@ import kotlin.math.roundToInt
  * 3D 화면은 차량 시각 모드(VehicleModeView)를 그대로 쓴다: 시점 탭·끌기·확대가 같다.
  */
 class FilmingActivity : AppCompatActivity() {
+    // 차 화면처럼 dp 로 아주 큰 화면에서는 태블릿과 같은 비율로 키워 보인다
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(com.example.hyundai_sun.ui.UiScale.wrap(newBase))
+
 
     enum class DayTime(val label: String, val clock: String, val elevation: Double, val relative: Double, val backdrop: Int) {
         MORNING("아침", "07:40", 12.0, 72.0, 0xFFEEE7DF.toInt()),
