@@ -435,6 +435,7 @@ class DrivingActivity : AppCompatActivity() {
         val predictionSpeed = if (visualMode != null && visualPaused) debugSpeedMps ?: VisualPlayback.plannedSpeed(route, distance) else speed
         val cueShades = visualMode?.manualShades ?: if (visualMode?.protection == true) vehicleScene.plan.shades else com.example.hyundai_sun.cabin.SunShades.NONE
         val cue = forecast!!.ambientCue(distance, clock, predictionSpeed, cueShades)
+        lightControl?.ambient(cue)  // 실제 차 앰비언트 라이트도 같은 방향으로 (Pleos Vehicle SDK)
         // 3D 차의 루프·블라인드는 실제 차량에 보낸 차광 일정(ShadeScheduler → ShadeController)과 같게 그린다
         val visualScene = vehicleScene.copy(ambientCue = cue, inTunnel = here.inTunnel,
             tunnelExitDistanceM = route.tunnels.filter { distance in it }.maxOfOrNull { it.endInclusive - distance } ?: 120.0,
