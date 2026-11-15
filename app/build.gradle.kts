@@ -47,12 +47,25 @@ android {
     // AAOS 공개 차량 속도 API. 일반 태블릿에도 설치할 수 있게 optional로 선언한다.
     useLibrary("android.car", false)
 
+    // 배포(release) 서명: 열쇠 파일 경로·비밀번호는 깃에 올라가지 않는 local.properties 에 둔다
+    signingConfigs {
+        create("release") {
+            localProperties.getProperty("releaseStoreFile")?.let { path ->
+                storeFile = file(path)
+                storePassword = localProperties.getProperty("releaseStorePassword")
+                keyAlias = localProperties.getProperty("releaseKeyAlias")
+                keyPassword = localProperties.getProperty("releaseKeyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 같은 태블릿에 다른 작업 빌드를 나란히 설치할 때: ./gradlew installDebug -PappIdSuffix=.route
             (project.findProperty("appIdSuffix") as String?)?.let { applicationIdSuffix = it }
         }
         release {
+            if (localProperties.getProperty("releaseStoreFile") != null) signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = false
             }
