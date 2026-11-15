@@ -78,7 +78,8 @@ object DemoSun {
         val (a2, b2) = if (t.size > 1) t[1].start to t[1].endInclusive else len * 0.7 to len * 0.7
         val m = (b2 - b1) / 3
         return listOf(
-            Triple(0.0, a1 / 2, true), Triple(a1 / 2, a1, false),
+            // 출발 구간을 길게(1번 터널 앞 62%): 블라인드는 앞으로 1분 동안 햇빛이 들어야 올라가고, 정면 눈부심은 30초는 돼야 안내한다
+            Triple(0.0, a1 * 0.62, true), Triple(a1 * 0.62, a1, false),
             Triple(b1, b1 + m, true), Triple(b1 + m, b1 + 2 * m, true), Triple(b1 + 2 * m, a2, false),
             Triple(b2, len, false),
         )

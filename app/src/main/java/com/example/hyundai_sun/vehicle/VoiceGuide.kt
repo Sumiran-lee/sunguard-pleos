@@ -41,10 +41,13 @@ class VoiceGuide(context: Context) {
     }
     private var player: android.media.MediaPlayer? = null
 
+    /** 녹음 문장이 재생 중이면 기다리는 다음 문장들 (앞 문장을 끊지 않는다). */
+    private val queue = ArrayDeque<String>()
+
     private fun playClip(text: String): Boolean {
         val file = clips[text.trim()] ?: return false
+        if (player != null) { queue.addLast(text); return true }
         return runCatching {
-            player?.release()
             val fd = app.assets.openFd("voice/$file")
             player = android.media.MediaPlayer().apply {
                 setAudioAttributes(android.media.AudioAttributes.Builder()
@@ -52,7 +55,10 @@ class VoiceGuide(context: Context) {
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
                 fd.close()
-                setOnCompletionListener { it.release(); if (player === it) player = null }
+                setOnCompletionListener {
+                    it.release(); if (player === it) player = null
+                    queue.removeFirstOrNull()?.let { next -> main.postDelayed({ playClip(next) }, 250) }
+                }
                 prepare(); start()
             }
             true
@@ -70,7 +76,7 @@ class VoiceGuide(context: Context) {
         when {
             pleosReady && p != null -> runCatching { p.stop(); p.speak(text, true) }
                 .onFailure { Log.w(TAG, "Pleos TTS speak failed", it); fallback(text) }
-            systemReady && s != null -> s.speak(text, SystemTts.QUEUE_FLUSH, null, text.hashCode().toString())
+            systemReady && s != null -> s.speak(text, SystemTts.QUEUE_ADD, null, text.hashCode().toString())
             else -> pending = text
         }
     }
