@@ -571,7 +571,7 @@ class MainActivity : AppCompatActivity() {
             render()
         }
         routeMap.onRouteSelected = { selectRoute(it) }
-        routeMap.onZoomIn = null  // 3D 확대 없이 2D 지도만
+        routeMap.onZoomIn = { setMap3d(true) }  // 두 손가락으로 벌리면 3D 지형 지도
         map3d.onExit = { setMap3d(false) }
         map3d.onScrub = { meters ->
             val length = summaries.getOrNull(routeIndex)?.route?.lengthM ?: 1.0
@@ -1339,7 +1339,7 @@ class MainActivity : AppCompatActivity() {
         routeMap.interactive = mapBig
         fadeTo(mapLegend, mapBig)  // 범례(원활·서행·…)는 지도 위 왼쪽 위 원래 자리
         briefRow.visibility = View.VISIBLE; briefRow.alpha = 1f  // 지도를 펼쳐도 브리핑 줄은 그대로
-        map3dButton.visibility = View.GONE
+        fadeTo(map3dButton, mapBig)
         if (!mapBig) setMap3d(false)
         swapButton.contentDescription = if (mapBig) "시뮬레이션 크게 보기" else "지도 크게 보기"
         updateCabinSafeArea()
