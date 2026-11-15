@@ -16,7 +16,7 @@ SunScreen은 경로·시간·지형·건물·차종·탑승자 위치를 함께 
 
 | 항목 | 내용 |
 |---|---|
-| 파일 | [`apk/SunScreen_SunScreen_release.apk`](apk/SunScreen_SunScreen_release.apk) |
+| 파일 | [`apk/Sunshine_SunScreen_release.apk`](apk/Sunshine_SunScreen_release.apk) |
 | 빌드 | release (서명됨), versionName 1.0 |
 | 패키지 | `com.example.hyundai_sun` |
 | 최소 / 대상 SDK | Android 9 (API 28) / API 36 |
@@ -27,7 +27,7 @@ SunScreen은 경로·시간·지형·건물·차종·탑승자 위치를 함께 
 1. Android Studio Device Manager에서 Pleos Connect 에뮬레이터를 실행합니다.
 2. APK를 설치합니다.
    ```bash
-   adb -s emulator-5554 install apk/SunScreen_SunScreen_release.apk
+   adb -s emulator-5554 install apk/Sunshine_SunScreen_release.apk
    ```
 3. 앱 목록에서 **SunScreen**을 실행합니다. 처음 실행 시 **차량 속도 권한**을 허용합니다.
 4. 차량 데이터 입력: PC에서 에뮬레이터 콘솔을 엽니다.
