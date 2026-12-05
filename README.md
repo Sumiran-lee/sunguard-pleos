@@ -7,6 +7,12 @@
 Pleos Vehicle SDK로 뒷좌석 전동 블라인드와 스마트 비전 루프를 직접 제어합니다.
 
 <p align="center">
+  <a href="https://youtu.be/LFDOmX7Khew"><img src="screenshots/00_demo_video.jpg" width="100%" alt="SunScreen 시연 영상"></a>
+  <br>
+  <a href="https://youtu.be/LFDOmX7Khew"><b>▶ SunScreen 시연 영상 (YouTube)</b></a>
+</p>
+
+<p align="center">
   <img src="screenshots/01_cover.png" width="100%">
   <img src="screenshots/02_briefing.png" width="100%">
   <img src="screenshots/03_navigation.png" width="100%">
