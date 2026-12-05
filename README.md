@@ -11,7 +11,7 @@ Pleos Vehicle SDK로 뒷좌석 전동 블라인드와 스마트 비전 루프를
   <img src="screenshots/02_briefing.png" width="100%">
   <img src="screenshots/03_navigation.png" width="100%">
   <img src="screenshots/04_modeling.png" width="100%">
-  <img src="screenshots/05_auto_control.png" width="100%">
+  <img src="screenshots/05_auto_control_v2.png" width="100%">
   <img src="screenshots/06_parking.png" width="100%">
 </p>
 
