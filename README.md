@@ -2,8 +2,22 @@
 
 **햇빛보다 한발 앞서는 드라이빙의 미래**
 
-SunScreen은 경로·시간·지형·건물·차종·탑승자 위치를 함께 계산해 햇빛이 언제, 어느 창으로, 누구에게 들어올지 미리 알려 주고,
-뒷좌석 블라인드와 스마트 비전 루프를 스스로 조절하는 Pleos 차량용 햇빛 예측 앱입니다.
+현대자동차그룹의 차량 소프트웨어 플랫폼 **Pleos**(Pleos Connect) 위에서 동작하는 차량용 앱입니다.
+경로 · 시간 · 지형 · 건물 · 차종 · 탑승자 위치를 함께 계산해 햇빛이 언제, 어느 창으로, 누구에게 들어올지 미리 알려 주고,
+Pleos Vehicle SDK로 뒷좌석 전동 블라인드와 스마트 비전 루프를 직접 제어합니다.
+
+현대자동차그룹 차량용 앱 개발 공모전 출품작 (팀 Sunshine)
+
+<p align="center">
+  <img src="screenshots/01_cover.png" width="100%">
+  <img src="screenshots/02_briefing.png" width="100%">
+  <img src="screenshots/03_navigation.png" width="100%">
+  <img src="screenshots/04_modeling.png" width="100%">
+  <img src="screenshots/05_auto_control.png" width="100%">
+  <img src="screenshots/06_parking.png" width="100%">
+</p>
+
+## 주요 기능
 
 - 출발 전: 경로별 눈부심 시간 비교, 출발 시각별 햇빛 그래프, 3D 차량·탑승자 햇빛 시뮬레이션
 - 주행 중: 터널 출구·정면 눈부심·그늘 끝을 미리 알리는 음성 안내(선바이저 방향 포함), 햇빛을 보여 주는 3D 내비, 차량 내부 보기
