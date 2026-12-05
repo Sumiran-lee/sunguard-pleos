@@ -6,8 +6,6 @@
 경로 · 시간 · 지형 · 건물 · 차종 · 탑승자 위치를 함께 계산해 햇빛이 언제, 어느 창으로, 누구에게 들어올지 미리 알려 주고,
 Pleos Vehicle SDK로 뒷좌석 전동 블라인드와 스마트 비전 루프를 직접 제어합니다.
 
-현대자동차그룹 차량용 앱 개발 공모전 출품작 (팀 Sunshine)
-
 <p align="center">
   <img src="screenshots/01_cover.png" width="100%">
   <img src="screenshots/02_briefing.png" width="100%">
